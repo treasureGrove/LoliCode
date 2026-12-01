@@ -2076,6 +2076,9 @@ impl Database {
             ("gpt-5.2-pro", "GPT-5.2 Pro", "21", "168", "0", "0"),
             ("gpt-4o", "GPT-4o", "2.50", "10", "1.25", "0"),
             ("gpt-4o-mini", "GPT-4o Mini", "0.15", "0.60", "0.075", "0"),
+            // Gemini Developer API 标准价。Neon 仅支持隐式缓存，无独立写入费。
+            // https://ai.google.dev/gemini-api/docs/pricing#gemini-4-neon
+            ("gemini-4-neon", "Gemini 4 Neon", "3", "15", "0.15", "0"),
             // Gemini 3.8 系列（2026-09-02 发布，1M 窗口）
             // 介绍价 0.75/3.75/0.075 至 2026-12-31，2027-01-01 起挂牌价 1.50/7.50/0.15；口径同 3.7 Flash，勿加豁免。
             (
