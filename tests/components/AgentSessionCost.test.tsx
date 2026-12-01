@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentSessionCost } from "@/features/agent/AgentSessionCost";
+import { AgentUsageFooter } from "@/features/agent/AgentUsageFooter";
 import { usageApi } from "@/lib/api/usage";
+import type { AgentUsage } from "@/types/agent";
 import type { UsageSummary } from "@/types/usage";
 
 const bridge = vi.hoisted(() => ({
@@ -35,13 +36,13 @@ const summary = (patch: Partial<UsageSummary> = {}): UsageSummary => ({
   ...patch,
 });
 
-function setup(props = { sessionId: first, hasRecordedCalls: true }) {
+function setup(usage?: AgentUsage) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const view = render(
     <QueryClientProvider client={client}>
-      <AgentSessionCost {...props} />
+      <AgentUsageFooter sessionId={first} usage={usage} />
     </QueryClientProvider>,
   );
   return {
@@ -50,7 +51,7 @@ function setup(props = { sessionId: first, hasRecordedCalls: true }) {
     rerenderSession: (sessionId: string) =>
       view.rerender(
         <QueryClientProvider client={client}>
-          <AgentSessionCost sessionId={sessionId} hasRecordedCalls />
+          <AgentUsageFooter sessionId={sessionId} />
         </QueryClientProvider>,
       ),
   };
@@ -62,10 +63,17 @@ describe("AgentSessionCost", () => {
     bridge.listener = undefined;
   });
 
-  it("reads the existing session ledger and explains auxiliary model costs", async () => {
+  it("shows tokens, cache hits, and costs from the same logs without a session snapshot", async () => {
     vi.mocked(usageApi.getSessionUsageSummary).mockResolvedValue(summary());
     setup();
     await screen.findByText("估算费用 $0.1235");
+    const footer = screen.getByLabelText("本会话用量");
+    expect(footer).toHaveTextContent("会话用量 180 tokens");
+    expect(footer).toHaveTextContent("缓存命中 33.3%");
+    expect(footer).toHaveTextContent("3 次请求");
+    expect(footer).not.toHaveTextContent(/尚未记录用量|暂无请求记录/);
+    expect(footer.title).toContain("新增输入 100 · 输出 30");
+    expect(footer.title).toContain("缓存读 50 · 缓存写 0");
     expect(usageApi.getSessionUsageSummary).toHaveBeenCalledWith(
       "lolicode",
       first,
@@ -86,6 +94,22 @@ describe("AgentSessionCost", () => {
     await screen.findByText("费用待定价");
     expect(screen.queryByText(/\$0/)).toBeNull();
     expect(screen.getByText("3 次请求待定价")).toBeInTheDocument();
+  });
+
+  it("keeps recorded tokens when some requests lack usage or logged cache hits", async () => {
+    vi.mocked(usageApi.getSessionUsageSummary).mockResolvedValue(
+      summary({
+        totalCacheReadTokens: 0,
+        realTotalTokens: 130,
+        cacheHitRate: 0,
+        partialRequests: 1,
+      }),
+    );
+    setup();
+    await screen.findByText("会话用量 130 tokens");
+    expect(screen.getByText("3 次请求")).toBeInTheDocument();
+    expect(screen.getByText("缓存命中 未回报")).toBeInTheDocument();
+    expect(screen.getByText("1 次请求用量待确认")).toBeInTheDocument();
   });
 
   it("keeps priced amounts while reporting incomplete requests", async () => {
@@ -115,12 +139,24 @@ describe("AgentSessionCost", () => {
     expect(screen.queryByText(/\$0/)).toBeNull();
   });
 
-  it("does not guess unlinked historical session fees", async () => {
+  it("uses the session snapshot before logs are linked and keeps its fee pending", async () => {
     vi.mocked(usageApi.getSessionUsageSummary).mockResolvedValue(
       summary({ totalRequests: 0, totalCost: "0" }),
     );
-    setup();
+    setup({
+      session: {
+        totalTokens: 90,
+        cacheHitRate: 0,
+        modelRequests: 1,
+        reportedRequests: 1,
+        since: 1,
+        complete: true,
+      },
+    });
     await screen.findByText("费用待关联");
+    expect(screen.getByText("会话用量 90 tokens")).toBeInTheDocument();
+    expect(screen.getByText("缓存命中 0.0%")).toBeInTheDocument();
+    expect(screen.getByText("1 轮")).toBeInTheDocument();
     expect(screen.getByLabelText("本会话估算费用").title).toContain(
       "历史未能关联会话",
     );
@@ -193,6 +229,11 @@ describe("AgentSessionCost", () => {
     vi.mocked(usageApi.getSessionUsageSummary).mockResolvedValue(
       summary({
         totalCost: "0",
+        totalInputTokens: 0,
+        totalOutputTokens: 0,
+        totalCacheReadTokens: 0,
+        realTotalTokens: 0,
+        cacheHitRate: 0,
         partialRequests: 3,
         reportedCostRequests: 3,
         estimatedCostRequests: 0,
@@ -200,6 +241,8 @@ describe("AgentSessionCost", () => {
     );
     setup();
     await screen.findByText("渠道回报 $0.0000");
+    expect(screen.getByText("用量待上游回报")).toBeInTheDocument();
+    expect(screen.getByText("缓存命中 未回报")).toBeInTheDocument();
     expect(screen.getByLabelText("本会话费用").title).toContain("3 次渠道回报");
     expect(screen.getByText("3 次请求用量待确认")).toBeInTheDocument();
   });

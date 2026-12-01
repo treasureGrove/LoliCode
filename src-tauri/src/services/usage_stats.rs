@@ -4675,6 +4675,52 @@ mod tests {
     }
 
     #[test]
+    fn test_lolicode_session_backfills_gemini_neon_at_standard_rates() -> Result<(), AppError> {
+        let db = Database::memory()?;
+        let session = "lc:12345678-1234-4234-8234-123456789abc";
+        {
+            let conn = lock_conn!(db.conn);
+            for (id, input, output, read) in [("neon", 200, 200, 800), ("no-usage", 0, 0, 0)] {
+                insert_usage_log(
+                    &conn,
+                    id,
+                    "lolicode",
+                    "channel-a",
+                    "gemini-4-neon",
+                    "proxy",
+                    1000,
+                    input,
+                    output,
+                    read,
+                    0,
+                    200,
+                    "0",
+                )?;
+                conn.execute(
+                    "UPDATE proxy_request_logs
+                     SET session_id=?1, pricing_model='models/gemini-4-neon', input_token_semantics=?2
+                     WHERE request_id=?3",
+                    params![session, INPUT_TOKEN_SEMANTICS_FRESH, id],
+                )?;
+            }
+        }
+
+        assert_eq!(db.backfill_missing_usage_costs()?, 1);
+        let summary = db.get_session_usage_summary("lolicode", session)?;
+        assert_eq!(summary.total_requests, 2);
+        assert_eq!(summary.total_cost, "0.003720");
+        assert_eq!(summary.total_input_tokens, 200);
+        assert_eq!(summary.total_output_tokens, 200);
+        assert_eq!(summary.total_cache_read_tokens, 800);
+        assert_eq!(summary.real_total_tokens, 1_200);
+        assert_eq!(summary.cache_hit_rate, 0.8);
+        assert_eq!(summary.estimated_cost_requests, 1);
+        assert_eq!(summary.unpriced_requests, 0);
+        assert_eq!(summary.partial_requests, 1);
+        Ok(())
+    }
+
+    #[test]
     fn test_agent_and_stable_channel_identity_filters_remain_orthogonal() -> Result<(), AppError> {
         let db = Database::memory()?;
         {
