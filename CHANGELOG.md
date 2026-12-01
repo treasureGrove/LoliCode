@@ -2,6 +2,11 @@
 
 LoliCode release information is maintained independently in this repository. Published packages are available from the [LoliCode website](https://lolicode.com/) and [public LoliCode Releases](https://github.com/treasureGrove/LoliCode-Releases/releases).
 
+## [1.1.6](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.6) — 2026-12-01
+
+- Use requests attributed to the Agent session to report token usage, cache hits, request counts and cost.
+- Add standard pricing for Gemini 4 Neon so existing requests with recorded usage can receive missing cost estimates.
+
 ## [1.1.5](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.5) — 2026-11-27
 
 - Redesign the Channel Center to show app connections, gateway status, and published models together. Refresh these statuses after a backup restore.
