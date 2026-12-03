@@ -19,16 +19,18 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 // Preserve the resource-pack key; built-in footage is bundled as local assets.
+import {
+  companionIdle,
+  companionGreeting,
+  companionFeed,
+  companionSnack,
+  companionCurious,
+  companionSit,
+  companionLie,
+} from "@/features/agent/companionVideoSources";
 import companion from "@/assets/atelier/companion.png?inline";
 import companionPoster from "@/assets/atelier/companion-video-poster-v4.webp?inline";
-import companionIdle from "@/assets/atelier/companion-idle-video-v4.webm";
-import companionGreeting from "@/assets/atelier/companion-greeting-video-v4.webm";
-import companionFeed from "@/assets/atelier/companion-feed-video-v4.webm";
-import companionSnack from "@/assets/atelier/companion-snack-video-v4.webm";
-import companionCurious from "@/assets/atelier/companion-curious-video-v4.webm";
-import companionSit from "@/assets/atelier/companion-sit-video-v5.webm";
 import companionSitPoster from "@/assets/atelier/companion-sit-poster-v5.webp?inline";
-import companionLie from "@/assets/atelier/companion-lie-video-v5.webm";
 import companionLiePoster from "@/assets/atelier/companion-lie-poster-v5.webp?inline";
 import { useResourceImage } from "@/app/shell/ResourcePackProvider";
 import { useInterfaceAppearance } from "@/hooks/useInterfaceAppearance";
@@ -112,6 +114,17 @@ export function AgentCompanion({
   );
   const positionRef = useRef(position);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsCloseTimer = useRef<ReturnType<typeof setTimeout>>();
+  const keepToolsOpen = () => {
+    clearTimeout(toolsCloseTimer.current);
+    setToolsOpen(true);
+  };
+  const scheduleToolsClose = () => {
+    clearTimeout(toolsCloseTimer.current);
+    toolsCloseTimer.current = setTimeout(() => setToolsOpen(false), 1000);
+  };
+  useEffect(() => () => clearTimeout(toolsCloseTimer.current), []);
   const carePanel = useRef<HTMLElement>(null);
   const [panelSize, setPanelSize] = useState({ width: 272, height: 326 });
   const panelOpenRef = useRef(panelOpen);
@@ -697,6 +710,14 @@ export function AgentCompanion({
       data-reaction={reaction}
       data-motion={motion}
       data-panel-open={panelOpen}
+      data-tools-open={toolsOpen}
+      onPointerEnter={keepToolsOpen}
+      onPointerLeave={scheduleToolsClose}
+      onFocusCapture={keepToolsOpen}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          scheduleToolsClose();
+      }}
       data-dragging={dragging ?? undefined}
       data-roaming={roaming || undefined}
       data-docked={rest}

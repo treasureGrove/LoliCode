@@ -385,7 +385,7 @@
   transform: translate(-10px, 3px);
 }
 
-.lc-pet:hover .lc-pet-tool,
+.lc-pet[data-tools-open="true"] .lc-pet-tool,
 .lc-pet:focus-within .lc-pet-tool,
 .lc-pet[data-panel-open="true"] .lc-pet-tool {
   opacity: 1;

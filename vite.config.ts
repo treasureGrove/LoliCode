@@ -9,7 +9,8 @@ import { documentAssets } from "./scripts/build/vite-document-assets";
 if (process.platform === "win32") {
   const tmpPrefix = path.join(os.tmpdir(), "esbuild-").toLowerCase();
   const isEsbuildTemp = (file: fs.PathOrFileDescriptor) =>
-    typeof file === "string" && path.resolve(file).toLowerCase().startsWith(tmpPrefix);
+    typeof file === "string" &&
+    path.resolve(file).toLowerCase().startsWith(tmpPrefix);
   const rawWriteFile = fs.writeFile.bind(fs);
   const rawWriteFileSync = fs.writeFileSync.bind(fs);
   // Force esbuild to use its built-in in-memory stdin pipe instead of temp files
@@ -57,6 +58,14 @@ export default defineConfig(({ command }) => ({
   },
   resolve: {
     alias: {
+      ...((process.env.TAURI_ENV_PLATFORM || process.platform) === "darwin"
+        ? {
+            "@/features/agent/companionVideoSources": path.resolve(
+              __dirname,
+              "src/features/agent/companionVideoSources.macos.ts",
+            ),
+          }
+        : {}),
       "@": path.resolve(__dirname, "./src"),
       "@deepseek-ai/dsh-llm/assistant-stream": path.resolve(
         __dirname,
