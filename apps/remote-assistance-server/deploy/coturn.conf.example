@@ -1,0 +1,41 @@
+# Copy to a private path. Set the server's actual addresses and certificate paths.
+# Add static-auth-secret=<REMOTE_ASSISTANCE_TURN_SECRET> before starting.
+realm=turn.example.com
+listening-ip=192.0.2.10
+relay-ip=192.0.2.10
+# When the listener is behind NAT, map its public and private IPv4 addresses.
+# external-ip=203.0.113.10/192.0.2.10
+listening-port=3478
+alt-listening-port=3478
+tls-listening-port=5349
+alt-tls-listening-port=5349
+min-port=49160
+max-port=49200
+cert=/etc/letsencrypt/live/turn.example.com/fullchain.pem
+pkey=/etc/letsencrypt/live/turn.example.com/privkey.pem
+use-auth-secret
+fingerprint
+no-cli
+no-tcp
+no-tcp-relay
+dtls=false
+no-multicast-peers
+no-software-attribute
+user-quota=4
+total-quota=32
+max-bps=1500000
+bps-capacity=12000000
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
+denied-peer-ip=192.0.2.0-192.0.2.255
+denied-peer-ip=192.88.99.0-192.88.99.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=198.51.100.0-198.51.100.255
+denied-peer-ip=203.0.113.0-203.0.113.255
+denied-peer-ip=240.0.0.0-255.255.255.255

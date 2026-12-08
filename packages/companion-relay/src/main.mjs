@@ -12,6 +12,9 @@ try {
     stateDirectory: process.env.LOLICODE_COMPANION_STATE_DIRECTORY ?? resolve(packageDirectory, 'data'),
     allowInsecureLocal: process.env.LOLICODE_COMPANION_ALLOW_INSECURE_LOCAL === 'true',
     trustProxy: process.env.LOLICODE_COMPANION_TRUST_PROXY !== 'false',
+    remoteAssistanceSecret: process.env.COMPANION_REMOTE_ASSISTANCE_SECRET,
+    remoteAssistanceSignalUrl: process.env.COMPANION_REMOTE_ASSISTANCE_SIGNAL_URL,
+    remoteLoginIssuerPublicKey: process.env.LOLICODE_REMOTE_LOGIN_ISSUER_PUBLIC_KEY,
     pushProvider: new FcmProvider({ serviceAccountPath: process.env.LOLICODE_COMPANION_FCM_SERVICE_ACCOUNT }) });
   console.info(JSON.stringify({ service: 'lolicode-companion-relay', state: 'listening',
     port: relay.address.port, pushConfigured: Boolean(process.env.LOLICODE_COMPANION_FCM_SERVICE_ACCOUNT) }));

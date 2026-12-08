@@ -34,7 +34,7 @@ function readJson(request, limit, addBytes) {
   });
 }
 
-export function createAccountHandler({ accounts, limits, forumFetch, signal, context, ipState, addTraffic, now = Date.now }) {
+export function createAccountHandler({ accounts, remoteAssistance, limits, forumFetch, signal, context, ipState, addTraffic, now = Date.now }) {
   let inflight = 0;
   let forumInflight = 0;
   const metadataBudget = { at: now(), bytes: 0 };
@@ -43,7 +43,8 @@ export function createAccountHandler({ accounts, limits, forumFetch, signal, con
     if (now() - metadataBudget.at >= 60_000) { metadataBudget.at = now(); metadataBudget.bytes = 0; }
     // Reserve a conservative maximum DTO before any mutation, so a bandwidth
     // rejection never consumes approval or silently issues a lost ticket.
-    const reserve = route === '/v2/session' ? 2048 : route === '/v2/presence' || route === '/v2/device' || route.endsWith('/revoke') ? 64 : 8192;
+    const reserve = route === '/v2/session' ? 2048 : route === '/v2/remote/presence' && method === 'POST' ? 48 * 1024
+      : route === '/v2/presence' || route === '/v2/device' || route.endsWith('/revoke') ? 64 : 8192;
     if (metadataBudget.bytes + reserve > limits.maxHttpMetadataBytesPerMinute) {
       addTraffic('httpBudgetRejected', 1); deny('rate_limited', 429);
     }
@@ -112,7 +113,13 @@ export function createAccountHandler({ accounts, limits, forumFetch, signal, con
       else if (request.method === 'POST' && route === '/v2/presence') {
         if (!exact(body, [])) deny('bad_request', 400);
         accounts.presence(ticket); result = { ok: true };
-      } else if (request.method === 'DELETE' && route === '/v2/device') result = accounts.deleteDevice(ticket);
+      } else if (request.method === 'DELETE' && route === '/v2/device') {
+        result = accounts.deleteDevice(ticket);
+        remoteAssistance?.remove(ticket);
+      } else if (route.startsWith('/v2/remote/')) {
+        if (!remoteAssistance) deny('not_found', 404);
+        result = remoteAssistance.handle(ticket, request.method, route, body);
+      }
       else if (request.method === 'GET' && route === '/v2/requests') result = accounts.requests(ticket);
       else if (request.method === 'POST' && route === '/v2/requests') result = accounts.createRequest(ticket, body);
       else {

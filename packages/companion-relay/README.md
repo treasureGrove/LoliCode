@@ -65,6 +65,28 @@ role-token hashes and opaque enrollment envelopes are accepted. Room keys and
 unwrapped pairing never reach this API. Tombstones prevent room-ID reuse, and
 startup rejects corrupt bindings. Run one process per private state directory.
 
+## Account device directory for remote assistance
+
+Desktop and foreground Android clients automatically publish assistance presence
+after account login, using their existing native device tickets. A device on the same account can request a session with an
+available desktop. The desktop answers the request locally. Approval issues a distinct
+90-second room grant for each role, and only that role's device receives it.
+The clients derive their connection key from their enrolled device keys.
+
+The `/v2/remote/*` routes are disabled until `COMPANION_REMOTE_ASSISTANCE_SECRET`
+and `COMPANION_REMOTE_ASSISTANCE_SIGNAL_URL` are configured. The first value must
+match `REMOTE_ASSISTANCE_ACCOUNT_TICKET_SECRET` in the
+[assistance signaling service](../../apps/remote-assistance-server/README.md).
+The second is the public `wss://` signaling URL. The existing companion HTTP
+proxy route carries these requests. The connection roster lists the account's
+desktops and reports availability from remote-assistance presence. Desktop clients
+may send `includeViewerDevices: true` to `POST /v2/remote/presence` to include
+registered Android controllers in their device-management view.
+An incoming request includes its requesting phone when applicable. Both parties
+need presence in the last 30 seconds. The directory keeps one pending or approved request per device and
+clears requests on opt-out or logout. State is held in memory. The desktop closes
+its WebRTC session and signaling socket when the local user ends the session.
+
 ## Authenticated transports and limits
 
 Account hello requires the scoped ticket and exact bound account/device/role plus
@@ -196,3 +218,31 @@ Environment: `LOLICODE_COMPANION_HOST` (127.0.0.1), `LOLICODE_COMPANION_PORT`
 (local data/container /var/lib/lolicode-companion), `LOLICODE_COMPANION_TRUST_PROXY`
 (default true), development-only `LOLICODE_COMPANION_ALLOW_INSECURE_LOCAL`
 (default false). No production task-relay flag exists.
+
+### Remote control after account sign-in
+
+The Android feature is enabled at build time with
+`-PcompanionRemoteDeviceLogin=true`. An Android Keystore P-256 key signs
+one-time challenges at login and when requesting a connection. The issuer
+authenticates credentials against the existing Flarum password login and
+checks account session validity when signing each connection grant. An
+enrollment binds the signing public key to that login session for 30 days.
+After expiry the user signs back into LoliCode in the app. A connection
+grant binds the account, both registered device identities, the request ID,
+and its challenge for up to 90 seconds. The desktop still authenticates
+the controller on the WebRTC data channel.
+
+Run `node src/device-login-issuer.mjs` as a dedicated unprivileged service
+bound to `127.0.0.1`, using `COMPANION_DEVICE_LOGIN_SIGNING_KEY_FILE` to point
+to a service-readable Ed25519 private PEM. Keep this key outside the checkout,
+image, relay service and desktop builds. The issuer defaults to port 8789.
+Include [`nginx-device-login.conf`](deploy/nginx-device-login.conf) only in
+the `https://lolicode.com` virtual host, using the rate-limit zone in
+[`nginx-http.conf`](deploy/nginx-http.conf).
+
+Set `LOLICODE_REMOTE_LOGIN_ISSUER_PUBLIC_KEY` on the companion relay and in
+the Windows build environment to the same raw 32-byte Ed25519 public key,
+encoded as canonical unpadded base64url. Enable this mode once on each
+Windows host. Android devices with an existing login sign back in once to
+get an enrollment. Rotate the issuer key by coordinating the issuer, relay,
+and Windows builds. Previous enrollments expire when the old key is retired.

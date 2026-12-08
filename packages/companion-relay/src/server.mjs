@@ -8,6 +8,7 @@ import { Accounts } from './accounts.mjs';
 import { createAccountHandler } from './account-http.mjs';
 import { AccountError, DEFAULT_ACCOUNT_LIMITS } from './account-validation.mjs';
 import { DEFAULT_TEXT_LIMITS, TextBudget, TextBudgetError } from './text-budget.mjs';
+import { RemoteAssistanceDirectory, remoteAssistanceConfig } from './remote-assistance.mjs';
 
 const ID = /^[A-Za-z0-9_-]{1,180}$/;
 const SESSION_ID = /^[A-Za-z0-9_:-]{1,180}$/;
@@ -44,7 +45,8 @@ function canonicalBase64(value, min, max) {
 
 export async function createCompanionRelay({ stateDirectory, host = '127.0.0.1', port = 0,
   allowInsecureLocal = false, trustProxy = true, limits: overrides = {}, now = Date.now,
-  pushProvider = new FcmProvider(), store: suppliedStore, forumFetch = fetch, allowLegacyDataRelay = false } = {}) {
+  pushProvider = new FcmProvider(), store: suppliedStore, forumFetch = fetch, allowLegacyDataRelay = false,
+  remoteAssistanceSecret, remoteAssistanceSignalUrl, remoteLoginIssuerPublicKey } = {}) {
   if (!stateDirectory && !suppliedStore) throw new Error('Companion state directory is required');
   const limits = { ...DEFAULT_LIMITS, ...overrides };
   for (const value of Object.values(limits)) if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid relay limit');
@@ -70,6 +72,9 @@ export async function createCompanionRelay({ stateDirectory, host = '127.0.0.1',
       for (const connection of connections) if (revoked.has(connection.ticketHash)) fail(connection, 'unauthorized');
     },
     onRoomsRevoked(ids) { for (const id of ids) revokeRuntime(rooms.get(id)); } });
+  const remoteConfig = remoteAssistanceConfig(remoteAssistanceSecret, remoteAssistanceSignalUrl,
+    allowInsecureLocal, remoteLoginIssuerPublicKey);
+  const remoteAssistance = remoteConfig && new RemoteAssistanceDirectory(remoteConfig, accounts, now);
   function context(request) {
     const local = loopback(request.socket.remoteAddress);
     const forwarded = request.headers['x-forwarded-for'];
@@ -77,7 +82,7 @@ export async function createCompanionRelay({ stateDirectory, host = '127.0.0.1',
       || (allowInsecureLocal && local)),
     ip: local && trustProxy && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : request.socket.remoteAddress };
   }
-  const accountHttp = createAccountHandler({ accounts, limits, forumFetch, signal: shutdown.signal, context, ipState, addTraffic, now });
+  const accountHttp = createAccountHandler({ accounts, remoteAssistance, limits, forumFetch, signal: shutdown.signal, context, ipState, addTraffic, now });
 
   const server = createServer({ maxHeaderSize: 8192, requestTimeout: 5000, headersTimeout: 5000 }, (request, response) => {
     response.setHeader('cache-control', 'no-store');
