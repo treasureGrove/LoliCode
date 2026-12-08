@@ -93,7 +93,7 @@ internal fun AnimeRibbon(label: String, modifier: Modifier = Modifier, color: Co
     }
 }
 
-internal enum class Glyph { Workbench, Tasks, Devices, Plus, Right, Back, Refresh, Scan, Shield, Bell, Check, Close, Send, Search, File, Clock, Code, Down, Sparkle, Question }
+internal enum class Glyph { Workbench, Tasks, Devices, Plus, Right, Back, Refresh, Scan, Shield, Bell, Check, Close, Send, Search, File, Clock, Code, Down, Sparkle, Question, Expand, Keyboard, Signal }
 
 /** Native vector icons; no font icons or downloaded assets. */
 @Composable
@@ -117,6 +117,16 @@ internal fun AppGlyph(glyph: Glyph, modifier: Modifier = Modifier, tint: Color =
                 Glyph.Down -> path(6f to 9f, 12f to 15f, 18f to 9f)
                 Glyph.Refresh -> { drawArc(tint, 40f, 300f, false, Offset(4f, 4f), Size(16f, 16f), style = stroke); path(20f to 3f, 20f to 9f, 14f to 9f) }
                 Glyph.Scan -> { path(4f to 9f, 4f to 4f, 9f to 4f); path(15f to 4f, 20f to 4f, 20f to 9f); path(20f to 15f, 20f to 20f, 15f to 20f); path(9f to 20f, 4f to 20f, 4f to 15f); line(8f, 12f, 16f, 12f) }
+                Glyph.Expand -> {
+                    path(4f to 10f, 4f to 4f, 10f to 4f); path(14f to 4f, 20f to 4f, 20f to 10f)
+                    path(20f to 14f, 20f to 20f, 14f to 20f); path(10f to 20f, 4f to 20f, 4f to 14f)
+                }
+                Glyph.Signal -> path(3f to 14f, 7f to 14f, 10f to 6f, 14f to 18f, 17f to 11f, 21f to 11f)
+                Glyph.Keyboard -> {
+                    drawRoundRect(tint, Offset(2f, 6f), Size(20f, 12f), CornerRadius(2f), style = stroke)
+                    for (x in 6..18 step 4) drawCircle(tint, 0.85f, Offset(x.toFloat(), 10f))
+                    line(7f, 14f, 17f, 14f)
+                }
                 Glyph.Shield -> { path(12f to 2f, 20f to 5f, 19f to 14f, 16f to 19f, 12f to 22f, 8f to 19f, 5f to 14f, 4f to 5f, 12f to 2f); path(8f to 11f, 11f to 14f, 16f to 9f) }
                 Glyph.Bell -> { path(5f to 17f, 7f to 14f, 7f to 9f, 9f to 5f, 15f to 5f, 17f to 9f, 17f to 14f, 19f to 17f, 5f to 17f); drawArc(tint, 0f, 180f, false, Offset(10f, 19f), Size(4f, 2f), style = stroke) }
                 Glyph.Check -> path(5f to 12f, 10f to 17f, 20f to 6f)

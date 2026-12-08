@@ -647,6 +647,7 @@ export interface AgentPageProps {
   onInitialProjectConsumed?: () => void;
   secretaryRequest?: AgentSecretaryRequest;
   onSecretaryRequestConsumed?: () => void;
+  afterSecretary?: ReactNode;
 }
 
 const LoliCodeRepository = "https://github.com/treasureGrove/LoliCode";
@@ -960,6 +961,7 @@ export function AgentPage({
   onInitialProjectConsumed,
   secretaryRequest,
   onSecretaryRequestConsumed,
+  afterSecretary,
 }: AgentPageProps) {
   const { t } = useTranslation();
   const windowControls = useContext(WindowControlsContext);
@@ -4986,6 +4988,7 @@ export function AgentPage({
           <UsersRound aria-hidden="true" />
         )}
       </button>
+      {afterSecretary}
       <button
         type="button"
         className="wb-nav-button wb-nav-marketplace"

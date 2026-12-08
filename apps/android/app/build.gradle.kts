@@ -7,6 +7,7 @@ plugins {
 val pushConfigured = file("google-services.json").isFile
 if (pushConfigured) apply(plugin = "com.google.gms.google-services")
 val allowLocalRelay = providers.gradleProperty("companionAllowLocalRelay").orNull == "true"
+val remoteDeviceLogin = providers.gradleProperty("companionRemoteDeviceLogin").orNull == "true"
 
 android {
     namespace = "art.treasuregrove.lolicode.mobile"
@@ -20,6 +21,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "PUSH_CONFIGURED", pushConfigured.toString())
         buildConfigField("boolean", "ALLOW_LOCAL_RELAY", allowLocalRelay.toString())
+        buildConfigField("boolean", "REMOTE_DEVICE_LOGIN", remoteDeviceLogin.toString())
         manifestPlaceholders["allowCleartext"] = allowLocalRelay.toString()
     }
     buildTypes {

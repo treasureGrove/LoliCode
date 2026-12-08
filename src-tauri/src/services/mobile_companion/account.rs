@@ -3,6 +3,8 @@ use super::account_crypto::{self as keys, Identity, StoredIdentity};
 use super::*;
 use crate::services::lolicode_account::LolicodeAccountState;
 use std::sync::atomic::{AtomicU64, Ordering};
+#[path = "remote_assistance.rs"]
+pub(crate) mod remote_assistance;
 #[cfg(test)]
 #[path = "account_tests.rs"]
 mod tests;
@@ -179,6 +181,7 @@ impl Runtime {
     }
 }
 pub(super) struct AccountState {
+    remote: remote_assistance::RemoteLifecycle,
     runtime: Mutex<Runtime>,
     gate: Mutex<()>,
     identity_gate: Mutex<()>,
@@ -191,6 +194,7 @@ pub(super) struct AccountState {
 impl AccountState {
     pub fn new(db: &Database) -> Self {
         Self {
+            remote: remote_assistance::RemoteLifecycle::default(),
             runtime: Mutex::new(Runtime::new(db)),
             gate: Mutex::new(()),
             identity_gate: Mutex::new(()),
@@ -256,6 +260,9 @@ impl Api {
         let mut response = request.send().await.map_err(|_| FAILURE)?;
         if !response.status().is_success() {
             return Err(match response.status().as_u16() {
+                404 if path == "/remote/presence" => "remoteAssistanceUnconfigured",
+                404 if path.starts_with("/remote/requests") => "请求状态已经改变，请刷新设备列表",
+                403 if path.starts_with("/remote/") => "请求状态已经改变，请刷新设备列表",
                 401 | 403 => "设备认证已过期或被撤销，请重新连接账号",
                 409 => "请求状态已经改变，请刷新设备列表",
                 429 => "设备连接请求过于频繁，请稍后重试",
@@ -496,15 +503,13 @@ impl MobileCompanionState {
     pub(super) async fn fence_account_state(&self) {
         let epoch = self.0.account.epoch.fetch_add(1, Ordering::SeqCst) + 1;
         self.0.account.changes.send_replace(epoch);
-        {
-            let mut runtime = self.0.account.runtime.lock().await;
-            runtime.suspended = true;
-            runtime.identity = None;
-            runtime.ticket = None;
-            runtime.account_id = None;
-            runtime.devices.clear();
-            runtime.requests.clear();
-        }
+        let mut runtime = self.0.account.runtime.lock().await;
+        runtime.suspended = true;
+        runtime.identity = None;
+        runtime.ticket = None;
+        runtime.account_id = None;
+        runtime.devices.clear();
+        runtime.requests.clear();
     }
     pub async fn disconnect_account(
         &self,
@@ -614,6 +619,45 @@ impl MobileCompanionState {
             Ok(())
         }
     }
+    async fn issue_desktop_ticket(
+        &self,
+        identity: &Identity,
+        id: &str,
+        bearer: &str,
+    ) -> Result<Ticket, String> {
+        let name = self
+            .0
+            .account
+            .runtime
+            .lock()
+            .await
+            .settings
+            .device_name
+            .clone()
+            .unwrap_or_else(|| {
+                if crate::channel::is_development() {
+                    format!("{} (LoliCode Dev)", self.0.host_name)
+                } else {
+                    self.0.host_name.clone()
+                }
+            });
+        let value = self
+            .0
+            .account
+            .api
+            .call(
+                reqwest::Method::POST,
+                "/session",
+                bearer,
+                Some(json!({
+                    "deviceId": identity.device_id, "deviceName": name,
+                    "kind": "desktop", "publicKey": identity.public_key,
+                })),
+            )
+            .await?;
+        parse_ticket(value, id, identity, now())
+    }
+
     async fn refresh_account(&self, app: &AppHandle) -> Result<(), String> {
         let _gate = self.0.account.gate.lock().await;
         let epoch = self.0.account.epoch.load(Ordering::SeqCst);
@@ -641,25 +685,7 @@ impl MobileCompanionState {
         {
             ticket
         } else {
-            let name = self
-                .0
-                .account
-                .runtime
-                .lock()
-                .await
-                .settings
-                .device_name
-                .clone()
-                .unwrap_or_else(|| {
-                    if crate::channel::is_development() {
-                        format!("{} (LoliCode Dev)", self.0.host_name)
-                    } else {
-                        self.0.host_name.clone()
-                    }
-                });
-            let value=self.0.account.api.call(reqwest::Method::POST,"/session",&bearer,Some(json!({"deviceId":identity.device_id,"deviceName":name,"kind":"desktop","publicKey":identity.public_key}))).await?;
-            self.check_epoch(epoch)?;
-            parse_ticket(value, &id, &identity, now())?
+            self.issue_desktop_ticket(&identity, &id, &bearer).await?
         };
         self.check_epoch(epoch)?;
         {

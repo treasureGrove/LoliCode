@@ -66,6 +66,7 @@ pub mod prompt;
 pub mod provider;
 pub mod proxy;
 pub mod remote_agent_tools;
+pub(crate) mod remote_desktop_capture;
 pub mod remote_projects;
 pub mod remote_transport;
 pub mod s3;

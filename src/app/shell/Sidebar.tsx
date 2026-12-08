@@ -230,7 +230,7 @@ function MainDirectory({
 }: SidebarProps & { compact?: boolean }) {
   const { i18n } = useTranslation();
   const chinese = i18n.language.startsWith("zh");
-  const agent = view === "agent";
+  const agentDirectory = view === "agent" || view === "remote-desktop";
   const {
     ref: segmentsRef,
     rect: segmentRect,
@@ -301,12 +301,12 @@ function MainDirectory({
           </>
         )}
       </div>
-      {(agent || workspaceSlots) && (
+      {(agentDirectory || workspaceSlots) && (
         <>
           <div
             ref={workspaceSlots?.actions}
             className="lolicode-sidebar-actions"
-            hidden={!agent}
+            hidden={!agentDirectory}
           >
             {!workspaceSlots && (
               <>
@@ -320,14 +320,14 @@ function MainDirectory({
                     {chinese ? "开始对话" : "Start a chat"}
                   </button>
                 )}
-                {agent && (
+                {agentDirectory && (
                   <div
                     className="lolicode-sidebar-shortcuts lolicode-sidebar-shortcuts--top"
                     role="group"
                     aria-label={chinese ? "工作台工具" : "Workspace tools"}
                   >
                     <NavItem
-                      selected={agent && activeAgentTool === "workflows"}
+                      selected={view === "agent" && activeAgentTool === "workflows"}
                       icon={AutomationGlyph}
                       label={chinese ? "自动化" : "Automation"}
                       title={chinese ? "自动化" : "Automation"}
@@ -344,7 +344,7 @@ function MainDirectory({
           <div
             ref={workspaceSlots?.content}
             className="lolicode-sidebar-workspaces"
-            hidden={!agent}
+            hidden={!agentDirectory}
           >
             {!workspaceSlots && workspaceContent}
           </div>

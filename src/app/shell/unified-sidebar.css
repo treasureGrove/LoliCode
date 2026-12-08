@@ -177,6 +177,9 @@
   .wb-nav-marketplace
   > .wb-nav-marketplace-label,
 .lolicode-unified-sidebar[data-sidebar-compact="true"]
+  .wb-nav-remote-desktop
+  > span,
+.lolicode-unified-sidebar[data-sidebar-compact="true"]
   .wb-nav-automation
   > .wb-nav-automation-label {
   display: none;

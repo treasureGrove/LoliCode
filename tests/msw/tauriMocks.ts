@@ -13,7 +13,8 @@ globalThis.Headers = CrossFetchHeaders as typeof Headers;
 globalThis.Request = CrossFetchRequest as typeof Request;
 globalThis.Response = CrossFetchResponse as typeof Response;
 
-vi.mock("@tauri-apps/api/core", () => ({
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
   invoke: async (command: string, payload: Record<string, unknown> = {}) => {
     const response = await fetch(`${TAURI_ENDPOINT}/${command}`, {
       method: "POST",
@@ -53,6 +54,9 @@ export const emitTauriEvent = (event: string, payload: unknown) => {
 };
 
 vi.mock("@tauri-apps/api/event", () => ({
+  emitTo: async (target: string, event: string, payload?: unknown) => {
+    if (target === "main") emitTauriEvent(event, payload);
+  },
   listen: async (
     event: string,
     handler: (event: { payload: unknown }) => void,

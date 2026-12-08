@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -21,13 +27,20 @@ import { server } from "../msw/server";
 
 // Exercise the production shell and its real navigation. Retired per-client
 // provider editors are deliberately not reinstated by a test-only router.
-const { toastError, toastSuccess, checkUpdate } = vi.hoisted(() => ({
+const { toastError, toastSuccess, toastInfo, checkUpdate } = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
+  toastInfo: vi.fn(),
   checkUpdate: vi.fn(async () => false),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { error: toastError, success: toastSuccess, warning: vi.fn() },
+  toast: {
+    error: toastError,
+    success: toastSuccess,
+    info: toastInfo,
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 vi.mock("@/contexts/UpdateContext", () => ({
   useUpdate: () => ({ hasUpdate: false, updateInfo: null, checkUpdate }),
@@ -68,13 +81,20 @@ vi.mock("@/features/agent/AgentPage", () => ({
     onCheckUpdate,
     renderSidebar,
     secretaryRequest,
+    afterSecretary,
   }: AgentPageProps) => (
     <div
       data-testid="agent-workspace"
       data-secretary-request={JSON.stringify(secretaryRequest)}
     >
       {renderSidebar?.({
-        actions: <button>新对话</button>,
+        actions: (
+          <>
+            <button>新对话</button>
+            <button>Loli 秘书</button>
+            {afterSecretary}
+          </>
+        ),
         workspace: <div>项目与对话</div>,
         onCollapse: () => undefined,
       })}
@@ -119,10 +139,12 @@ vi.mock("@/features/settings/SettingsPage", async () => {
   return {
     SettingsPage: ({
       section,
+      onOpenRemoteDesktop,
       onImportSuccess,
       onChannelNavigationBlockedChange,
     }: {
       section: string;
+      onOpenRemoteDesktop: () => void;
       onImportSuccess: () => Promise<void>;
       onChannelNavigationBlockedChange: (busy: boolean) => void;
     }) => (
@@ -132,6 +154,11 @@ vi.mock("@/features/settings/SettingsPage", async () => {
             onNavigationBlockedChange={onChannelNavigationBlockedChange}
           />
         )}
+        {section === "network" && (
+          <button onClick={onOpenRemoteDesktop}>
+            open-remote-desktop-from-settings
+          </button>
+        )}
         <button onClick={() => void onImportSuccess()}>
           config-import-completed
         </button>
@@ -139,6 +166,9 @@ vi.mock("@/features/settings/SettingsPage", async () => {
     ),
   };
 });
+vi.mock("@/features/remote-assistance/RemoteAssistancePanel", () => ({
+  RemoteAssistancePanel: () => <div data-testid="remote-desktop-page" />,
+}));
 vi.mock("@/features/usage/SimpleUsagePage", () => ({
   SimpleUsagePage: () => <div data-testid="usage-page" />,
 }));
@@ -177,6 +207,54 @@ afterEach(() => {
 });
 
 describe("LoliCode product shell with retained native compatibility", () => {
+  it("shows an end action only for an active background host session", async () => {
+    vi.stubGlobal("isTauri", true);
+    try {
+      renderApp();
+      await screen.findByTestId("agent-workspace");
+      const session = {
+        requestId: "android-request",
+        deviceName: "Android tablet",
+      };
+      act(() => emitTauriEvent("remote-assistance-incoming", session));
+      expect(toastInfo).not.toHaveBeenCalled();
+      act(() =>
+        emitTauriEvent("remote-assistance-host-status", {
+          ready: true,
+          session,
+        }),
+      );
+      await waitFor(() => expect(toastInfo).toHaveBeenCalledTimes(1));
+      expect(
+        screen.queryByTestId("remote-desktop-page"),
+      ).not.toBeInTheDocument();
+      const [, notice] = toastInfo.mock.calls[0];
+      expect(notice.id).toBe("remote-assistance-active:android-request");
+      expect(notice.action).toEqual(
+        expect.objectContaining({ onClick: expect.any(Function) }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("places remote desktop immediately after Loli Secretary and retains the shortcut on its page", async () => {
+    renderApp();
+    const name = /^(远程桌面|workspace\.title)$/;
+    const shortcut = await screen.findByRole("button", { name });
+    expect(
+      screen.getByRole("button", { name: "Loli 秘书" }).nextElementSibling,
+    ).toBe(shortcut);
+    fireEvent.click(shortcut);
+    expect(
+      await screen.findByTestId("remote-desktop-page"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("does not replay an unconsumed pet request after leaving and reopening the workspace", async () => {
     renderApp();
     await screen.findByTestId("agent-workspace");

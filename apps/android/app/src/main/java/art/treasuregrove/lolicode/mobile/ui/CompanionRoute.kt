@@ -36,6 +36,9 @@ fun CompanionApp(model: CompanionViewModel) {
     CompanionScreen(
         state = state,
         notificationsAllowed = notificationsAllowed,
+        remoteAssistance = { back ->
+            key(state.identityEpoch) { DesktopAssistanceRoute(model, state.account?.id, back) }
+        },
         actions = CompanionActions(
             enrollmentVisibility = model::enrollmentVisibility,
             login = { identification, password -> model.login(identification, password) },

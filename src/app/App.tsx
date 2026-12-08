@@ -24,6 +24,9 @@ import { EnvWarningBanner } from "@/features/env/EnvWarningBanner";
 import { MotionSurface } from "@/components/motion/MotionSurface";
 import { useWorkspaceEntryMotion } from "@/components/motion/useWorkspaceEntryMotion";
 import { SettingsPage } from "@/features/settings/SettingsPage";
+import { RemoteAssistancePanel } from "@/features/remote-assistance/RemoteAssistancePanel";
+import { useIncomingAssistance } from "@/features/remote-assistance/useIncomingAssistance";
+import { Monitor } from "lucide-react";
 import {
   AppPageHeader,
   PageBackContext,
@@ -98,12 +101,14 @@ function WorkspaceModes({
   tavern,
   models,
   warmTavern,
+  showAgentDirectory,
 }: {
   mode: WorkspaceMode | "channels" | null;
   agent: ReactNode;
   tavern: ReactNode;
   models: ReactNode;
   warmTavern: boolean;
+  showAgentDirectory: boolean;
 }) {
   const queryClient = useQueryClient();
   const surface = useRef<HTMLDivElement>(null);
@@ -143,7 +148,7 @@ function WorkspaceModes({
       )}
     >
       {(["agent", "tavern"] as const).map((view) => {
-        if (!visited[view]) return null;
+        if (!visited[view] && !(view === "agent" && showAgentDirectory)) return null;
         const active = mode === view;
         return (
           <div
@@ -592,6 +597,8 @@ function App() {
     setCurrentView(destination);
   };
 
+  useIncomingAssistance();
+
   const backToPreviousPage = () => {
     const previous =
       currentViewRef.current === "channels"
@@ -749,7 +756,8 @@ function App() {
     action: () => void,
   ) => {
     const proceed = () => {
-      if (currentView === "channels") setCurrentView(destination);
+      if (currentView === "channels" || currentView === "remote-desktop")
+        setCurrentView(destination);
       action();
     };
     if (!managementBusyRef.current && !confirmLeave(proceed)) proceed();
@@ -776,6 +784,20 @@ function App() {
       initialProjectPath={agentInitialProjectPath}
       secretaryRequest={secretaryRequest}
       onSecretaryRequestConsumed={() => setSecretaryRequest(undefined)}
+      afterSecretary={
+        <button
+          type="button"
+          className="wb-nav-button wb-nav-remote-desktop"
+          aria-label={t("workspace.title", { ns: "remoteAssistance" })}
+          title={t("workspace.title", { ns: "remoteAssistance" })}
+          aria-current={currentView === "remote-desktop" ? "page" : undefined}
+          data-nav-active={currentView === "remote-desktop" || undefined}
+          onClick={() => openPage("remote-desktop")}
+        >
+          <Monitor aria-hidden="true" />
+          <span>{t("workspace.title", { ns: "remoteAssistance" })}</span>
+        </button>
+      }
       onInitialProjectConsumed={() => setAgentInitialProjectPath(undefined)}
       onOpenChannels={openModels}
       onOpenAbout={() => openSettings("about")}
@@ -806,6 +828,8 @@ function App() {
     }
     const productView = productViewOf(currentView);
     switch (productView) {
+      case "remote-desktop":
+        return <RemoteAssistancePanel />;
       case "applications":
         return <BuiltinApplicationsPage onOpen={openPage} />;
       case "channels":
@@ -869,6 +893,7 @@ function App() {
         <SettingsPage
           section={settingsSection}
           appConfigScrollTarget={appConfigScrollTarget}
+          onOpenRemoteDesktop={() => openPage("remote-desktop")}
           onImportSuccess={handleImportSuccess}
           onOpenApps={() => openPage("apps")}
           onOpenApp={selectApp}
@@ -982,6 +1007,7 @@ function App() {
                 agent={renderAgentPage(currentView === "agent")}
                 models={currentView === "channels" ? renderGlobalPage() : null}
                 warmTavern={tavernEnabled === true}
+                showAgentDirectory={currentView === "remote-desktop"}
                 tavern={
                   tavernEnabled ? (
                     <TavernPage

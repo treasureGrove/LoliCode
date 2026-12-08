@@ -44,6 +44,8 @@ mod profile;
 mod prompt;
 mod provider;
 mod proxy;
+pub(crate) mod remote_assistance;
+pub(crate) mod remote_assistance_account;
 mod session_manager;
 mod settings;
 pub mod skill;

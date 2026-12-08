@@ -24,7 +24,15 @@ import art.treasuregrove.lolicode.mobile.data.PairedComputer
 import art.treasuregrove.lolicode.mobile.data.DevicePresence
 
 @Composable
-internal fun DeviceScreen(state: CompanionState, actions: CompanionActions, notificationsAllowed: Boolean, onLogin: () -> Unit, onForget: (PairedComputer) -> Unit, onHelp: () -> Unit) {
+internal fun DeviceScreen(
+    state: CompanionState,
+    actions: CompanionActions,
+    notificationsAllowed: Boolean,
+    onLogin: () -> Unit,
+    onForget: (PairedComputer) -> Unit,
+    onHelp: () -> Unit,
+    onOpenRemoteDesktop: (() -> Unit)? = null,
+) {
     DisposableEffect(Unit) {
         actions.enrollmentVisibility(true)
         onDispose { actions.enrollmentVisibility(false) }
@@ -45,6 +53,19 @@ internal fun DeviceScreen(state: CompanionState, actions: CompanionActions, noti
                 Text("账号服务仅协调设备与信令，任务通过独立加密直连传输。直连不可用时不会转经服务器。", style = MaterialTheme.typography.bodySmall, color = LoliColors.Muted)
                 ComputerStatusPill(state)
                 if (state.transport != "direct") Text(state.connection, style = MaterialTheme.typography.bodySmall, color = LoliColors.Muted)
+            }
+        }
+        if (onOpenRemoteDesktop != null) item {
+            LoliCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GlyphTile(Glyph.Devices, color = LoliColors.Violet, background = LoliColors.VioletSoft, size = 42.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("远程桌面", fontWeight = FontWeight.SemiBold)
+                        Text("选择同账号电脑，查看屏幕并使用已授权的鼠标和键盘。", color = LoliColors.Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = onOpenRemoteDesktop, modifier = Modifier.testTag("open_remote_desktop")) { Text("打开") }
+                }
             }
         }
         if (state.account != null) {

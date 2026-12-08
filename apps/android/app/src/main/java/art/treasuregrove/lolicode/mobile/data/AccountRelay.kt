@@ -56,6 +56,27 @@ class AccountRelay(private val base: HttpUrl = "https://lolicode.com/companion/v
         call("rooms/$roomId/revoke", session.deviceToken, buildJsonObject { })
     }
     fun revokeDevice(session: DeviceSession) { call("device", session.deviceToken, delete = true) }
+    internal fun desktopAssistancePresence(session: DeviceSession): JsonObject =
+        call("remote/presence", session.deviceToken, buildJsonObject { })
+
+    internal fun requestDesktopAssistance(session: DeviceSession, hostDeviceId: String, loginGrant: String? = null): JsonObject {
+        require(validDeviceId(hostDeviceId)) { "电脑标识无效" }
+        require(loginGrant == null || validDeviceLoginReceipt(loginGrant)) { "设备远控授权无效" }
+        return call("remote/requests", session.deviceToken, buildJsonObject {
+            put("hostDeviceId", hostDeviceId)
+            if (loginGrant != null) put("loginGrant", loginGrant)
+        })
+    }
+
+    internal fun finishDesktopAssistance(session: DeviceSession, requestId: String) {
+        require(validDeviceId(requestId)) { "远程桌面连接标识无效" }
+        call("remote/requests/$requestId", session.deviceToken, delete = true)
+    }
+
+    internal fun leaveDesktopAssistance(session: DeviceSession) {
+        call("remote/presence", session.deviceToken, delete = true)
+    }
+
     private fun call(path: String, bearer: String, body: JsonObject? = null, delete: Boolean = false): JsonObject {
         val url = path.split('/').fold(base.newBuilder()) { builder, segment -> builder.addPathSegment(segment) }.build()
         val request = Request.Builder().url(url).header("Authorization", "Bearer $bearer")

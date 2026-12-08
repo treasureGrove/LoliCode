@@ -9,6 +9,7 @@ import art.treasuregrove.lolicode.mobile.data.*
 import art.treasuregrove.lolicode.mobile.protocol.*
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -67,7 +68,16 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     private var notificationSession: String? = null
     private val accountRelay = AccountRelay()
     private val ticketLock = Mutex()
+    private val assistanceLock = Mutex()
+    private val mutableAssistance = MutableStateFlow(DesktopAssistanceState())
+    val desktopAssistance = mutableAssistance.asStateFlow()
+    private val assistanceRefresh = Channel<Unit>(Channel.CONFLATED)
+    private var assistancePoll: Job? = null
+    private var assistanceOffline: Job? = null
+    private var assistanceSession: DeviceSession? = null
+    private var assistanceGeneration = 0
     private var credential: ForumCredential? = null
+    private var deviceEnrollment: DeviceLoginEnrollment? = null
     private var identity: StoredIdentity? = null
     private var ticket: DeviceSession? = null
     private var accountJob: Job? = null
@@ -93,6 +103,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         runCatching {
             credential = store.activeCredential()
+            deviceEnrollment = credential?.takeIf { BuildConfig.REMOTE_DEVICE_LOGIN }?.let { store.remoteDeviceEnrollment(it.account.id) }
             identity = credential?.let { store.accountIdentity(it.account.id) }
             credential?.let { store.computers(it.account.id) } ?: emptyList()
         }.onSuccess { computers ->
@@ -107,6 +118,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         invalidateDirectory()
         connect()
         startAccountPolling()
+        startDesktopAssistancePolling()
         if (BuildConfig.PUSH_CONFIGURED) {
             runCatching { FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 if (task.isSuccessful) {
@@ -122,6 +134,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         invalidateDirectory()
         accountPoll?.cancel(); accountPoll = null
         accountJob?.cancel(); accountJob = null
+        stopDesktopAssistancePolling()
         disconnect()
         mutable.update { it.copy(relayReady = false, desktopOnline = false, hostVerified = false, transport = null, connection = "前台连接已暂停；电脑任务继续执行") }
     }
@@ -165,31 +178,197 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         accountOperation {
             require(credential == null) { "请先退出当前账号" }
             val expected = identityEpoch
-            val authenticated = withContext(Dispatchers.IO) { ForumIdentity().login(identification, password) }
-            check(identityEpoch == expected) { "账号已切换" }
-            disconnect(); accountPoll?.cancel()
-            store.saveAccount(authenticated)
-            val registered = store.accountIdentity(authenticated.account.id)
-            credential = authenticated; identity = registered; ticket = null; lastPresenceAt = null; lastDevicesAt = null
-            notificationSession = null; identityEpoch++
-            val computers = store.computers(authenticated.account.id)
-            mutable.value = CompanionState(account = authenticated.account, identityEpoch = identityEpoch,
-                computers = computers, selectedRoom = computers.firstOrNull()?.id, connection = "正在发现同账号电脑…")
-            connect(); startAccountPolling()
+            var newKeyAlias: String? = null
+            var saved = false
+            try {
+                val (authenticated, enrollment) = withContext(Dispatchers.IO) {
+                    if (BuildConfig.REMOTE_DEVICE_LOGIN) {
+                        val key = DeviceLoginKey.create()
+                        newKeyAlias = key.alias
+                        val result = RemoteDeviceLogin().login(identification, password, key)
+                        result.credential to DeviceLoginEnrollment(result.enrollment, key.alias)
+                    } else ForumIdentity().login(identification, password) to null
+                }
+                check(identityEpoch == expected) { "账号已切换" }
+                disconnect(); accountPoll?.cancel()
+                store.saveAccount(authenticated, enrollment)
+                saved = true
+                val registered = store.accountIdentity(authenticated.account.id)
+                credential = authenticated; deviceEnrollment = enrollment; identity = registered; ticket = null
+                lastPresenceAt = null; lastDevicesAt = null; notificationSession = null; identityEpoch++
+                val computers = store.computers(authenticated.account.id)
+                mutable.value = CompanionState(account = authenticated.account, identityEpoch = identityEpoch,
+                    computers = computers, selectedRoom = computers.firstOrNull()?.id, connection = "正在发现同账号电脑…")
+                connect(); startAccountPolling()
+                startDesktopAssistancePolling()
+            } finally {
+                val alias = newKeyAlias
+                if (!saved && alias != null) withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { DeviceLoginKey.delete(alias) }
+                }
+            }
         }
     }
 
     fun logout() {
+        stopDesktopAssistancePolling()
         identityEpoch++
         accountJob?.cancel(); accountJob = null; accountPoll?.cancel(); accountPoll = null
         presenceExpiry?.cancel(); presenceExpiry = null
-        disconnect(); credential = null; identity = null; ticket = null; notificationSession = null
+        disconnect(); credential = null; deviceEnrollment = null; identity = null; ticket = null; notificationSession = null
         val failure = runCatching { store.logoutAccount() }.exceptionOrNull()
         mutable.value = CompanionState(identityEpoch = identityEpoch,
             connection = "已退出账号，连接已关闭", error = failure?.let { "无法清除保存的账号，请在系统设置清除应用数据" })
     }
 
     fun discoverComputers() { accountOperation { refreshAccount(recover = true) } }
+
+    fun refreshDesktopAssistance() {
+        if (assistancePoll?.isActive == true) assistanceRefresh.trySend(Unit)
+        else startDesktopAssistancePolling()
+    }
+
+    internal fun needsDeviceSignInForAssistance(accountId: String?): Boolean =
+        BuildConfig.REMOTE_DEVICE_LOGIN && accountId != null && credential?.account?.id == accountId && deviceEnrollment == null
+
+    private fun startDesktopAssistancePolling() {
+        if (!visible || credential == null || assistancePoll?.isActive == true) return
+        val cleanup = assistanceOffline
+        val expected = assistanceGeneration
+        assistancePoll = viewModelScope.launch {
+            cleanup?.join()
+            var fastRequest: String? = null
+            var fastUntil = 0L
+            while (isActive && visible && expected == assistanceGeneration) {
+                try {
+                    assistanceLock.withLock {
+                        val previous = mutableAssistance.value.directory?.request
+                        val requested = previous?.takeIf { it.status == "pending" }
+                        val directory = assistanceCall(publishPresence = true) { session, local ->
+                            parseAssistanceDirectory(accountRelay.desktopAssistancePresence(session), session, local.identity, requested)
+                        }
+                        mutableAssistance.value = DesktopAssistanceState(directory.copy(request = directory.request ?: previous))
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (visible && expected == assistanceGeneration) {
+                        mutableAssistance.update { it.copy(unavailable = true) }
+                    }
+                }
+                val cached = mutableAssistance.value
+                val pending = cached.directory?.request?.takeIf { it.status == "pending" }
+                val now = SystemClock.elapsedRealtime()
+                if (fastRequest != pending?.requestId) {
+                    fastRequest = pending?.requestId
+                    fastUntil = now + 12_000L
+                }
+                val delayMs = when {
+                    cached.unavailable -> 30_000L
+                    pending != null && now < fastUntil -> 1_500L
+                    pending != null -> 5_000L
+                    else -> 10_000L
+                }
+                withTimeoutOrNull(delayMs) { assistanceRefresh.receive() }
+            }
+        }
+    }
+
+    private fun stopDesktopAssistancePolling() {
+        assistanceGeneration++
+        assistancePoll?.cancel(); assistancePoll = null
+        assistanceRefresh.tryReceive()
+        val session = assistanceSession
+        assistanceSession = null
+        mutableAssistance.value = DesktopAssistanceState()
+        if (session != null) assistanceOffline = viewModelScope.launch {
+            assistanceLock.withLock {
+                runCatching { withContext(Dispatchers.IO) { accountRelay.leaveDesktopAssistance(session) } }
+            }
+        }
+    }
+
+    suspend fun requestDesktopAssistance(hostDeviceId: String): DesktopAssistanceRequest {
+        val caller = currentCoroutineContext()
+        return withContext(NonCancellable) {
+            assistanceLock.withLock {
+                caller.ensureActive()
+                val cached = mutableAssistance.value
+                val directory = cached.directory?.takeIf { !cached.unavailable && it.request == null }
+                val host = directory?.devices?.firstOrNull { it.deviceId == hostDeviceId && it.online }
+                    ?: throw IllegalStateException("这台电脑当前无法接收连接，请刷新设备列表")
+                checkPeerPin(host)
+                val account = credential ?: throw IllegalStateException("请先登录 LoliCode")
+                val enrollment = deviceEnrollment.takeIf { BuildConfig.REMOTE_DEVICE_LOGIN }
+                val request = assistanceCall { session, local ->
+                    val grant = enrollment?.let {
+                        if (session.accountId != account.account.id || session.device.deviceId != local.deviceId ||
+                            session.device.fingerprint != local.identity.fingerprint) {
+                            throw RemoteDeviceAuthorizationFailure(remoteDeviceSignInAgain)
+                        }
+                        val key = runCatching { DeviceLoginKey.open(it.keyAlias) }.getOrNull()
+                            ?: throw RemoteDeviceAuthorizationFailure(remoteDeviceSignInAgain)
+                        RemoteDeviceLogin().authorize(account, it, host, local, key)
+                    }
+                    caller.ensureActive()
+                    parseAssistanceRequest(accountRelay.requestDesktopAssistance(session, host.deviceId, grant), session, local.identity, host)
+                }
+                if (!caller.isActive) {
+                    runCatching { assistanceCall { session, _ -> accountRelay.finishDesktopAssistance(session, request.requestId) } }
+                    caller.ensureActive()
+                }
+                mutableAssistance.value = cached.copy(directory = directory.copy(request = request))
+                assistanceRefresh.trySend(Unit)
+                request
+            }
+        }
+    }
+
+    fun finishDesktopAssistance(requestId: String) {
+        viewModelScope.launch {
+            assistanceLock.withLock {
+                val cached = mutableAssistance.value
+                val directory = cached.directory ?: return@withLock
+                if (directory.request?.requestId != requestId) return@withLock
+                mutableAssistance.value = cached.copy(directory = directory.copy(request = null))
+                try {
+                    assistanceCall { session, _ -> accountRelay.finishDesktopAssistance(session, requestId) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The account service expires requests when the caller cannot reach it.
+                }
+            }
+        }
+    }
+
+    private suspend fun <T> assistanceCall(publishPresence: Boolean = false, action: (DeviceSession, StoredIdentity) -> T): T {
+        val epoch = identityEpoch
+        val expected = assistanceGeneration
+        val accountId = credential?.account?.id ?: throw IllegalStateException("请先登录 LoliCode")
+        val local = identity ?: throw IllegalStateException("手机账号身份尚未初始化")
+        fun ensureForeground() {
+            ensureAccount(epoch, accountId)
+            if (!visible || expected != assistanceGeneration) throw CancellationException("Desktop assistance paused")
+        }
+        suspend fun call(session: DeviceSession): T {
+            ensureForeground()
+            if (publishPresence) assistanceSession = session
+            return withContext(Dispatchers.IO) { action(session, local) }
+        }
+        ensureForeground()
+        var session = ensureTicket()
+        val result = try {
+            call(session)
+        } catch (_: AccountExpired) {
+            ensureForeground()
+            session = ensureTicket(forceRenewal = true)
+            call(session)
+        }
+        ensureForeground()
+        return result
+    }
+
     fun enrollmentVisibility(visible: Boolean) {
         if (enrollmentVisible == visible) return
         enrollmentVisible = visible
@@ -817,5 +996,8 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         client?.close(); client = null
         mutable.update { it.copy(relayReady = false, desktopOnline = false, hostVerified = false, transport = null, modelsLoading = false) }
     }
-    override fun onCleared() { accountJob?.cancel(); accountPoll?.cancel(); presenceExpiry?.cancel(); disconnect(); super.onCleared() }
+    override fun onCleared() {
+        assistancePoll?.cancel(); assistanceRefresh.close()
+        accountJob?.cancel(); accountPoll?.cancel(); presenceExpiry?.cancel(); disconnect(); super.onCleared()
+    }
 }

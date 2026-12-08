@@ -21,6 +21,9 @@ pub mod hermes_config;
 mod init_status;
 mod jsonc_document;
 mod lightweight;
+mod remote_assistance_host;
+#[cfg(windows)]
+mod remote_assistance_trust;
 #[cfg(target_os = "linux")]
 mod linux_fix;
 pub mod live;
@@ -406,6 +409,28 @@ async fn update_tray_menu(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    let remote_host_startup = {
+        let mut args = std::env::args_os().skip(1);
+        args.next()
+            .is_some_and(|arg| arg == remote_assistance_host::SERVICE_STARTUP_ARG)
+            && args.next().is_none()
+    };
+    #[cfg(not(windows))]
+    let remote_host_startup = false;
+
+    #[cfg(windows)]
+    if remote_host_startup {
+        if !commands::remote_assistance::has_standard_input_privileges()
+            || !services::remote_desktop_capture::active_local_desktop()
+        {
+            std::process::exit(78);
+        }
+        if !services::mobile_companion::remote_assistance::unattended_preference_enabled() {
+            return;
+        }
+    }
+
     // 设置 panic hook，在应用崩溃时记录日志到 <app_config_dir>/crash.log（默认 ~/.tai-switch/crash.log）
     panic_hook::setup_panic_hook();
 
@@ -414,6 +439,10 @@ pub fn run() {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            #[cfg(windows)]
+            if args.len() == 2 && args[1] == remote_assistance_host::SERVICE_STARTUP_ARG {
+                return;
+            }
             log::info!("=== Single Instance Callback Triggered ===");
             log::debug!("Args count: {}", args.len());
             for (i, arg) in args.iter().enumerate() {
@@ -463,7 +492,8 @@ pub fn run() {
     {
         let startup_page_handled = AtomicBool::new(false);
         builder = builder.on_page_load(move |webview, payload| {
-            if webview.label() == "main"
+            if !remote_host_startup
+                && webview.label() == "main"
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
                 && payload.url().scheme() != "about"
                 && !startup_page_handled.swap(true, Ordering::Relaxed)
@@ -480,7 +510,30 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         // 拦截窗口关闭：根据设置决定是否最小化到托盘
         .on_window_event(|window, event| {
+            if window.label() == remote_assistance_host::REMOTE_ASSISTANCE_HOST_WINDOW {
+                if matches!(
+                    event,
+                    tauri::WindowEvent::Destroyed | tauri::WindowEvent::CloseRequested { .. }
+                ) {
+                    commands::remote_assistance::revoke_remote_assistance_window_input(
+                        window.label(),
+                    );
+                    services::remote_desktop_capture::revoke();
+                    let _ = window.app_handle().emit_to(
+                        "main",
+                        "remote-assistance-host-status",
+                        serde_json::json!({"ready": false}),
+                    );
+                }
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    commands::remote_assistance::revoke_remote_assistance_window_input(
+                        window.label(),
+                    );
+                    let _ = window.emit("remote-assistance-window-closing", ());
+                }
                 log::info!("收到窗口关闭请求: label={}", window.label());
                 // 数据库版本过新的恢复模式下没有托盘可唤回，关闭即退出，避免应用隐身后台
                 let in_db_recovery = crate::init_status::get_init_error()
@@ -520,9 +573,17 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(window_state_flags())
+                .with_denylist(&[remote_assistance_host::REMOTE_ASSISTANCE_HOST_WINDOW])
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
+            // The desktop plugin's Windows single-instance lock is session-local.
+            // One profile must have at most one settings, account and database owner.
+            #[cfg(windows)]
+            app.manage(remote_assistance_host::DeviceProfileLock::acquire(
+                &crate::config::get_device_config_dir(),
+            )?);
+
             let _ = rustls::crypto::ring::default_provider().install_default();
 
             // 预先刷新 Store 覆盖配置，确保后续路径读取正确（日志/数据库等）
@@ -1593,7 +1654,7 @@ pub fn run() {
                     let _ = window.set_decorations(false);
                     let _ = window.set_shadow(true);
                 }
-                if settings.silent_startup {
+                if settings.silent_startup || remote_host_startup {
                     // 静默启动模式：保持窗口隐藏
                     let _ = window.hide();
                     #[cfg(target_os = "windows")]
@@ -1620,10 +1681,36 @@ pub fn run() {
                 }
             }
 
+            #[cfg(windows)]
+            {
+                if let Err(error) = remote_assistance_host::start(app.handle()) {
+                    log::warn!("无法初始化远程桌面后台主机：{error}");
+                }
+            }
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(remote_assistance_host::restrict_ipc(tauri::generate_handler![
+            commands::remote_assistance::begin_remote_assistance_input,
+            commands::remote_assistance::remote_assistance_input_status,
+            commands::remote_assistance::send_remote_assistance_input,
+            commands::remote_assistance::end_remote_assistance_input,
+            services::remote_desktop_capture::begin_remote_desktop_capture,
+            services::remote_desktop_capture::remote_desktop_capture_frame,
+            services::remote_desktop_capture::end_remote_desktop_capture,
+            commands::remote_assistance_account::remote_assistance_account_presence,
+            commands::remote_assistance_account::remote_assistance_account_incoming,
+            commands::remote_assistance_account::remote_assistance_account_offline,
+            commands::remote_assistance_account::remote_assistance_account_request,
+            commands::remote_assistance_account::remote_assistance_account_decide,
+            commands::remote_assistance_account::remote_assistance_account_finish,
+            commands::remote_assistance_account::remote_assistance_account_unattended,
+            commands::remote_assistance_account::remote_assistance_account_authorize_elevated_device,
+            commands::remote_assistance_account::remote_assistance_account_revoke_elevated_device,
+            commands::remote_assistance_account::remote_assistance_account_set_unattended,
+            commands::remote_assistance_account::remote_assistance_account_set_account_login,
+            commands::remote_assistance_account::remote_assistance_account_accept_unattended,
+            commands::remote_assistance_account::remote_assistance_account_reject_unattended,
             channel::get_build_info,
             commands::get_mobile_companion_status,
             commands::start_mobile_companion_pairing,
@@ -2194,7 +2281,7 @@ pub fn run() {
             commands::enter_lightweight_mode,
             commands::exit_lightweight_mode,
             commands::is_lightweight_mode,
-        ]);
+        ]));
 
     let renderer_host = std::sync::Arc::new(services::renderer_host::RendererHost::default());
     let mut context = tauri::generate_context!();
@@ -2234,6 +2321,8 @@ pub fn run() {
                 //     与所有 Tauri 应用默认重启路径的行为一致，无需额外等待
                 ExitRequestAction::DeferToTauriRestart => {
                     log::info!("收到重启请求 (code={code:?})，交由 Tauri 默认重启流程 re-exec");
+                    commands::remote_assistance::revoke_remote_assistance_input();
+                    services::remote_desktop_capture::revoke();
                     RESTART_REQUESTED.store(true, Ordering::SeqCst);
                     return;
                 }
@@ -2244,6 +2333,8 @@ pub fn run() {
 
             log::info!("收到用户主动退出请求 (code={code:?})，开始清理...");
             api.prevent_exit();
+            commands::remote_assistance::revoke_remote_assistance_input();
+            services::remote_desktop_capture::revoke();
 
             let app_handle = app_handle.clone();
             tauri::async_runtime::spawn(async move {

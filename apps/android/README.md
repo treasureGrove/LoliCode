@@ -49,6 +49,18 @@ visible; other discovery polls every 30 seconds, presence every 60 seconds. Idle
 task snapshots are not polled. Automatic control reconnection waits at least
 30 seconds; explicit retry is immediate. Native setup failure requires explicit retry.
 
+## 手机主控电脑桌面
+
+平板和电脑在各自的 LoliCode 应用中登录同一账号，应用自动登记设备。平板可从工作台或「设备 → 远程桌面」查看账号下电脑的在线状态。选中在线电脑后，已开启同账号自动接入的 Windows 客户端会自动响应并提供键鼠控制。若无法连接，请查看电脑端的「远程桌面」状态。
+
+电脑授予键鼠权限后，平板可使用直触、触控板、实体鼠标及基础键盘输入。新版 Windows 客户端还支持左键拖拽和用手机输入法发送一段文字。返回设备页或把应用切到后台会退出桌面会话。
+
+连接后可从平板请求键鼠控制，并在画质菜单选择自动或 2、4、8 Mbps 的发送上限。实际接收码率会随画面和网络变化。查看端测量视频接收码率、往返延迟（RTT）、丢包率、抖动和帧率，再通过会话数据通道同步给被控端。
+
+桌面画面先用 WebRTC ICE/STUN 尝试直连，失败后可走已配置的 TURN，两端均显示实际链路。账号授权、信令和媒体分别由账号服务、桌面协助信令服务和 WebRTC 提供。任务会话使用自己的传输协议。部署见[桌面协助服务](../remote-assistance-server/README.md)。
+
+Debug 包在「远程桌面」下显示「邀请码测试」。两端填入同一个 WSS 信令地址，电脑生成邀请，手机输入一次性邀请码。邀请码会话由共享端确认并选择共享画面。准备实体安卓手机时，启用 USB 调试并在手机上确认授权，再用 `adb devices -l` 核对目标设备。两端可继续使用各自的网络。
+
 ## Build
 
 The native UI has three bottom-navigation destinations: workbench, tasks and

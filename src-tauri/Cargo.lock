@@ -3500,6 +3500,7 @@ dependencies = [
  "brotli 7.0.0",
  "bytes",
  "chrono",
+ "curve25519-dalek",
  "dirs 5.0.1",
  "dom_query",
  "flate2",

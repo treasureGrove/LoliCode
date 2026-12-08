@@ -26,8 +26,21 @@ import art.treasuregrove.lolicode.mobile.R
 import art.treasuregrove.lolicode.mobile.data.DevicePresence
 
 @Composable
-internal fun WorkbenchScreen(state: CompanionState, onLogin: () -> Unit, onHelp: () -> Unit, onNewTask: () -> Unit, onDevices: () -> Unit, onTasks: () -> Unit, onOpenSession: (String) -> Unit) {
+internal fun WorkbenchScreen(
+    state: CompanionState, onLogin: () -> Unit, onHelp: () -> Unit, onNewTask: () -> Unit,
+    onDevices: () -> Unit, onTasks: () -> Unit, onOpenSession: (String) -> Unit, onOpenRemoteDesktop: (() -> Unit)? = null,
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (onOpenRemoteDesktop != null) item(key = "remote_desktop") {
+            OutlinedButton(
+                onClick = onOpenRemoteDesktop,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("workbench_remote_desktop"),
+            ) {
+                AppGlyph(Glyph.Devices, size = 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("远程桌面")
+            }
+        }
         if (state.computers.isEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

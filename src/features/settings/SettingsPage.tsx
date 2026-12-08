@@ -79,6 +79,7 @@ interface SettingsPageProps {
   section: SettingsSection;
   /** 从应用页的「配置目录」进入时，定位到该应用的配置区域。 */
   appConfigScrollTarget?: AppId;
+  onOpenRemoteDesktop?: () => void;
   onImportSuccess?: () => void | Promise<void>;
   /** 「在侧栏显示哪些应用」跳到「应用」页 */
   onOpenApps: () => void;
@@ -94,6 +95,7 @@ interface SettingsPageProps {
 export function SettingsPage({
   section,
   appConfigScrollTarget,
+  onOpenRemoteDesktop,
   onImportSuccess,
   onOpenApps,
   onOpenApp,
@@ -427,17 +429,34 @@ export function SettingsPage({
         return <RoutingSection onOpenApp={onOpenApp} />;
       case "network":
         return (
-          <SettingsBlock
-            title={t("settings.advanced.globalProxy.title")}
-            help={{
-              title: t("settings.advanced.globalProxy.title"),
-              body: t("settings.advanced.globalProxy.description"),
-            }}
-          >
-            <div className="rounded-panel border border-border bg-surface p-5">
-              <GlobalProxySettings />
-            </div>
-          </SettingsBlock>
+          <>
+            {onOpenRemoteDesktop && (
+              <SettingsBlock title={t("workspace.title", { ns: "remoteAssistance" })}>
+                <SettingsCard>
+                  <SettingsRow
+                    label={t("account.mode", { ns: "remoteAssistance" })}
+                    description={t("workspace.settingsHelp", { ns: "remoteAssistance" })}
+                    control={
+                      <Button variant="neutral" onClick={onOpenRemoteDesktop}>
+                        {t("workspace.open", { ns: "remoteAssistance" })}
+                      </Button>
+                    }
+                  />
+                </SettingsCard>
+              </SettingsBlock>
+            )}
+            <SettingsBlock
+              title={t("settings.advanced.globalProxy.title")}
+              help={{
+                title: t("settings.advanced.globalProxy.title"),
+                body: t("settings.advanced.globalProxy.description"),
+              }}
+            >
+              <div className="rounded-panel border border-border bg-surface p-5">
+                <GlobalProxySettings />
+              </div>
+            </SettingsBlock>
+          </>
         );
       case "data":
         return (

@@ -61,9 +61,20 @@ class CredentialStore(context: Context, namespace: String = "companion_sealed") 
         }
     }
 
-    fun saveAccount(credential: ForumCredential) = synchronized(lock) {
+    fun saveAccount(credential: ForumCredential) = saveAccount(credential, null)
+
+    internal fun saveAccount(credential: ForumCredential, enrollment: DeviceLoginEnrollment?) = synchronized(lock) {
         val data = read(); val id = credential.account.id
-        write(JsonObject(replaceAccount(data, id, JsonObject(account(data, id) + ("credential" to credential.toJson()))) + ("activeAccount" to text(id))))
+        val source = account(data, id) + ("credential" to credential.toJson())
+        val updated = if (enrollment == null) source - "remoteDeviceEnrollment"
+            else source + ("remoteDeviceEnrollment" to enrollment.toJson())
+        write(JsonObject(replaceAccount(data, id, JsonObject(updated)) + ("activeAccount" to text(id))))
+    }
+
+    internal fun remoteDeviceEnrollment(id: String): DeviceLoginEnrollment? = synchronized(lock) {
+        val data = read()
+        require(validAccountId(id) && data.string("activeAccount") == id) { "设备登录凭据不属于当前账号" }
+        readRemoteDeviceEnrollment(account(data, id))
     }
 
     fun accountIdentity(id: String): StoredIdentity = synchronized(lock) {
@@ -84,9 +95,15 @@ class CredentialStore(context: Context, namespace: String = "companion_sealed") 
 
     fun logoutAccount() = synchronized(lock) {
         val data = read(); val id = data.string("activeAccount")
-        val updated = if (id.isNotBlank()) replaceAccount(data, id, JsonObject(account(data, id) - "credential")) else data
+        val source = account(data, id)
+        val enrollment = runCatching { readRemoteDeviceEnrollment(source) }
+        val updated = if (id.isNotBlank()) replaceAccount(data, id, JsonObject(source - "credential" - "remoteDeviceEnrollment")) else data
         write(JsonObject(updated - "activeAccount"))
+        enrollment.getOrThrow()?.let { DeviceLoginKey.delete(it.keyAlias) }
     }
+
+    private fun readRemoteDeviceEnrollment(source: JsonObject): DeviceLoginEnrollment? =
+        source["remoteDeviceEnrollment"]?.let { DeviceLoginEnrollment.parse(it.jsonObject) }
 
     private fun account(data: JsonObject, id: String) = (data["accounts"] as? JsonObject)?.get(id) as? JsonObject ?: buildJsonObject { }
     private fun replaceAccount(data: JsonObject, id: String, value: JsonObject): JsonObject {

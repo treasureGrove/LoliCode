@@ -18,6 +18,7 @@ pub(crate) fn start_real_acceptance(app: AppHandle) {
     acceptance::start_real_acceptance(app);
 }
 pub use account::AccountCompanionStatus;
+pub(crate) use account::remote_assistance;
 #[cfg(test)]
 mod tests;
 use crate::{
@@ -419,6 +420,7 @@ impl MobileCompanionState {
     pub async fn restore(&self, app: AppHandle) {
         // Old QR rooms, history and vault entries stay untouched. Startup has
         // no anonymous relay restore or legacy revocation retry loop.
+        self.restore_remote_assistance(&app);
         self.restore_account(app).await;
     }
     #[cfg(test)]

@@ -9,6 +9,12 @@ import rankingsEn from "./locales/rankings/en.json";
 import rankingsJa from "./locales/rankings/ja.json";
 import rankingsZh from "./locales/rankings/zh.json";
 import rankingsZhTW from "./locales/rankings/zh-TW.json";
+import {
+  remoteAssistanceEn,
+  remoteAssistanceJa,
+  remoteAssistanceZh,
+  remoteAssistanceZhTw,
+} from "../features/remote-assistance/translations";
 
 type Language = "zh" | "zh-TW" | "en" | "ja";
 
@@ -67,24 +73,28 @@ const resources = {
   en: {
     translation: en,
     rankings: rankingsEn,
+    remoteAssistance: remoteAssistanceEn,
   },
   ja: {
     translation: ja,
     rankings: rankingsJa,
+    remoteAssistance: remoteAssistanceJa,
   },
   zh: {
     translation: zh,
     rankings: rankingsZh,
+    remoteAssistance: remoteAssistanceZh,
   },
   "zh-TW": {
     translation: zhTW,
     rankings: rankingsZhTW,
+    remoteAssistance: remoteAssistanceZhTw,
   },
 };
 
 i18n.use(initReactI18next).init({
   resources,
-  ns: ["translation", "rankings"],
+  ns: ["translation", "rankings", "remoteAssistance"],
   defaultNS: "translation",
   lng: getInitialLanguage(), // 根据本地存储或系统语言选择默认语言
   fallbackLng: "en", // 如果缺少中文翻译则退回英文

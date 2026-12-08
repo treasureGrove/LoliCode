@@ -1,12 +1,16 @@
 package art.treasuregrove.lolicode.mobile
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import art.treasuregrove.lolicode.mobile.data.*
 import art.treasuregrove.lolicode.mobile.protocol.*
 import art.treasuregrove.lolicode.mobile.ui.*
@@ -20,6 +24,141 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CompanionUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun displayOptionsFollowHostSelectionAndStayAvailableInViewOnly() {
+        val viewer = RemoteAssistanceViewer(InstrumentationRegistry.getInstrumentation().targetContext)
+        val list = AssistanceDisplayList(listOf(AssistanceDisplay("1", 1920, 1080), AssistanceDisplay("2", 1920, 1080),
+            AssistanceDisplay("all", 3840, 1080)), selected = "1")
+        val state = mutableStateOf(AssistanceViewerState(phase = AssistanceViewerPhase.CONNECTED,
+            path = AssistanceViewerPath.DIRECT, controlEnabled = true, videoWidth = 1280, videoHeight = 720, displays = list))
+        compose.setContent {
+            DisposableEffect(viewer) { onDispose(viewer::close) }
+            LoliTheme { DesktopAssistanceViewer(viewer, state.value, "测试电脑", onDisconnect = {}) }
+        }
+
+        compose.onNodeWithTag("desktop_floating_toggle").performClick()
+        if (compose.onAllNodesWithText("快捷操作").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("desktop_panel_operation").performClick()
+        }
+        compose.onNodeWithTag("desktop_toggle_view_only").performClick()
+        compose.onNodeWithTag("desktop_panel_display").performClick()
+        compose.onNodeWithTag("desktop_display_1").assertIsSelected()
+        compose.onNodeWithTag("desktop_display_2").assertIsEnabled()
+        compose.onNodeWithTag("desktop_display_all").assertIsEnabled()
+
+        compose.runOnIdle { state.value = state.value.copy(pendingDisplay = "2", displayInputPaused = true) }
+        compose.onNodeWithTag("desktop_display_2").assertIsNotEnabled()
+        compose.onNodeWithTag("desktop_display_status").assertTextContains("正在切换到 屏幕 2")
+        compose.runOnIdle { state.value = state.value.copy(
+            displays = list.copy(selected = "2"), pendingDisplay = null, displayInputPaused = false,
+        ) }
+        compose.onNodeWithTag("desktop_display_2").assertIsSelected()
+        compose.onNodeWithTag("desktop_display_1").assertIsEnabled()
+
+        compose.runOnIdle { state.value = state.value.copy(displays = null) }
+        compose.onNodeWithTag("desktop_display_all").assertDoesNotExist()
+        compose.onNodeWithText("此连接未提供屏幕选择").assertIsDisplayed()
+    }
+
+    @Test fun accountDesktopNeverOffersAManualControlRequest() {
+        val viewer = RemoteAssistanceViewer(InstrumentationRegistry.getInstrumentation().targetContext)
+        val account = mutableStateOf(true)
+        compose.setContent {
+            DisposableEffect(viewer) { onDispose(viewer::close) }
+            LoliTheme {
+                DesktopAssistanceViewer(viewer, AssistanceViewerState(
+                    phase = AssistanceViewerPhase.CONNECTED, path = AssistanceViewerPath.DIRECT,
+                    videoWidth = 1280, videoHeight = 720,
+                ), "测试电脑", accountConnection = account.value, onDisconnect = {})
+            }
+        }
+
+        compose.onNodeWithTag("desktop_floating_toggle").performClick()
+        if (compose.onAllNodesWithText("快捷操作").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("desktop_panel_operation").performClick()
+        }
+        compose.onNodeWithText("正在等待电脑启用键鼠控制。", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("desktop_request_control").assertDoesNotExist()
+
+        compose.runOnIdle { account.value = false }
+        compose.onNodeWithTag("desktop_request_control").assertIsEnabled()
+    }
+
+    @Test fun desktopOverlayKeepsVideoBoundsStableAndBlocksUnderlyingInput() {
+        val viewer = RemoteAssistanceViewer(InstrumentationRegistry.getInstrumentation().targetContext)
+        compose.setContent {
+            DisposableEffect(viewer) { onDispose(viewer::close) }
+            LoliTheme {
+                DesktopAssistanceViewer(viewer, AssistanceViewerState(
+                    phase = AssistanceViewerPhase.CONNECTED, path = AssistanceViewerPath.DIRECT,
+                    controlEnabled = true, videoWidth = 1280, videoHeight = 720,
+                ), "测试电脑", onDisconnect = {})
+            }
+        }
+        val frame = compose.onNodeWithTag("remote_desktop_frame")
+        val toggle = compose.onNodeWithTag("desktop_floating_toggle")
+        val panel = compose.onNodeWithTag("desktop_floating_panel")
+        val touch = compose.onNodeWithTag("desktop_touch_surface")
+        val bounds = frame.getUnclippedBoundsInRoot()
+        val viewport = compose.onRoot().getUnclippedBoundsInRoot()
+        val viewportWidth = viewport.right - viewport.left
+        val wide = viewportWidth > (viewport.bottom - viewport.top) && viewportWidth >= 560.dp
+        panel.assertDoesNotExist()
+        touch.assertIsDisplayed()
+
+        toggle.performTouchInput { click() }
+        panel.assertIsDisplayed()
+        compose.onNodeWithTag("disconnect_remote_desktop").assertIsDisplayed()
+        touch.assertDoesNotExist()
+        assertEquals(bounds, frame.getUnclippedBoundsInRoot())
+
+        val details = compose.onNodeWithTag("desktop_floating_detail_operation")
+        val drawer = compose.onNodeWithTag("desktop_edge_drawer")
+        if (wide) {
+            drawer.assertIsDisplayed()
+            val drawerBounds = drawer.getUnclippedBoundsInRoot()
+            val detailBounds = details.getUnclippedBoundsInRoot()
+            val railBounds = panel.getUnclippedBoundsInRoot()
+            assertEquals(viewport.top, drawerBounds.top)
+            assertEquals(viewport.bottom, drawerBounds.bottom)
+            assertEquals(viewport.right, drawerBounds.right)
+            assertEquals(detailBounds.top, railBounds.top)
+            assertEquals(detailBounds.bottom, railBounds.bottom)
+        } else {
+            drawer.assertDoesNotExist()
+            details.assertDoesNotExist()
+            compose.onNodeWithTag("desktop_panel_operation").performTouchInput { click() }
+        }
+        details.assertIsDisplayed()
+        compose.onNodeWithText("快捷操作").assertIsDisplayed()
+        compose.onNodeWithTag("desktop_quick_display").assertHasClickAction()
+        compose.onNodeWithText("触控模式").assertIsDisplayed()
+        // A non-interactive patch of the card must keep it open.
+        details.performTouchInput { click(Offset(6f, 40f)) }
+        details.assertIsDisplayed()
+        compose.onRoot().performTouchInput { click(Offset(width * 0.1f, height * 0.2f)) }
+        details.assertDoesNotExist()
+        if (wide) {
+            drawer.assertDoesNotExist()
+            touch.assertIsDisplayed()
+            toggle.performTouchInput { click() }
+            details.assertIsDisplayed()
+        }
+        panel.assertIsDisplayed()
+        assertEquals(bounds, frame.getUnclippedBoundsInRoot())
+        compose.onNodeWithTag("desktop_open_keyboard").performTouchInput { click() }
+        val keyboard = compose.onNodeWithTag("desktop_keyboard_panel")
+        keyboard.assertIsDisplayed()
+        compose.onNodeWithTag("desktop_keyboard_ime").assertIsSelected()
+        compose.onNodeWithTag("desktop_keyboard_shortcuts").performTouchInput { click() }.assertIsSelected()
+        compose.onNodeWithTag("desktop_key_escape").assertIsDisplayed()
+        touch.assertDoesNotExist()
+        assertEquals(bounds, frame.getUnclippedBoundsInRoot())
+        toggle.performTouchInput { click() }
+        panel.assertDoesNotExist()
+        touch.assertIsDisplayed()
+        assertEquals(bounds, frame.getUnclippedBoundsInRoot())
+    }
 
     @Test fun firstLaunchUsesAccountLoginAndHasNoLegacyPairingEntry() {
         var pairs = 0

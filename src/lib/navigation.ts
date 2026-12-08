@@ -16,6 +16,7 @@ export type AppPage =
 export type GlobalPage =
   | "applications"
   | "agent"
+  | "remote-desktop"
   | "tavern"
   | "unreal"
   | "rankings"
@@ -66,6 +67,7 @@ const APP_PAGES: AppPage[] = [
 const GLOBAL_PAGES: GlobalPage[] = [
   "applications",
   "agent",
+  "remote-desktop",
   "tavern",
   "unreal",
   "rankings",

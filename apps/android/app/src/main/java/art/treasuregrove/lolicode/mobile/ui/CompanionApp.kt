@@ -38,9 +38,10 @@ fun CompanionScreen(
     notificationsAllowed: Boolean = false,
     initialTab: CompanionTab = CompanionTab.Workbench,
     initialTaskDetail: Boolean = false,
+    remoteAssistance: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
     key(state.identityEpoch, state.account?.id) {
-        CompanionScreenContent(state, actions, notificationsAllowed, initialTab, initialTaskDetail)
+        CompanionScreenContent(state, actions, notificationsAllowed, initialTab, initialTaskDetail, remoteAssistance)
     }
 }
 
@@ -52,6 +53,7 @@ private fun CompanionScreenContent(
     notificationsAllowed: Boolean,
     initialTab: CompanionTab,
     initialTaskDetail: Boolean,
+    remoteAssistance: (@Composable (() -> Unit) -> Unit)?,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var detailId by rememberSaveable(state.selectedRoom) { mutableStateOf(if (initialTaskDetail) state.selectedSession else null) }
@@ -61,6 +63,7 @@ private fun CompanionScreenContent(
     var creatingSession by remember { mutableStateOf(false) }
     var previousSessionId by remember { mutableStateOf<String?>(null) }
     var forget by remember { mutableStateOf<PairedComputer?>(null) }
+    var desktopOpen by remember { mutableStateOf(false) }
     val draftHolder = rememberSaveableStateHolder()
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val detail = tab == CompanionTab.Tasks && detailId != null
@@ -78,6 +81,10 @@ private fun CompanionScreenContent(
         if (creatingSession && state.selectedSession != null && state.selectedSession != previousSessionId) {
             detailId = state.selectedSession; tab = CompanionTab.Tasks; newTaskSheet = false; creatingSession = false
         } else if (creatingSession && state.error != null && !state.busy) creatingSession = false
+    }
+    if (desktopOpen && remoteAssistance != null) {
+        remoteAssistance { desktopOpen = false }
+        return
     }
     BackHandler(enabled = detail || tab != CompanionTab.Workbench) { if (detail) detailId = null else tab = CompanionTab.Workbench }
     LoliTheme {
@@ -167,9 +174,18 @@ private fun CompanionScreenContent(
                         }
                     }
                     when (tab) {
-                        CompanionTab.Workbench -> WorkbenchScreen(state, onLogin = { loginDialog = true }, onHelp = { helpSheet = true }, onNewTask = { startNewTask() }, onDevices = { tab = CompanionTab.Devices }, onTasks = { tab = CompanionTab.Tasks; detailId = null }, onOpenSession = ::openSession)
+                        CompanionTab.Workbench -> WorkbenchScreen(
+                            state, onLogin = { loginDialog = true }, onHelp = { helpSheet = true },
+                            onNewTask = { startNewTask() }, onDevices = { tab = CompanionTab.Devices },
+                            onTasks = { tab = CompanionTab.Tasks; detailId = null }, onOpenSession = ::openSession,
+                            onOpenRemoteDesktop = remoteAssistance?.let { { desktopOpen = true } },
+                        )
                         CompanionTab.Tasks -> if (detail) TaskDetailScreen(state, snapshot, actions) else TaskListScreen(state, onNewTask = { startNewTask() }, onDevices = { tab = CompanionTab.Devices }, onOpenSession = ::openSession, onLoadMore = actions.loadMoreSessions)
-                        CompanionTab.Devices -> DeviceScreen(state, actions, notificationsAllowed, onLogin = { loginDialog = true }, onForget = { forget = it }, onHelp = { helpSheet = true })
+                        CompanionTab.Devices -> DeviceScreen(
+                            state, actions, notificationsAllowed,
+                            onLogin = { loginDialog = true }, onForget = { forget = it }, onHelp = { helpSheet = true },
+                            onOpenRemoteDesktop = remoteAssistance?.let { { desktopOpen = true } },
+                        )
                     }
                 }
             }
