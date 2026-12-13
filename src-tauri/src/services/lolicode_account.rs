@@ -22,6 +22,7 @@ pub struct LolicodeAccount {
     pub id: String,
     pub username: String,
     pub display_name: String,
+    pub email: Option<String>,
     pub avatar_url: Option<String>,
     pub profile_url: String,
 }
@@ -321,6 +322,7 @@ fn parse_profile(value: Value, expected_id: &str) -> Result<LolicodeAccount, For
         id: expected_id.to_owned(),
         username,
         display_name,
+        email: public_text(attrs.get("email"), 512),
         avatar_url: safe_avatar(attrs.get("avatarUrl")),
         profile_url,
     })

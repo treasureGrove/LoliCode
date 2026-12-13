@@ -3,6 +3,48 @@
   margin-inline: auto;
   padding: 28px clamp(20px, 3vw, 40px) 48px;
   color: var(--text-1);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.lolicode-usage-content.tai-settings-body {
+  max-width: 940px;
+  gap: 16px;
+  padding: 20px;
+}
+
+.lolicode-usage-card,
+.lolicode-usage-channels,
+.lolicode-usage-sources,
+.lolicode-usage-history > section {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid hsl(var(--border) / 0.75);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.lolicode-usage-allowance .allowance-embedded .allowance-content {
+  padding: 0;
+}
+
+.lolicode-usage-allowance .allowance-content > :first-child,
+.lolicode-usage-allowance
+  .allowance-content
+  > .allowance-section:first-of-type {
+  margin-top: 0;
+}
+
+.lolicode-usage-content .lolicode-allowance-page.allowance-embedded {
+  --allowance-bg: var(--bg-card);
+  --allowance-card: var(--bg-subtle);
+  --allowance-text: var(--text-1);
+  --allowance-muted: var(--text-2);
+  --allowance-border: hsl(var(--border) / 0.75);
+  --allowance-track: var(--bg-subtle);
+  --allowance-fill: var(--action-bg);
+  --allowance-hover: var(--bg-subtle);
 }
 
 .lolicode-usage-toolbar,
@@ -276,7 +318,6 @@
   flex-wrap: wrap;
   gap: 7px;
   min-height: 38px;
-  margin-bottom: 12px;
   color: var(--text-3);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -291,14 +332,6 @@
   width: 5px;
   border-radius: 50%;
   background: var(--text-3);
-}
-
-.lolicode-usage-channels,
-.lolicode-usage-sources {
-  padding: 22px;
-  border: 1px solid hsl(var(--border) / 0.75);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
 }
 
 .lolicode-usage-section-heading,
@@ -489,22 +522,6 @@
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
-}
-
-.lolicode-usage-history {
-  margin-top: 24px;
-}
-
-.lolicode-usage-history > p {
-  margin-bottom: 10px;
-}
-.lolicode-usage-history > section {
-  padding: 20px;
-  border-radius: 22px;
-}
-
-.lolicode-usage-sources {
-  margin-top: 24px;
 }
 
 .lolicode-usage-sources-heading {
@@ -721,10 +738,11 @@
   .lolicode-usage-token-legend {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .lolicode-usage-card,
   .lolicode-usage-channels,
-  .lolicode-usage-sources {
+  .lolicode-usage-sources,
+  .lolicode-usage-history > section {
     padding: 16px;
-    border-radius: 18px;
   }
   .lolicode-usage-source-row {
     grid-template-columns: minmax(0, 1fr);
@@ -759,9 +777,5 @@
   }
   .lolicode-usage-sort select {
     width: 140px;
-  }
-  .lolicode-usage-history > section {
-    padding: 16px;
-    border-radius: 18px;
   }
 }

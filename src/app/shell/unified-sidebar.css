@@ -1225,3 +1225,9 @@
 .lolicode-unified-sidebar ::-webkit-scrollbar-thumb:active {
   background-color: rgb(255 228 235 / 62%);
 }
+
+.lolicode-sidebar-rankings {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+}

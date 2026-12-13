@@ -453,6 +453,8 @@ pub struct AppSettings {
     /// User has confirmed the first-run welcome notice
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_run_notice_confirmed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub favorite_feature_page: Option<String>,
     /// User has confirmed the one-time "new layout" dialog shown to upgrading users
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_layout_notice_confirmed: Option<bool>,
@@ -604,6 +606,7 @@ impl Default for AppSettings {
             codex_stack_classic_subagents: false,
             failover_confirmed: None,
             first_run_notice_confirmed: None,
+            favorite_feature_page: None,
             new_layout_notice_confirmed: None,
             whats_new_seen_version: None,
             common_config_confirmed: None,
@@ -714,6 +717,10 @@ impl AppSettings {
             .map(|s| s.trim())
             .filter(|s| matches!(*s, "en" | "zh" | "zh-TW" | "ja"))
             .map(|s| s.to_string());
+
+        self.favorite_feature_page = self.favorite_feature_page.take().filter(|page| {
+            matches!(page.as_str(), "tavern" | "unreal" | "rankings" | "free-ai")
+        });
 
         self.quota_display = self
             .quota_display

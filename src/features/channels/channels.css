@@ -515,3 +515,39 @@
     transform: none;
   }
 }
+
+.lolicode-channel-center[data-setup]
+  .lolicode-channel-content
+  > :is(
+    .lolicode-channel-overview,
+    .lolicode-channel-catalog,
+    [aria-labelledby="channel-tools-heading"],
+    [aria-labelledby="channel-target-heading"]
+  ) {
+  display: none;
+}
+
+.lolicode-channel-center[data-setup] .lolicode-channel-connect {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.lolicode-channel-center[data-setup]
+  .lolicode-channel-connect
+  > .lolicode-channel-section-heading {
+  display: none;
+}
+
+.lolicode-channel-center[data-setup] .lolicode-channel-connect-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.lolicode-channel-center[data-setup] .lolicode-channel-content {
+  padding: 0;
+}
+
+.lolicode-channel-center[data-setup] .lolicode-channel-form {
+  width: 100%;
+}

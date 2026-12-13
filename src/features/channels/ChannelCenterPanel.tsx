@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useReducedMotion } from "framer-motion";
 import {
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   Eye,
   EyeOff,
@@ -79,6 +80,20 @@ const CHANNEL_SYNC_INTERVAL_MS = 15_000;
 const CHANNEL_SYNC_CONFLICT =
   "渠道列表已被另一处修改。请重新加载后再配置；本页的选择已保留。";
 
+const SETUP_PROVIDERS = [
+  { api: "openai", account: "account:openai", label: "OpenAI" },
+  { api: "anthropic", account: "account:claude", label: "Claude" },
+  { api: "gemini", account: "account:gemini", label: "Gemini" },
+  { api: "deepseek", label: "DeepSeek" },
+  { api: "zhipu-coding", account: "account:zcode", label: "ZCode" },
+  {
+    api: "account:copilot",
+    account: "account:copilot",
+    label: "GitHub Copilot",
+  },
+  { api: "custom", label: "自定义" },
+] as const;
+
 type ChannelRefreshRequest = { revision?: number };
 
 export interface ChannelCenterPanelProps {
@@ -86,6 +101,7 @@ export interface ChannelCenterPanelProps {
   initialAccountManagerOpen?: boolean;
   initialToolsOpen?: boolean;
   showIntro?: boolean;
+  providerDropdown?: boolean;
 }
 
 /** One catalog of upstream channels; target writers stay behind the backend API. */
@@ -94,6 +110,7 @@ export function ChannelCenterPanel({
   initialAccountManagerOpen = false,
   initialToolsOpen = false,
   showIntro = true,
+  providerDropdown = false,
 }: ChannelCenterPanelProps = {}) {
   const reducedMotion = useReducedMotion();
   const [snapshot, setSnapshot] =
@@ -483,7 +500,7 @@ export function ChannelCenterPanel({
     setPreset(value);
     const accountPreset = ACCOUNT_CHANNEL_PRESET_MAP[value];
     const apiPreset = CHANNEL_PRESET_MAP[value];
-    setName(apiPreset?.name ?? "");
+    setName(providerDropdown ? "" : (apiPreset?.name ?? ""));
     setBaseUrl(apiPreset?.baseUrl ?? "");
     setSourceProtocol(apiPreset?.protocol ?? "openai_chat");
     if (accountPreset) setEditingId(null);
@@ -860,6 +877,18 @@ export function ChannelCenterPanel({
   };
   const selectedPreset = CHANNEL_PRESET_MAP[preset];
   const selectedAccountPreset = ACCOUNT_CHANNEL_PRESET_MAP[preset];
+  const setupProvider = SETUP_PROVIDERS.find(
+    (item) =>
+      item.api === preset || ("account" in item && item.account === preset),
+  );
+  const setupAccount =
+    setupProvider && "account" in setupProvider
+      ? setupProvider.account
+      : undefined;
+  const [setupPickerOpen, setSetupPickerOpen] = useState(false);
+  const setupPickerTrigger = useRef<HTMLButtonElement>(null);
+  const [setupAuthOpen, setSetupAuthOpen] = useState(false);
+  const setupAccountOnly = setupProvider?.api === "account:copilot";
   const searchNeedle = search.trim().toLocaleLowerCase();
   const filteredChannels = snapshot.channels
     .map((channel) => ({
@@ -907,6 +936,7 @@ export function ChannelCenterPanel({
   return (
     <div
       className="lolicode-channel-center"
+      data-setup={providerDropdown || undefined}
       aria-busy={Boolean(busy) || loading}
     >
       <div className="lolicode-channel-content">
@@ -1447,13 +1477,86 @@ export function ChannelCenterPanel({
             </div>
           </div>
           <div className="lolicode-channel-connect-grid">
-            <ChannelPresetPicker
-              value={preset}
-              disabled={disabled}
-              onValueChange={selectPreset}
-            />
+            {!providerDropdown && (
+              <ChannelPresetPicker
+                value={preset}
+                disabled={disabled}
+                onValueChange={selectPreset}
+              />
+            )}
             <div className="lolicode-channel-form">
-              {selectedAccountPreset && (
+              {providerDropdown && (
+                <div
+                  className="relative mb-3"
+                  onMouseLeave={() => setSetupPickerOpen(false)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget))
+                      setSetupPickerOpen(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape" || !setupPickerOpen) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setSetupPickerOpen(false);
+                    setupPickerTrigger.current?.focus();
+                  }}
+                >
+                  <button
+                    ref={setupPickerTrigger}
+                    type="button"
+                    className="inline-flex items-center gap-2.5 rounded-lg p-1 text-left hover:bg-subtle focus-visible:ring-2 disabled:opacity-50"
+                    disabled={disabled}
+                    aria-expanded={setupPickerOpen && !disabled}
+                    aria-controls="setup-provider-grid"
+                    onMouseEnter={() => setSetupPickerOpen(true)}
+                    onClick={() => setSetupPickerOpen(true)}
+                  >
+                    <ProviderIconBox
+                      icon={selectedPreset?.icon ?? selectedAccountPreset?.icon}
+                      name={setupProvider?.label ?? "自定义"}
+                    />
+                    <span className="font-medium">
+                      {setupProvider?.label ?? "自定义"}
+                    </span>
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                  </button>
+                  {setupPickerOpen && !disabled && (
+                    <div
+                      id="setup-provider-grid"
+                      role="group"
+                      aria-label="选择提供商 / Select provider"
+                      className="absolute inset-x-0 top-full z-10 grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface p-2 shadow-lg sm:grid-cols-4"
+                    >
+                      {SETUP_PROVIDERS.map((item) => (
+                        <button
+                          key={item.api}
+                          type="button"
+                          aria-pressed={item.api === setupProvider?.api}
+                          className="flex min-w-0 flex-col items-center gap-1 rounded-lg p-2 text-center text-xs hover:bg-subtle focus-visible:ring-2 aria-pressed:bg-subtle"
+                          onClick={() => {
+                            if (item.api !== setupProvider?.api) {
+                              setSetupAuthOpen(false);
+                              selectPreset(item.api);
+                            }
+                            setSetupPickerOpen(false);
+                            setupPickerTrigger.current?.focus();
+                          }}
+                        >
+                          <ProviderIconBox
+                            icon={
+                              CHANNEL_PRESET_MAP[item.api]?.icon ??
+                              ACCOUNT_CHANNEL_PRESET_MAP[item.api]?.icon
+                            }
+                            name={item.label}
+                          />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              {!providerDropdown && selectedAccountPreset && (
                 <div className="mb-4 flex items-center gap-2.5">
                   <ProviderIconBox
                     icon={selectedAccountPreset.icon}
@@ -1462,6 +1565,28 @@ export function ChannelCenterPanel({
                   <h3 className="text-body font-medium text-fg-1">
                     {selectedAccountPreset.name}
                   </h3>
+                </div>
+              )}
+              {providerDropdown && setupAccountOnly && (
+                <div className="space-y-3">
+                  <label className="block space-y-1">
+                    <span>名称（可选）</span>
+                    <Input disabled />
+                  </label>
+                  <label className="block space-y-1">
+                    <span>API Key</span>
+                    <Input disabled />
+                  </label>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      variant="neutral"
+                      disabled={disabled || setupAuthOpen}
+                      onClick={() => setSetupAuthOpen(true)}
+                    >
+                      使用账户登录
+                    </Button>
+                    <Button disabled>添加并查找模型</Button>
+                  </div>
                 </div>
               )}
               {!selectedAccountPreset ? (
@@ -1474,7 +1599,7 @@ export function ChannelCenterPanel({
                   }}
                 >
                   <fieldset disabled={disabled} className="space-y-3">
-                    {selectedPreset && (
+                    {!providerDropdown && selectedPreset && (
                       <div className="lolicode-channel-service-intro flex items-center gap-2.5">
                         <ProviderIconBox
                           icon={selectedPreset.icon}
@@ -1558,7 +1683,24 @@ export function ChannelCenterPanel({
                         </Button>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className={cn(
+                        "flex flex-wrap items-center gap-2",
+                        providerDropdown && "justify-end",
+                      )}
+                    >
+                      {providerDropdown && setupAccount && (
+                        <Button
+                          type="button"
+                          variant="neutral"
+                          onClick={() => {
+                            selectPreset(setupAccount);
+                            setSetupAuthOpen(true);
+                          }}
+                        >
+                          使用账户登录
+                        </Button>
+                      )}
                       {!editingId && (
                         <Button
                           type="submit"
@@ -1575,7 +1717,7 @@ export function ChannelCenterPanel({
                           添加并查找模型
                         </Button>
                       )}
-                      {(formTouched || editingId) && (
+                      {!providerDropdown && (formTouched || editingId) && (
                         <Button
                           type="button"
                           variant="quiet"
@@ -1596,29 +1738,52 @@ export function ChannelCenterPanel({
                     </p>
                   </fieldset>
                 </form>
-              ) : selectedAccountPreset.authProvider === "zhipu_oauth" ? (
-                <ZhipuLoginPanel
-                  disabled={loading || loadFailed || conflict || Boolean(busy)}
-                  onBusyChange={setAccountBusy}
-                  onConnected={connectAccountChannel}
-                />
-              ) : selectedAccountPreset.authProvider ? (
-                <ManagedChannelLoginPanel
-                  key={selectedAccountPreset.authProvider}
-                  authProvider={selectedAccountPreset.authProvider}
-                  channels={snapshot.channels}
-                  disabled={loading || loadFailed || conflict || Boolean(busy)}
-                  onBusyChange={setAccountBusy}
-                  onConnected={connectAccountChannel}
-                />
-              ) : (
-                <NativeSubscriptionLoginPanel
-                  key={selectedAccountPreset.nativeApp}
-                  tool={selectedAccountPreset.nativeApp!}
-                  disabled={loading || loadFailed || conflict || Boolean(busy)}
-                  onBusyChange={setAccountBusy}
-                  onConnected={connectAccountChannel}
-                />
+              ) : providerDropdown && !setupAuthOpen ? null : (
+                <>
+                  {providerDropdown && !setupAccountOnly && (
+                    <Button
+                      type="button"
+                      variant="neutral"
+                      disabled={accountBusy || Boolean(busy)}
+                      onClick={() => {
+                        setSetupAuthOpen(false);
+                        if (setupProvider) selectPreset(setupProvider.api);
+                      }}
+                    >
+                      返回 API Key 配置
+                    </Button>
+                  )}
+                  {selectedAccountPreset.authProvider === "zhipu_oauth" ? (
+                    <ZhipuLoginPanel
+                      disabled={
+                        loading || loadFailed || conflict || Boolean(busy)
+                      }
+                      onBusyChange={setAccountBusy}
+                      onConnected={connectAccountChannel}
+                    />
+                  ) : selectedAccountPreset.authProvider ? (
+                    <ManagedChannelLoginPanel
+                      key={selectedAccountPreset.authProvider}
+                      authProvider={selectedAccountPreset.authProvider}
+                      channels={snapshot.channels}
+                      disabled={
+                        loading || loadFailed || conflict || Boolean(busy)
+                      }
+                      onBusyChange={setAccountBusy}
+                      onConnected={connectAccountChannel}
+                    />
+                  ) : (
+                    <NativeSubscriptionLoginPanel
+                      key={selectedAccountPreset.nativeApp}
+                      tool={selectedAccountPreset.nativeApp!}
+                      disabled={
+                        loading || loadFailed || conflict || Boolean(busy)
+                      }
+                      onBusyChange={setAccountBusy}
+                      onConnected={connectAccountChannel}
+                    />
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -1673,15 +1838,17 @@ export function ChannelCenterPanel({
           )}
         </section>
 
-        <ChannelGatewayPanel
-          disabled={disabled || saving}
-          routeDisabled={gatewayDisabled}
-          revision={snapshot.revision}
-          refreshToken={connectionRefresh}
-          onConnect={async () =>
-            Boolean(await setToolConnection("claude", "lolicode"))
-          }
-        />
+        {!providerDropdown && (
+          <ChannelGatewayPanel
+            disabled={disabled || saving}
+            routeDisabled={gatewayDisabled}
+            revision={snapshot.revision}
+            refreshToken={connectionRefresh}
+            onConnect={async () =>
+              Boolean(await setToolConnection("claude", "lolicode"))
+            }
+          />
+        )}
 
         <section className={CARD} aria-labelledby="channel-target-heading">
           <h2

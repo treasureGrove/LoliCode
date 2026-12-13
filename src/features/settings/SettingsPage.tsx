@@ -1,3 +1,4 @@
+import { builtinAppsApi, builtinAppsKey } from "@/lib/api/builtin-apps";
 import {
   useCallback,
   useEffect,
@@ -82,6 +83,7 @@ interface SettingsPageProps {
   onImportSuccess?: () => void | Promise<void>;
   /** 「在侧栏显示哪些应用」跳到「应用」页 */
   onOpenApps: () => void;
+  onRestartSetup?: () => void;
   /** 本地路由 →「正在使用路由的应用」的「前往」 */
   onOpenApp: (app: AppId) => void;
   onChannelNavigationBlockedChange?: (blocked: boolean) => void;
@@ -96,6 +98,7 @@ export function SettingsPage({
   appConfigScrollTarget,
   onImportSuccess,
   onOpenApps,
+  onRestartSetup,
   onOpenApp,
   onChannelNavigationBlockedChange,
 }: SettingsPageProps) {
@@ -372,6 +375,28 @@ export function SettingsPage({
     [autoSaveSettings, settings, t, updateSettings],
   );
 
+  async function saveGeneralSettings(updates: Partial<SettingsFormState>) {
+    const page = updates.favoriteFeaturePage;
+    if (page) {
+      try {
+        const apps = await builtinAppsApi.list();
+        if (!apps.some((app) => app.id === page && app.enabled)) {
+          await builtinAppsApi.setEnabled(page, true);
+          await queryClient.invalidateQueries({ queryKey: builtinAppsKey });
+        }
+      } catch {
+        toast.error(
+          t("notifications.settingsSaveFailed", {
+            defaultValue: "Could not save settings",
+            error: t("applications.loadFailed"),
+          }),
+        );
+        return false;
+      }
+    }
+    return handleAutoSave(updates);
+  }
+
   const isBusy = useMemo(() => isLoading && !settings, [isLoading, settings]);
   const SectionIcon = SECTION_ICON[section];
 
@@ -406,8 +431,9 @@ export function SettingsPage({
         return (
           <GeneralSection
             settings={settings}
-            onAutoSave={handleAutoSave}
+            onAutoSave={saveGeneralSettings}
             onOpenApps={onOpenApps}
+            onRestartSetup={onRestartSetup}
           />
         );
       case "appConfig":
@@ -561,7 +587,7 @@ export function SettingsPage({
     }
   };
 
-  if (section === "usage") return <SimpleUsagePage />;
+  if (section === "usage") return <SimpleUsagePage inSettings />;
 
   return (
     <>

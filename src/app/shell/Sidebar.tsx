@@ -1,3 +1,4 @@
+import type { RankingsSection } from "@/lib/ai-value";
 import {
   useId,
   useState,
@@ -12,6 +13,7 @@ import {
   Blocks,
   Brain,
   ChartColumn,
+  TrendingUp,
   Database,
   Folder,
   Globe,
@@ -24,7 +26,7 @@ import {
   SlidersHorizontal,
   Workflow,
 } from "lucide-react";
-import { isBuiltinApp } from "@/lib/api/builtin-apps";
+import { isBuiltinApp, type BuiltinAppId } from "@/lib/api/builtin-apps";
 import type { AppId } from "@/lib/api";
 import type { VisibleApps } from "@/types";
 import type { GlobalPage, SettingsSection, View } from "@/lib/navigation";
@@ -63,6 +65,9 @@ const AutomationGlyph: IconComponent = (props) => (
 
 interface SidebarProps {
   embedded?: boolean;
+  rankingsSection?: RankingsSection;
+  onSelectRankingsSection?: (section: RankingsSection) => void;
+  favoriteFeaturePage?: BuiltinAppId;
   workspaceActions?: ReactNode;
   workspaceContent?: ReactNode;
   workspaceSlots?: {
@@ -175,6 +180,22 @@ export function Sidebar(props: SidebarProps) {
         ) : (
           <>
             <MainDirectory {...props} compact={compact} />
+            {props.view === "rankings" && props.onSelectRankingsSection && (
+              <nav
+                className="lolicode-sidebar-rankings"
+                aria-label={chinese ? "榜单分类" : "Ranking sections"}
+              >
+                {RANKING_ITEMS.map(({ section, icon, label }) => (
+                  <NavItem
+                    key={section}
+                    selected={props.rankingsSection === section}
+                    icon={icon}
+                    label={label[chinese ? 0 : 1]}
+                    onClick={() => props.onSelectRankingsSection?.(section)}
+                  />
+                ))}
+              </nav>
+            )}
             {props.view === "tavern" && props.tavernEnabled !== false && (
               <TavernSidebar
                 compact={compact}
@@ -226,10 +247,23 @@ function MainDirectory({
   workspaceActions,
   workspaceContent,
   workspaceSlots,
+  favoriteFeaturePage = "tavern",
   compact = false,
 }: SidebarProps & { compact?: boolean }) {
   const { i18n } = useTranslation();
   const chinese = i18n.language.startsWith("zh");
+  const featureLabels: Record<BuiltinAppId, [string, string]> = {
+    tavern: ["对话", "Chat"],
+    unreal: ["UEBox", "UEBox"],
+    rankings: ["榜单", "Rankings"],
+    "free-ai": ["导航", "Directory"],
+  };
+  const featureLabel = featureLabels[favoriteFeaturePage][chinese ? 0 : 1];
+  const activeFeature = view === favoriteFeaturePage;
+  const compactSwitch = compact && (view === "agent" || activeFeature);
+  const switchLabel = chinese
+    ? `切换到${view === "agent" ? featureLabel : "代理"}`
+    : `Switch to ${view === "agent" ? featureLabel : "Agent"}`;
   const agent = view === "agent";
   const {
     ref: segmentsRef,
@@ -237,7 +271,7 @@ function MainDirectory({
     animate: segmentAnimate,
   } = useSlidingIndicator<HTMLDivElement>(
     'button[aria-current="page"]',
-    `${view}:${compact}:${chinese}`,
+    `${view}:${compact}:${chinese}:${favoriteFeaturePage}`,
   );
   return (
     <>
@@ -247,38 +281,24 @@ function MainDirectory({
         aria-label={chinese ? "主要导航" : "Main navigation"}
         className="lolicode-sidebar-segments"
       >
-        {!(compact && (view === "agent" || view === "tavern")) && (
+        {!compactSwitch && (
           <SegmentThumb
             rect={segmentRect}
             animate={segmentAnimate}
             className="lolicode-sidebar-segments-thumb"
           />
         )}
-        {compact && (view === "agent" || view === "tavern") ? (
+        {compactSwitch ? (
           <NavItem
             selected={false}
             icon={RefreshCw}
             selectionLayout={null}
-            label={
-              view === "agent"
-                ? chinese
-                  ? "切换到对话"
-                  : "Switch to chat"
-                : chinese
-                  ? "切换到代理"
-                  : "Switch to Agent"
-            }
+            label={switchLabel}
             visibleLabel=""
-            title={
-              view === "agent"
-                ? chinese
-                  ? "切换到对话"
-                  : "Switch to chat"
-                : chinese
-                  ? "切换到代理"
-                  : "Switch to Agent"
+            title={switchLabel}
+            onClick={() =>
+              onSelectPage(view === "agent" ? favoriteFeaturePage : "agent")
             }
-            onClick={() => onSelectPage(view === "agent" ? "tavern" : "agent")}
           />
         ) : (
           <>
@@ -291,12 +311,12 @@ function MainDirectory({
               onClick={() => onSelectPage("agent")}
             />
             <NavItem
-              selected={view === "tavern"}
+              selected={activeFeature}
               icon={ChatGlyph}
               selectionLayout={null}
-              label={chinese ? "角色对话" : "Character chat"}
-              visibleLabel={chinese ? "对话" : "Chat"}
-              onClick={() => onSelectPage("tavern")}
+              label={featureLabel}
+              visibleLabel={featureLabel}
+              onClick={() => onSelectPage(favoriteFeaturePage)}
             />
           </>
         )}
@@ -405,6 +425,21 @@ function NavigationItems({
     </>
   );
 }
+
+const RANKING_ITEMS: {
+  section: RankingsSection;
+  icon: IconComponent;
+  label: [string, string];
+}[] = [
+  { section: "overview", icon: Grid2X2, label: ["总览", "Overview"] },
+  {
+    section: "strength",
+    icon: ChartColumn,
+    label: ["综合实力", "Overall strength"],
+  },
+  { section: "value", icon: TrendingUp, label: ["性价比", "Value"] },
+  { section: "ability", icon: Brain, label: ["能力", "Capabilities"] },
+];
 
 function NavItem({
   selected,

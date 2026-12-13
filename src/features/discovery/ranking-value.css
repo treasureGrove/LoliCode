@@ -1,0 +1,127 @@
+.lc-value-page {
+  gap: 16px;
+}
+.lc-value-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid hsl(var(--border) / 0.75);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+.lc-value-card h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.lc-value-chart {
+  position: relative;
+  padding: 30px 18px 16px 42px;
+}
+.lc-value-plot {
+  position: relative;
+  height: clamp(220px, 36vh, 350px);
+  border-left: 1px solid hsl(var(--border));
+}
+.lc-value-gridline {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid hsl(var(--border));
+  pointer-events: none;
+}
+.lc-value-gridline > span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -0.7em;
+}
+.lc-value-chart
+  :is(
+    .lc-value-gridline,
+    .lc-value-x-tick,
+    .lc-value-x-title,
+    .lc-value-y-title
+  ) {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.lc-value-x-tick {
+  position: absolute;
+  top: calc(100% + 7px);
+  transform: translateX(-50%);
+}
+.lc-value-y-title {
+  position: absolute;
+  top: 8px;
+  left: 0;
+}
+.lc-value-x-title {
+  margin-top: 28px;
+  text-align: center;
+}
+.lc-value-point {
+  position: absolute;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  border: 2px solid var(--bg-card);
+  background: var(--text-3);
+}
+.lc-value-point[data-frontier="true"] {
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  background: var(--action-text);
+}
+.lc-value-point:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  z-index: 4;
+  outline: 2px solid var(--action-text);
+  outline-offset: 1px;
+}
+.lc-value-model {
+  padding: 5px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  font-size: 12px;
+}
+.lc-value-model:is(:hover, [aria-pressed="true"]) {
+  background: var(--bg-subtle);
+  color: var(--action-text);
+}
+.lc-value-measurements {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  margin-top: 14px;
+}
+.lc-value-measurements dt {
+  font-weight: 600;
+}
+.lc-value-measurements dd {
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.lc-value-favorable-region {
+  position: absolute;
+  inset: 0 50% 50% 0;
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  border-right: 1px dashed color-mix(in srgb, var(--success) 35%, transparent);
+  border-bottom: 1px dashed color-mix(in srgb, var(--success) 35%, transparent);
+  pointer-events: none;
+}
+.lc-value-frontier-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+  fill: none;
+  stroke: var(--action-text);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}

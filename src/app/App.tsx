@@ -1,6 +1,7 @@
+import type { RankingsSection } from "@/lib/ai-value";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DeepLinkImportDialog } from "@/components/DeepLinkImportDialog";
-import { FirstRunNoticeDialog } from "@/components/FirstRunNoticeDialog";
+import { FirstRunSetup } from "@/components/FirstRunSetup";
 import { WhatsNewNotice } from "@/components/WhatsNewDialog";
 import { AgentPage } from "@/features/agent/AgentPage";
 import { AgentCompanion } from "@/features/agent/AgentCompanion";
@@ -209,6 +210,9 @@ function App() {
           },
     );
   }, []);
+  const [rankingsSection, setRankingsSection] =
+    useState<RankingsSection>("strength");
+  const [rerunSetup, setRerunSetup] = useState(false);
   const [settingsSection, setSettingsSection] =
     useState<SettingsSection>("general");
   const [appConfigScrollTarget, setAppConfigScrollTarget] = useState<AppId>();
@@ -863,7 +867,13 @@ function App() {
         return <SimpleUsagePage />;
       case "rankings":
       case "free-ai":
-        return <DiscoveryPage key={productView} kind={productView} />;
+        return (
+          <DiscoveryPage
+            key={productView}
+            kind={productView}
+            rankingsSection={rankingsSection}
+          />
+        );
       case "unreal":
         return (
           <UnrealPage
@@ -884,6 +894,7 @@ function App() {
           appConfigScrollTarget={appConfigScrollTarget}
           onImportSuccess={handleImportSuccess}
           onOpenApps={() => openPage("apps")}
+          onRestartSetup={() => setRerunSetup(true)}
           onOpenApp={selectApp}
           onChannelNavigationBlockedChange={setChannelNavigationBusy}
         />
@@ -917,6 +928,9 @@ function App() {
               >
                 <Sidebar
                   embedded
+                  rankingsSection={rankingsSection}
+                  onSelectRankingsSection={setRankingsSection}
+                  favoriteFeaturePage={settingsData?.favoriteFeaturePage}
                   workspaceSlots={workspaceSlots}
                   sidebarCompact={Boolean(workspaceMode && compactSidebar)}
                   onCollapse={
@@ -1039,7 +1053,13 @@ function App() {
       />
 
       <DeepLinkImportDialog />
-      <FirstRunNoticeDialog />
+      <FirstRunSetup
+        rerun={rerunSetup}
+        onFinish={(page) => {
+          setRerunSetup(false);
+          setCurrentView(page);
+        }}
+      />
       <WhatsNewNotice />
     </WindowControlsContext.Provider>
   );
