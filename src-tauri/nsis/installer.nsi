@@ -14,6 +14,10 @@ ManifestDPIAwareness PerMonitorV2
 !else
   ; Set the compression algorithm. We default to LZMA.
   SetCompressor /SOLID "{{compression}}"
+  !if "{{compression}}" == "lzma"
+    ; Reuse matches across the bundled SDK without changing the installed files.
+    SetCompressorDictSize 32
+  !endif
 !endif
 
 !include MUI2.nsh
@@ -770,6 +774,10 @@ Section Install
   {{#each binaries}}
     File /a "/oname={{this}}" "{{no-escape @key}}"
   {{/each}}
+
+  !ifmacrodef LOLICODE_RECONCILE_HARNESS
+    !insertmacro LOLICODE_RECONCILE_HARNESS
+  !endif
 
   ; Create file associations
   {{#each file_associations as |association| ~}}

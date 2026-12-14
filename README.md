@@ -1,16 +1,28 @@
-# LoliCode
+<h1 align="center">LoliCode</h1>
 
-[简体中文](README_ZH.md) · [日本語](README_JA.md) · [Deutsch](README_DE.md)
+<p align="center"><strong>An AI coding workspace with an anime desktop companion.</strong><br>
+Connect your model, open a project, and review the agent’s edits and test results.</p>
 
-**A simple, extensible anime-girl Agent for coding and creation.**
+<p align="center">
+  <strong><a href="https://lolicode.com/#download">Download for Windows x64</a></strong><br>
+  <a href="https://github.com/treasureGrove/LoliCode-Releases/releases/latest">GitHub installer &amp; portable ZIP</a> ·
+  <a href="https://lolicode.com/#film">Watch the demo</a> ·
+  <a href="docs/README.md">Docs</a>
+</p>
 
-LoliCode brings a desktop coding Agent, shared model channels, and an anime-inspired workspace together. Start with a model and a folder; explore advanced configuration when you need it.
+<p align="center">
+  <a href="README_ZH.md">简体中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_DE.md">Deutsch</a>
+</p>
 
-[Download](https://lolicode.com/) · [Community and account](https://lolicode.com/all) · [Source](https://github.com/treasureGrove/LoliCode) · [Documentation](docs/README.md) · [Release notes](CHANGELOG.md)
+<p align="center">
+  <a href="https://lolicode.com/#film"><img src="docs/images/lolicode/companion-tour-still.webp" width="760" alt="Watch the LoliCode workspace demo with the pink-haired desktop companion 小笨狗"></a>
+</p>
 
-For source maintenance, start with the [architecture guide](ARCHITECTURE.md) and open [LoliCode.code-workspace](LoliCode.code-workspace) for a focused source view.
+<p align="center">If you’d like to keep LoliCode handy, click <strong>Star</strong> at the top of this repository.</p>
 
 ## What you can use today
+
+Hand a GitHub issue to [Loli Secretary (中文)](docs/guides/lolicode-secretary.md) to work in an isolated Git worktree and prepare a draft pull request for your review. The desktop companion points you to tasks that need permission or an answer.
 
 - **One main Agent workspace:** streaming conversations, project files, terminal tools, permissions, questions, cancellation, session history, and file-change review.
 - **Shared channels and models:** manage API providers and supported account authorizations, discover models, and select available model options. Context limits and reasoning settings depend on the information and capabilities supplied by the upstream service.
@@ -19,7 +31,7 @@ For source maintenance, start with the [architecture guide](ARCHITECTURE.md) and
 - **A characterful desktop:** an anime-inspired theme and a pink-haired chibi companion, with compact tool progress and a file-preview panel.
 - **Usage and updates:** view recorded usage and check for independently published LoliCode updates. The LoliCode community account is separate from model-provider accounts.
 
-The current implementation uses **Tauri 2, React, TypeScript, and Rust**. The default Agent runs inside the desktop application as a Rust core; a separate OpenCode or ZCode installation is not required. See [current Agent capabilities and limitations](docs/guides/lolicode-inprocess-agent.md).
+The desktop interface uses **React and TypeScript**. The bundled **DeepSeek Harness** runs the agent loop. The **Tauri 2 and Rust** host supplies file and terminal tools, permissions, and the model gateway. [Architecture guide](ARCHITECTURE.md)
 
 Windows, macOS, and Linux are product targets. Current public packages are **Windows x64 NSIS installers and portable ZIPs**; macOS and Linux packages have not been published. Check each release for its actual validation coverage.
 
@@ -29,17 +41,19 @@ Windows, macOS, and Linux are product targets. Current public packages are **Win
 2. Add a channel and select a model in **Channels and models**.
 3. Open a project folder in **Workbench**, describe a task, and review requested permissions and changes.
 
-Use **Software updates** from the lower-left avatar menu or the update entry to check for new versions. The installer update channel uses the [signed LoliCode update manifest](https://tools.treasuregrove.art/lolicode/updates/latest.json). For portable editions, follow the download page and release notes to replace the application files while retaining your data.
+Use **Software updates** from the lower-left avatar menu or the update entry to check for new versions. The installer update channel uses the [signed LoliCode update manifest](https://tools.treasuregrove.art/lolicode/updates/stable.json). For portable editions, follow the download page and release notes to replace the application files while retaining your data.
 
 LoliCode keeps the historical `~/.tai-switch` data directory for compatibility. See the [installation guide](docs/user-manual/en/1-getting-started/1.2-installation.md) before moving or replacing an existing installation.
 
 ## What comes next
 
-LoliCode will grow around the same main Agent. Planned built-in applications include **UE tools** and **Tavern-style character interaction** as peer applications, sharing selected Agent capabilities. Advanced memory providers, voice, richer companion interaction, and the lightweight frontend/3D-focused **sillyDog** model are future directions.
+Tavern already supports character cards and conversations. Future directions include deeper Unreal Editor integration, advanced memory providers, voice, and richer companion interaction.
 
-These are plans, not shipped features. We adopt useful capabilities and components rather than bundling complete upstream products. Read the [product vision](docs/guides/lolicode-product-vision.md), [first milestone plan](docs/guides/lolicode-phase-one-plan.md), and [source/capability ledger](docs/guides/lolicode-platform-capabilities.json).
+Read the [product vision](docs/guides/lolicode-product-vision.md), [first milestone plan](docs/guides/lolicode-phase-one-plan.md), and [source/capability ledger](docs/guides/lolicode-platform-capabilities.json).
 
 ## Develop locally
+
+Start with the [architecture guide](ARCHITECTURE.md) and open [LoliCode.code-workspace](LoliCode.code-workspace) for a focused source view.
 
 Use the Node.js version pinned in `.node-version` (Harness requires 24.9+), pnpm 10.12.3, the Rust toolchain pinned in `rust-toolchain.toml`, and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/).
 
@@ -81,6 +95,6 @@ See [Contributing](CONTRIBUTING.md) for development and [the release guide](docs
 
 ## Help, sources, and license
 
-Report problems in [LoliCode Issues](https://github.com/treasureGrove/LoliCode/issues). See [Support](SUPPORT.md), [Security](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md).
+Report problems in [LoliCode Issues](https://github.com/treasureGrove/LoliCode/issues). See the [community](https://lolicode.com/all), [release notes](CHANGELOG.md), [Support](SUPPORT.md), [Security](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 LoliCode is maintained independently. Its configuration foundation originates from CC Switch; the original [MIT license](LICENSE), copyright notices, and [pinned baseline](FORK_BASELINE.md) remain intact. Other reused components and their notices are listed in [Third-party notices](THIRD_PARTY_NOTICES.md). Reference projects and future integration candidates do not imply that their complete programs or plugin ecosystems are included.

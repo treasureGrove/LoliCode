@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import {
   bundleHarness,
   bundledDependencyInputsHash,
@@ -249,6 +250,25 @@ test("bundled stage prunes redundant WASM/PDB/arch assets without altering sourc
   assert(existsSync(path.join(f.packageRoot, wasmFile)));
   assert(existsSync(path.join(f.packageRoot, pdbFile)));
   assert(!existsSync(path.join(f.directory, pdbFile)));
+  if (process.platform === "win32") {
+    const inventory = gunzipSync(
+      readFileSync(path.join(f.directory, "installer-files.gz")),
+    )
+      .toString("utf8")
+      .trimEnd()
+      .split("\n");
+    assert.deepEqual(
+      inventory,
+      [
+        entry,
+        "node_modules/@deepseek-ai/dsh/package.json",
+        nativeBin,
+        nativePkg,
+        nativePrebuilds,
+        "node_modules/fixture/sub/dependency.js",
+      ].sort(),
+    );
+  }
   if (supportsNativeKit) {
     assert(existsSync(path.join(f.directory, nativeBin)));
     assert(!existsSync(path.join(f.directory, wasmFile)));

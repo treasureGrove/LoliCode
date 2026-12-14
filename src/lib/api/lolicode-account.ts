@@ -4,11 +4,12 @@ export interface LolicodeAccount {
   id: string;
   username: string;
   displayName: string;
+  email?: string | null;
   avatarUrl: string | null;
   profileUrl: string;
 }
 
-/** Public identity only. Session credentials remain in the native account service. */
+/** Signed-in profile. Session credentials remain in the native account service. */
 export interface LolicodeAccountStatus {
   account: LolicodeAccount | null;
   persistent: boolean;

@@ -60,7 +60,7 @@ export function DesktopUsageSources() {
         <div className="lolicode-usage-sources-heading">
           <h2>本地应用用量</h2>
           <p className="lolicode-usage-sources-subtitle">
-            本机累计记录 · 约每分钟更新
+            本机累计记录 · 不受上方筛选影响 · 约每分钟更新
           </p>
         </div>
         <Button

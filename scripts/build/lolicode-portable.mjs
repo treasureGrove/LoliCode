@@ -81,6 +81,8 @@ const markdown = [
   "",
   ...notes.items.map((item) => `- ${item.zh}`),
   "",
+  "[查看源码和 Star](https://github.com/treasureGrove/LoliCode) · [提交问题或建议](https://github.com/treasureGrove/LoliCode/issues)",
+  "",
 ].join("\n");
 writeFileSync(path.join(stage, "release-notes.md"), markdown);
 writeFileSync(path.join(artifacts, "release-notes.md"), markdown);
@@ -125,7 +127,7 @@ function run(exe, args, options = {}) {
   );
   return result.stdout;
 }
-run(seven, ["a", "-tzip", "-mx=7", zip, "."], { cwd: stage });
+run(seven, ["a", "-tzip", "-mm=Deflate", "-mx=9", zip, "."], { cwd: stage });
 run(seven, ["t", zip]);
 run(seven, ["x", zip, `-o${extracted}`, "-y"]);
 function files(dir, prefix = "") {

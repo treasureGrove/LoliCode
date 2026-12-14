@@ -1,6 +1,9 @@
+import { useState } from "react";
+import { BUILTIN_APP_IDS, isBuiltinApp } from "@/lib/api/builtin-apps";
 import { useTranslation } from "react-i18next";
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { SettingsFormState } from "@/hooks/useSettings";
+import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
@@ -34,67 +37,65 @@ interface GeneralSectionProps {
   settings: SettingsFormState;
   onAutoSave: (updates: Partial<SettingsFormState>) => Promise<boolean>;
   onOpenApps: () => void;
+  onRestartSetup?: () => void;
 }
 
-export function GeneralSection({ settings, onAutoSave }: GeneralSectionProps) {
-  const { t } = useTranslation();
-  const { theme, setTheme } = useTheme();
+export function GeneralSection({
+  settings,
+  onAutoSave,
+  onRestartSetup,
+}: GeneralSectionProps) {
+  const { t, i18n } = useTranslation();
+  const chinese = i18n.language.startsWith("zh");
+  const [savingFeature, setSavingFeature] = useState(false);
+  const featureLabel = chinese ? "常用功能页" : "Favorite feature page";
+
+  async function changeFavoriteFeature(value: string) {
+    if (!isBuiltinApp(value) || savingFeature) return;
+    setSavingFeature(true);
+    try {
+      await onAutoSave({ favoriteFeaturePage: value });
+    } finally {
+      setSavingFeature(false);
+    }
+  }
 
   return (
     <>
       <SettingsBlock title={t("settings.general.appearance")}>
         <SettingsCard>
+          <LanguageThemeRows
+            language={settings.language}
+            onLanguageChange={(language) => void onAutoSave({ language })}
+          />
           <SettingsRow
-            label={t("settings.language")}
+            label={featureLabel}
             control={
               <Select
-                value={settings.language}
-                onValueChange={(value) =>
-                  void onAutoSave({ language: value as Language })
-                }
+                value={settings.favoriteFeaturePage ?? "tavern"}
+                disabled={savingFeature}
+                onValueChange={(value) => void changeFavoriteFeature(value)}
               >
                 <SelectTrigger
                   className="h-8 w-[160px]"
-                  aria-label={t("settings.language")}
+                  aria-label={featureLabel}
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {LANGUAGES.map((language) => (
-                    <SelectItem key={language.value} value={language.value}>
-                      {t(language.labelKey)}
+                  {BUILTIN_APP_IDS.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {id === "tavern"
+                        ? chinese
+                          ? "对话"
+                          : "Chat"
+                        : id === "unreal"
+                          ? "UEBox"
+                          : t(`applications.${id}.title`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            }
-          />
-          <SettingsRow
-            label={t("settings.theme")}
-            control={
-              <SegmentedControl
-                size="sm"
-                aria-label={t("settings.theme")}
-                value={theme}
-                onValueChange={setTheme}
-                items={[
-                  {
-                    value: "system",
-                    label: t("settings.themeSystem"),
-                    icon: Monitor,
-                  },
-                  {
-                    value: "light",
-                    label: t("settings.themeLight"),
-                    icon: Sun,
-                  },
-                  {
-                    value: "dark",
-                    label: t("settings.themeDark"),
-                    icon: Moon,
-                  },
-                ]}
-              />
             }
           />
           <InterfaceAppearanceSettings />
@@ -233,6 +234,92 @@ export function GeneralSection({ settings, onAutoSave }: GeneralSectionProps) {
           />
         </SettingsCard>
       </SettingsBlock>
+      {onRestartSetup && (
+        <SettingsBlock title={chinese ? "向导" : "Setup wizard"}>
+          <SettingsCard>
+            <SettingsRow
+              label={
+                chinese ? "重新进行向导流程" : "Run the setup wizard again"
+              }
+              control={
+                <Button
+                  variant="neutral"
+                  size="compact"
+                  onClick={onRestartSetup}
+                >
+                  {chinese ? "确认" : t("common.confirm")}
+                </Button>
+              }
+            />
+          </SettingsCard>
+        </SettingsBlock>
+      )}
+    </>
+  );
+}
+
+export function LanguageThemeRows({
+  language,
+  onLanguageChange,
+}: {
+  language: Language;
+  onLanguageChange: (value: Language) => void;
+}) {
+  const { t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  return (
+    <>
+      <SettingsRow
+        label={t("settings.language")}
+        control={
+          <Select
+            value={language}
+            onValueChange={(value) => onLanguageChange(value as Language)}
+          >
+            <SelectTrigger
+              className="h-8 w-[160px]"
+              aria-label={t("settings.language")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGUAGES.map((language) => (
+                <SelectItem key={language.value} value={language.value}>
+                  {t(language.labelKey)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+      <SettingsRow
+        label={t("settings.theme")}
+        control={
+          <SegmentedControl
+            size="sm"
+            aria-label={t("settings.theme")}
+            value={theme}
+            onValueChange={setTheme}
+            items={[
+              {
+                value: "system",
+                label: t("settings.themeSystem"),
+                icon: Monitor,
+              },
+              {
+                value: "light",
+                label: t("settings.themeLight"),
+                icon: Sun,
+              },
+              {
+                value: "dark",
+                label: t("settings.themeDark"),
+                icon: Moon,
+              },
+            ]}
+          />
+        }
+      />
     </>
   );
 }

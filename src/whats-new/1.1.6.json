@@ -1,0 +1,19 @@
+{
+  "version": "1.1.6",
+  "items": [
+    {
+      "type": "fix",
+      "zh": "按会话请求日志统计用量、缓存命中率、请求数与费用。",
+      "zh-TW": "依工作階段的請求紀錄統計用量、快取命中率、請求數與費用。",
+      "en": "Use session request logs for token usage, cache hits, request counts and cost.",
+      "ja": "セッションのリクエストログから使用量、キャッシュ命中率、リクエスト数、費用を集計します。"
+    },
+    {
+      "type": "fix",
+      "zh": "补充 Gemini 4 Neon 标准费率，可回填已有用量的估算费用。",
+      "zh-TW": "補上 Gemini 4 Neon 標準費率，可回填既有用量的估算費用。",
+      "en": "Apply standard Gemini 4 Neon rates to estimate missing costs for recorded usage.",
+      "ja": "Gemini 4 Neon の標準料金で、記録済みの使用量から欠落した費用を推定します。"
+    }
+  ]
+}

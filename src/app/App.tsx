@@ -1,6 +1,7 @@
+import type { RankingsSection } from "@/lib/ai-value";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DeepLinkImportDialog } from "@/components/DeepLinkImportDialog";
-import { FirstRunNoticeDialog } from "@/components/FirstRunNoticeDialog";
+import { FirstRunSetup } from "@/components/FirstRunSetup";
 import { WhatsNewNotice } from "@/components/WhatsNewDialog";
 import { AgentPage } from "@/features/agent/AgentPage";
 import { AgentCompanion } from "@/features/agent/AgentCompanion";
@@ -214,6 +215,9 @@ function App() {
           },
     );
   }, []);
+  const [rankingsSection, setRankingsSection] =
+    useState<RankingsSection>("strength");
+  const [rerunSetup, setRerunSetup] = useState(false);
   const [settingsSection, setSettingsSection] =
     useState<SettingsSection>("general");
   const [appConfigScrollTarget, setAppConfigScrollTarget] = useState<AppId>();
@@ -344,6 +348,18 @@ function App() {
     } catch (error) {
       console.error("[App] Failed to update tray menu", error);
     }
+  });
+
+  useTauriEvent("channel-center-updated", () =>
+    queryClient.invalidateQueries({ queryKey: ["tavern", "catalog"] }),
+  );
+
+  useTauriEvent("channel-runtime-updated", async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["providers"] }),
+      queryClient.invalidateQueries({ queryKey: proxyKeys.takeoverStatus }),
+      queryClient.invalidateQueries({ queryKey: proxyKeys.status }),
+    ]);
   });
 
   // 兼容配置应用后刷新共享缓存；原生代理状态直接改 DB，需要显式刷新。
@@ -849,13 +865,14 @@ function App() {
               id="main-content"
               className="min-h-0 flex-1 overflow-y-auto scroll-stable"
             >
-              <div className="px-6 pb-10 pt-4">
-                <ChannelCenterPanel
-                  onNavigationBlockedChange={setChannelNavigationBusy}
-                  initialAccountManagerOpen={currentView === "auth"}
-                  initialToolsOpen={currentView === "apps"}
-                />
-                {currentView === "channels" && (
+              <ChannelCenterPanel
+                onNavigationBlockedChange={setChannelNavigationBusy}
+                initialAccountManagerOpen={currentView === "auth"}
+                initialToolsOpen={currentView === "apps"}
+                showIntro={false}
+              />
+              {currentView === "channels" && (
+                <div className="mx-auto max-w-[1220px] px-3 pb-10">
                   <TavernLocalModelPanel
                     onChange={() =>
                       queryClient.invalidateQueries({
@@ -863,8 +880,8 @@ function App() {
                       })
                     }
                   />
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </>
         );
@@ -874,7 +891,13 @@ function App() {
         return <SimpleUsagePage />;
       case "rankings":
       case "free-ai":
-        return <DiscoveryPage key={productView} kind={productView} />;
+        return (
+          <DiscoveryPage
+            key={productView}
+            kind={productView}
+            rankingsSection={rankingsSection}
+          />
+        );
       case "unreal":
         return (
           <UnrealPage
@@ -896,6 +919,7 @@ function App() {
           onOpenRemoteDesktop={() => openPage("remote-desktop")}
           onImportSuccess={handleImportSuccess}
           onOpenApps={() => openPage("apps")}
+          onRestartSetup={() => setRerunSetup(true)}
           onOpenApp={selectApp}
           onChannelNavigationBlockedChange={setChannelNavigationBusy}
         />
@@ -929,6 +953,9 @@ function App() {
               >
                 <Sidebar
                   embedded
+                  rankingsSection={rankingsSection}
+                  onSelectRankingsSection={setRankingsSection}
+                  favoriteFeaturePage={settingsData?.favoriteFeaturePage}
                   workspaceSlots={workspaceSlots}
                   sidebarCompact={Boolean(workspaceMode && compactSidebar)}
                   onCollapse={
@@ -1052,7 +1079,13 @@ function App() {
       />
 
       <DeepLinkImportDialog />
-      <FirstRunNoticeDialog />
+      <FirstRunSetup
+        rerun={rerunSetup}
+        onFinish={(page) => {
+          setRerunSetup(false);
+          setCurrentView(page);
+        }}
+      />
       <WhatsNewNotice />
     </WindowControlsContext.Provider>
   );

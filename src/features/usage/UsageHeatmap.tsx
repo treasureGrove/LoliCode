@@ -24,6 +24,7 @@ const LEVELS = [0, 1, 2, 3, 4];
 type HeatMetric = "tokens" | "requests" | "cost";
 
 interface UsageHeatmapProps {
+  description?: string;
   appType?: string;
   providerName?: string;
   model?: string;
@@ -233,6 +234,7 @@ function buildSpan(
 }
 
 export function UsageHeatmap({
+  description,
   appType,
   providerName,
   model,
@@ -314,7 +316,7 @@ export function UsageHeatmap({
             {t("usage.heatmap.title")}
           </h2>
           <p className="m-0 text-caption text-fg-3">
-            {t("usage.heatmap.subtitle")}
+            {description ?? t("usage.heatmap.subtitle")}
           </p>
         </div>
         <div className="flex-1" />

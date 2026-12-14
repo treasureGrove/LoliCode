@@ -2,7 +2,26 @@
 
 LoliCode release information is maintained independently in this repository. Published packages are available from the [LoliCode website](https://lolicode.com/) and [public LoliCode Releases](https://github.com/treasureGrove/LoliCode-Releases/releases).
 
-## Unreleased
+## [1.1.6](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.6) — 2026-12-01
+
+- Use requests attributed to the Agent session to report token usage, cache hits, request counts and cost.
+- Add standard pricing for Gemini 4 Neon so existing requests with recorded usage can receive missing cost estimates.
+
+## [1.1.5](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.5) — 2026-11-27
+
+- Redesign the Channel Center to show app connections, gateway status, and published models together. Refresh these statuses after a backup restore.
+- Show subtask progress in Agent conversations. Add opt-in translation of expanded reasoning with a choice of provider and target language.
+- Update DeepSeek Harness to 0.2.2-rc.5, restore access to legacy project secretaries, and improve subagent transcript loading and recovery.
+- Improve Claude Desktop model routing and keep previous route IDs usable. Add a typing indicator to Tavern and fix the empty conversation display.
+- Improve Windows installer and portable ZIP compression and omit frame-forwarding binaries for other architectures.
+
+## [1.1.4](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.4) — 2026-11-18
+
+- OpenRouter requests identify LoliCode while preserving custom request headers.
+- [1.1.3](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.3) introduced the DeepSeek Harness plugin marketplace, improved the workspace and reduced Windows download sizes.
+- [1.1.2](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.2) added slash commands for plans and goals and improved long task and subtask recovery.
+
+## Earlier 4.x release notes
 
 - Add signed whole-interface update staging, native-build compatibility checks, a Tauri asset provider and next-boot health confirmation/rollback. Settings expose checking, staging and an idle-only restart; error recovery can restore a usable interface. Native changes still require an application update. This is not included in the published RC2; actual packaged application/update acceptance remains pending.
 

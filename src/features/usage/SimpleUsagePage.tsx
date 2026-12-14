@@ -111,7 +111,9 @@ function estimatedCost(value: string) {
     : fmtUsd(value, 4);
 }
 
-export function SimpleUsagePage() {
+export function SimpleUsagePage({
+  inSettings = false,
+}: { inSettings?: boolean } = {}) {
   const queryClient = useQueryClient();
   const [period, setPeriod] = useState<Period>("today");
   const [search, setSearch] = useState("");
@@ -297,239 +299,255 @@ export function SimpleUsagePage() {
         id="main-content"
         className="lolicode-usage-scroll min-h-0 flex-1 overflow-y-auto scroll-stable"
       >
-        <div className="lolicode-usage-content">
-          <LolicodeAllowancePage embedded />
-          <div className="lolicode-usage-toolbar">
-            <div>
-              <h2 className="lolicode-usage-range">{rangeLabel}</h2>
-              <p className="lolicode-usage-caption">
-                时间适用于概览和明细；Agent 与渠道可独立组合筛选
-              </p>
+        <div
+          className={
+            inSettings
+              ? "lolicode-usage-content tai-settings-body"
+              : "lolicode-usage-content"
+          }
+        >
+          <section
+            className="lolicode-usage-card lolicode-usage-allowance"
+            aria-label="账户额度"
+          >
+            <LolicodeAllowancePage embedded />
+          </section>
+          <section
+            className="lolicode-usage-card lolicode-usage-overview"
+            aria-label="用量概览"
+          >
+            <div className="lolicode-usage-toolbar">
+              <div>
+                <h2 className="lolicode-usage-range">{rangeLabel}</h2>
+                <p className="lolicode-usage-caption">
+                  时间适用于概览和明细；Agent 与渠道可独立组合筛选
+                </p>
+              </div>
+              <SegmentedControl<Period>
+                aria-label="统计时间"
+                value={period}
+                onValueChange={setPeriod}
+                items={PERIODS}
+              />
             </div>
-            <SegmentedControl<Period>
-              aria-label="统计时间"
-              value={period}
-              onValueChange={setPeriod}
-              items={PERIODS}
-            />
-          </div>
-          <div className="lolicode-usage-filters" aria-label="用量筛选">
-            <label className="lolicode-usage-filter lolicode-usage-filter-agent">
-              <span className="lolicode-usage-filter-label">Agent 来源</span>
-              <span
-                className="lolicode-usage-filter-control"
-                data-active={agent !== "all"}
-              >
-                <Bot
-                  aria-hidden="true"
-                  className="lolicode-usage-filter-icon"
-                />
-                <select
-                  className="lolicode-usage-filter-select"
-                  aria-label="按 Agent 筛选"
-                  title={agent === "all" ? "全部 Agent" : appLabel(agent)}
-                  value={agent}
-                  onChange={(event) => setAgent(event.target.value)}
+            <div className="lolicode-usage-filters" aria-label="用量筛选">
+              <label className="lolicode-usage-filter lolicode-usage-filter-agent">
+                <span className="lolicode-usage-filter-label">Agent 来源</span>
+                <span
+                  className="lolicode-usage-filter-control"
+                  data-active={agent !== "all"}
                 >
-                  <option value="all">全部 Agent</option>
-                  {agents.map((app) => (
-                    <option key={app} value={app}>
-                      {appLabel(app)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="lolicode-usage-filter-chevron"
-                />
-              </span>
-            </label>
-            <label className="lolicode-usage-filter lolicode-usage-filter-channel">
-              <span className="lolicode-usage-filter-label">渠道</span>
-              <span
-                className="lolicode-usage-filter-control"
-                data-active={Boolean(channel)}
-              >
-                <Waypoints
-                  aria-hidden="true"
-                  className="lolicode-usage-filter-icon"
-                />
-                <select
-                  className="lolicode-usage-filter-select"
-                  aria-label="按渠道筛选"
-                  title={channel?.label ?? "全部渠道"}
-                  value={providerFilter ?? ""}
-                  onChange={(event) =>
-                    setChannel(optionsByValue.get(event.target.value) ?? null)
-                  }
-                >
-                  <option value="">全部渠道</option>
-                  {providerOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                      {(optionLabels.get(option.label) ?? 0) > 1
-                        ? `（${option.providerId}）`
-                        : ""}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="lolicode-usage-filter-chevron"
-                />
-              </span>
-            </label>
-            {filtered && (
-              <Button
-                type="button"
-                variant="quiet"
-                size="compact"
-                onClick={() => {
-                  setAgent("all");
-                  setChannel(null);
-                }}
-              >
-                清除筛选
-              </Button>
-            )}
-          </div>
-          {filtered && channelOptions.isError && (
-            <p role="alert" className="lolicode-usage-notice">
-              筛选选项暂时读取失败，已保留当前选择，请点击刷新重试。
-            </p>
-          )}
-          {usage.isError && (
-            <p role="alert" className="lolicode-usage-notice">
-              用量暂时加载失败，
-              {summary
-                ? "正在显示上次记录，请点击刷新重试。"
-                : "请点击刷新重试。"}
-            </p>
-          )}
-          {summary ? (
-            <>
-              <dl className="lolicode-usage-metrics">
-                {[
-                  {
-                    label: "请求次数",
-                    value: fmtInt(summary.totalRequests),
-                    icon: Activity,
-                    detail: "当前时间范围内的已记录请求",
-                    tone: "requests",
-                  },
-                  {
-                    label: "消耗 Tokens",
-                    value: fmtInt(summary.realTotalTokens),
-                    icon: Layers3,
-                    detail: "包含新增输入、输出及缓存",
-                    tone: "tokens",
-                  },
-                  {
-                    label: costSource.known
-                      ? `${costSource.label}（美元）`
-                      : "已定价估算（美元）",
-                    value:
-                      Number(summary.totalCost) === 0 &&
-                      pricingStatus &&
-                      !costSource.allReported
-                        ? "待定价"
-                        : estimatedCost(summary.totalCost),
-                    icon: Coins,
-                    detail:
-                      [costSource.detail, pricingStatus]
-                        .filter(Boolean)
-                        .join(" · ") || "仅含已知单价，实际以渠道账单为准",
-                    tone: "cost",
-                  },
-                  {
-                    label: "请求成功率",
-                    value: summary.totalRequests
-                      ? `${summary.successRate.toFixed(1)}%`
-                      : "—",
-                    icon: CircleCheck,
-                    detail: summary.totalRequests
-                      ? "按已记录请求的返回状态计算"
-                      : "有请求记录后显示",
-                    tone: "success",
-                  },
-                ].map(({ label, value, icon: Icon, detail, tone }) => (
-                  <div
-                    key={label}
-                    className="lolicode-usage-metric"
-                    data-tone={tone}
+                  <Bot
+                    aria-hidden="true"
+                    className="lolicode-usage-filter-icon"
+                  />
+                  <select
+                    className="lolicode-usage-filter-select"
+                    aria-label="按 Agent 筛选"
+                    title={agent === "all" ? "全部 Agent" : appLabel(agent)}
+                    value={agent}
+                    onChange={(event) => setAgent(event.target.value)}
                   >
-                    <dt>
-                      <span>{label}</span>
-                      <Icon aria-hidden="true" size={17} strokeWidth={1.75} />
-                    </dt>
-                    <dd>{value}</dd>
-                    <p>{detail}</p>
-                  </div>
-                ))}
-              </dl>
-              <div className="lolicode-usage-token-panel">
-                <div className="lolicode-usage-token-heading">
-                  <h3>Token 构成</h3>
-                  <span>
-                    输入缓存命中率{" "}
-                    <strong>
-                      {cacheableInput > 0
-                        ? `${(summary.cacheHitRate * 100).toFixed(1)}%`
-                        : "—"}
-                    </strong>
-                  </span>
-                </div>
-                <div className="lolicode-usage-token-bar" aria-hidden="true">
-                  {tokenParts.map((part) => (
-                    <span
-                      key={part.tone}
-                      data-tone={part.tone}
-                      style={{
-                        width: `${totalParts > 0 ? (part.value / totalParts) * 100 : 0}%`,
-                      }}
-                    />
-                  ))}
-                </div>
-                <dl className="lolicode-usage-token-legend">
-                  {tokenParts.map((part) => (
-                    <div key={part.tone}>
+                    <option value="all">全部 Agent</option>
+                    {agents.map((app) => (
+                      <option key={app} value={app}>
+                        {appLabel(app)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="lolicode-usage-filter-chevron"
+                  />
+                </span>
+              </label>
+              <label className="lolicode-usage-filter lolicode-usage-filter-channel">
+                <span className="lolicode-usage-filter-label">渠道</span>
+                <span
+                  className="lolicode-usage-filter-control"
+                  data-active={Boolean(channel)}
+                >
+                  <Waypoints
+                    aria-hidden="true"
+                    className="lolicode-usage-filter-icon"
+                  />
+                  <select
+                    className="lolicode-usage-filter-select"
+                    aria-label="按渠道筛选"
+                    title={channel?.label ?? "全部渠道"}
+                    value={providerFilter ?? ""}
+                    onChange={(event) =>
+                      setChannel(optionsByValue.get(event.target.value) ?? null)
+                    }
+                  >
+                    <option value="">全部渠道</option>
+                    {providerOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                        {(optionLabels.get(option.label) ?? 0) > 1
+                          ? `（${option.providerId}）`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="lolicode-usage-filter-chevron"
+                  />
+                </span>
+              </label>
+              {filtered && (
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="compact"
+                  onClick={() => {
+                    setAgent("all");
+                    setChannel(null);
+                  }}
+                >
+                  清除筛选
+                </Button>
+              )}
+            </div>
+            {filtered && channelOptions.isError && (
+              <p role="alert" className="lolicode-usage-notice">
+                筛选选项暂时读取失败，已保留当前选择，请点击刷新重试。
+              </p>
+            )}
+            {usage.isError && (
+              <p role="alert" className="lolicode-usage-notice">
+                用量暂时加载失败，
+                {summary
+                  ? "正在显示上次记录，请点击刷新重试。"
+                  : "请点击刷新重试。"}
+              </p>
+            )}
+            {summary ? (
+              <>
+                <dl className="lolicode-usage-metrics">
+                  {[
+                    {
+                      label: "请求次数",
+                      value: fmtInt(summary.totalRequests),
+                      icon: Activity,
+                      detail: "当前时间范围内的已记录请求",
+                      tone: "requests",
+                    },
+                    {
+                      label: "消耗 Tokens",
+                      value: fmtInt(summary.realTotalTokens),
+                      icon: Layers3,
+                      detail: "包含新增输入、输出及缓存",
+                      tone: "tokens",
+                    },
+                    {
+                      label: costSource.known
+                        ? `${costSource.label}（美元）`
+                        : "已定价估算（美元）",
+                      value:
+                        Number(summary.totalCost) === 0 &&
+                        pricingStatus &&
+                        !costSource.allReported
+                          ? "待定价"
+                          : estimatedCost(summary.totalCost),
+                      icon: Coins,
+                      detail:
+                        [costSource.detail, pricingStatus]
+                          .filter(Boolean)
+                          .join(" · ") || "仅含已知单价，实际以渠道账单为准",
+                      tone: "cost",
+                    },
+                    {
+                      label: "请求成功率",
+                      value: summary.totalRequests
+                        ? `${summary.successRate.toFixed(1)}%`
+                        : "—",
+                      icon: CircleCheck,
+                      detail: summary.totalRequests
+                        ? "按已记录请求的返回状态计算"
+                        : "有请求记录后显示",
+                      tone: "success",
+                    },
+                  ].map(({ label, value, icon: Icon, detail, tone }) => (
+                    <div
+                      key={label}
+                      className="lolicode-usage-metric"
+                      data-tone={tone}
+                    >
                       <dt>
-                        <i aria-hidden="true" data-tone={part.tone} />
-                        {part.label}
+                        <span>{label}</span>
+                        <Icon aria-hidden="true" size={17} strokeWidth={1.75} />
                       </dt>
-                      <dd>{fmtInt(part.value)}</dd>
+                      <dd>{value}</dd>
+                      <p>{detail}</p>
                     </div>
                   ))}
                 </dl>
-              </div>
-            </>
-          ) : usage.isPending ? (
-            <div
-              role="status"
-              aria-label="正在加载用量"
-              className="lolicode-usage-metrics lolicode-usage-loading"
-            >
-              {[0, 1, 2, 3].map((item) => (
-                <div key={item} className="lolicode-usage-metric">
-                  <span />
-                  <span />
-                  <span />
+                <div className="lolicode-usage-token-panel">
+                  <div className="lolicode-usage-token-heading">
+                    <h3>Token 构成</h3>
+                    <span>
+                      输入缓存命中率{" "}
+                      <strong>
+                        {cacheableInput > 0
+                          ? `${(summary.cacheHitRate * 100).toFixed(1)}%`
+                          : "—"}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="lolicode-usage-token-bar" aria-hidden="true">
+                    {tokenParts.map((part) => (
+                      <span
+                        key={part.tone}
+                        data-tone={part.tone}
+                        style={{
+                          width: `${totalParts > 0 ? (part.value / totalParts) * 100 : 0}%`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <dl className="lolicode-usage-token-legend">
+                    {tokenParts.map((part) => (
+                      <div key={part.tone}>
+                        <dt>
+                          <i aria-hidden="true" data-tone={part.tone} />
+                          {part.label}
+                        </dt>
+                        <dd>{fmtInt(part.value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
-              ))}
+              </>
+            ) : usage.isPending ? (
+              <div
+                role="status"
+                aria-label="正在加载用量"
+                className="lolicode-usage-metrics lolicode-usage-loading"
+              >
+                {[0, 1, 2, 3].map((item) => (
+                  <div key={item} className="lolicode-usage-metric">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <div className="lolicode-usage-update">
+              <span className="lolicode-usage-update-dot" aria-hidden="true" />
+              每分钟自动更新
+              {updatedAt > 0 && (
+                <span>
+                  上次读取{" "}
+                  {new Date(updatedAt).toLocaleTimeString("zh-CN", {
+                    hour12: false,
+                  })}
+                </span>
+              )}
             </div>
-          ) : null}
-          <div className="lolicode-usage-update">
-            <span className="lolicode-usage-update-dot" aria-hidden="true" />
-            每分钟自动更新
-            {updatedAt > 0 && (
-              <span>
-                上次读取{" "}
-                {new Date(updatedAt).toLocaleTimeString("zh-CN", {
-                  hour12: false,
-                })}
-              </span>
-            )}
-          </div>
+          </section>
 
           <section
             className="lolicode-usage-channels"
@@ -697,18 +715,13 @@ export function SimpleUsagePage() {
             </p>
           </section>
           <div className="lolicode-usage-history">
-            <p className="lolicode-usage-caption">
-              历史活动 · 跟随 Agent 与渠道筛选，展示完整的每日记录
-            </p>
             <UsageHeatmap
+              description="跟随 Agent 与渠道筛选，展示完整的每日记录"
               appType={appType}
               providerName={providerFilter}
               refreshIntervalMs={60_000}
             />
           </div>
-          <p className="lolicode-usage-caption">
-            以下为本机累计来源检测与同步，不受上方统计筛选影响。
-          </p>
           <DesktopUsageSources />
         </div>
       </div>

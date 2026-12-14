@@ -1,3 +1,5 @@
+import { RankingComingSoon, RankingValuePage } from "./RankingValuePage";
+import type { RankingsSection } from "@/lib/ai-value";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -27,8 +29,24 @@ import { settingsApi } from "@/lib/api/settings";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-export function DiscoveryPage({ kind }: { kind: DiscoveryKind }) {
-  return kind === "rankings" ? <RankingsPage /> : <FreeAiDirectoryPage />;
+export function DiscoveryPage({
+  kind,
+  rankingsSection = "strength",
+}: {
+  kind: DiscoveryKind;
+  rankingsSection?: RankingsSection;
+}) {
+  if (kind !== "rankings") return <FreeAiDirectoryPage />;
+  switch (rankingsSection) {
+    case "overview":
+      return <RankingComingSoon title="总览" />;
+    case "ability":
+      return <RankingComingSoon title="能力" />;
+    case "value":
+      return <RankingValuePage />;
+    case "strength":
+      return <RankingsPage />;
+  }
 }
 
 function FreeAiDirectoryPage() {
