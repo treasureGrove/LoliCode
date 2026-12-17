@@ -58,6 +58,6 @@ UE 工具、酒馆、高级记忆提供者、语音及更多角色交互按阶�
 
 [旧验收与交接材料](history/README.md)集中保存在 `docs/history/`。
 
-[配置参考手册](user-manual/README.md)保留了源自 CC Switch 的章节，供外部工具配置、路由、导入等功能查阅。除已更新的安装页外，部分操作和截图可能与当前 LoliCode 界面不同。旧发布说明、迁移材料和第三方版权记录保留历史语境。
+[配置参考手册](user-manual/README.md)包括外部工具配置、模型供应商、路由和导入。部分操作和截图可能与当前 LoliCode 界面不同。
 
-The [configuration reference](user-manual/README.md) retains chapters inherited from CC Switch. Some navigation, screenshots, and capability descriptions differ from current LoliCode. Historical release notes and provenance records preserve their original context.
+The [configuration reference](user-manual/README.md) covers external tools, providers, routing, and imports. Some instructions and screenshots describe older interfaces.

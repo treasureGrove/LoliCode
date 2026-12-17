@@ -1,6 +1,6 @@
 # Flatpak Build Guide
 
-This directory contains the Flatpak manifest (`com.ccswitch.desktop`) for CC Switch, used to convert the generated `.deb` artifact into an installable `.flatpak` package via CI or local builds.
+This directory contains the manifest for building a LoliCode Flatpak from a Debian package.
 
 ## Dependencies
 
@@ -33,20 +33,20 @@ pnpm tauri build --bundles deb -c '{"bundle":{"createUpdaterArtifacts":false}}'
 2) Copy the generated deb to this directory:
 
 ```bash
-cp "$(find src-tauri/target/release/bundle -name '*.deb' | head -n 1)" flatpak/cc-switch.deb
+cp "$(find src-tauri/target/release/bundle -name '*.deb' | head -n 1)" flatpak/lolicode.deb
 ```
 
 3) Build the local Flatpak repository and export the `.flatpak`:
 
 ```bash
 flatpak-builder --force-clean --user --disable-cache --repo flatpak-repo flatpak-build flatpak/com.ccswitch.desktop.yml
-flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo flatpak-repo CC-Switch-Linux.flatpak com.ccswitch.desktop
+flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo flatpak-repo LoliCode-Linux.flatpak com.ccswitch.desktop
 ```
 
 4) Install and run:
 
 ```bash
-flatpak install --user ./CC-Switch-Linux.flatpak
+flatpak install --user ./LoliCode-Linux.flatpak
 flatpak run com.ccswitch.desktop
 ```
 
@@ -57,7 +57,7 @@ The current manifest uses `--filesystem=home` by default for "download and run" 
 If you prefer minimal permissions (e.g., for Flathub submission or security concerns), you can replace `--filesystem=home` in `flatpak/com.ccswitch.desktop.yml` with more precise grants:
 
 ```yaml
-  - --filesystem=~/.cc-switch:create
+  - --filesystem=~/.tai-switch:create
   - --filesystem=~/.claude:create
   - --filesystem=~/.claude.json
   - --filesystem=~/.codex:create

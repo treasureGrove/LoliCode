@@ -4,13 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CC Switch 深链接生成器</title>
-    <!-- 图标内联：页面同时挂在仓库和官网（ccswitch.io/deplink.html），不依赖相对路径 -->
-    <link rel="icon" href="data:image/png;base64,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">
+    <title>LoliCode 深链接生成器</title>
+    <!-- 内联 LoliCode 图标，让独立页面无需加载额外资源 -->
+    <link rel="icon" href="data:image/png;base64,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">
     <script>
         // 先于样式应用保存的外观，避免深色模式下闪一下白屏
         try {
-            var savedTheme = localStorage.getItem('ccswitch-deeplink-theme');
+            var savedTheme = localStorage.getItem('lolicode-deeplink-theme') ?? localStorage.getItem('ccswitch-deeplink-theme');
             if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.setAttribute('data-theme', savedTheme);
         } catch (e) { }
     </script>
@@ -343,7 +343,7 @@
 
     <div class="shell">
         <aside class="rail">
-            <div class="brand"><img src="data:image/png;base64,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" alt=""><span>CC Switch</span></div>
+            <div class="brand"><img src="data:image/png;base64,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" alt=""><span>LoliCode</span></div>
             <div class="tag">深链接工具</div>
             <nav>
                 <div class="grp">工具</div>
@@ -365,22 +365,22 @@
                     <button type="button" data-theme-value="light" aria-pressed="false">浅色</button>
                     <button type="button" data-theme-value="dark" aria-pressed="false">深色</button>
                 </div>
-                <a href="https://github.com/farion1231/cc-switch/blob/main/docs/guides/deeplink-site-integration-guide-zh.md" target="_blank" rel="noopener">站长接入指南<svg class="i sm"><use href="#i-external" /></svg></a>
+                <a href="https://github.com/treasureGrove/LoliCode/blob/main/docs/guides/deeplink-site-integration-guide-zh.md" target="_blank" rel="noopener">站长接入指南<svg class="i sm"><use href="#i-external" /></svg></a>
             </div>
         </aside>
 
         <main class="main">
             <header class="masthead" id="top">
-                <div class="eyebrow">ccswitch://v1/import</div>
+                <div class="eyebrow">lolicode://v1/import</div>
                 <h1>深链接生成器</h1>
-                <p>生成 CC Switch 的导入链接：用户点一下，就能把供应商、MCP、提示词或 Skill 仓库导入 CC Switch。也可以把收到的链接贴进解析器，看看里面写了什么。</p>
+                <p>为 LoliCode 生成供应商、MCP、提示词或 Skill 仓库的导入链接，也可以把收到的链接粘贴到解析器中查看内容。</p>
                 <div class="notice neutral">
                     <svg class="i"><use href="#i-info" /></svg>
                     <div class="grow">
                         <ul>
-                            <li>本页按 <strong>CC Switch v4.0.10</strong> 的规则生成链接。<code>apiFormat</code>、<code>iconUrl</code> 参数和 <code>app=pi</code> 需要 v4.0.10 及以上：更早的版本会忽略 <code>apiFormat</code>（一律用应用的默认格式）和 <code>iconUrl</code>，并拒绝导入 Pi 供应商。</li>
+                            <li>链接使用 LoliCode 的 <code>v1</code> 导入协议。系统注册了 LoliCode 深链接处理程序后，可以从浏览器打开链接并在应用中确认导入。</li>
                             <li>「导入后立即切换 / 添加 / 启用」由用户在确认框里的开关决定，链接里的 <code>enabled</code> 只是开关的初始值，一般不用写。</li>
-                            <li>完整说明见 <a href="https://github.com/farion1231/cc-switch/blob/main/docs/guides/deeplink-site-integration-guide-zh.md" target="_blank" rel="noopener">站长深链接接入指南</a>。示例里的域名和 Key 都是假的，导入后无法实际使用。</li>
+                            <li>完整说明见 <a href="https://github.com/treasureGrove/LoliCode/blob/main/docs/guides/deeplink-site-integration-guide-zh.md" target="_blank" rel="noopener">站长深链接接入指南</a>。示例里的域名和 Key 都是假的，导入后无法实际使用。</li>
                         </ul>
                     </div>
                 </div>
@@ -389,7 +389,7 @@
             <!-- 生成器 -->
             <section id="generator">
                 <h2>生成器</h2>
-                <p class="lede">填好表单生成链接。点「在 CC Switch 中打开」可以在本机直接试导入。</p>
+                <p class="lede">填好表单后可生成并复制链接。已注册 LoliCode 深链接处理程序时，可在本机试导入。</p>
 
                 <div class="seg" id="genSeg" role="tablist" aria-label="资源类型">
                     <button type="button" data-panel="gen-provider" aria-pressed="true">供应商</button>
@@ -548,7 +548,7 @@
                             <div class="field">
                                 <label for="icon">图标 <span class="opt">可选</span></label>
                                 <input class="input" type="text" id="icon" placeholder="例如：openai、anthropic、google">
-                                <span class="hint">CC Switch 内置的图标名，只能是小写字母、数字和 . _ -</span>
+                                <span class="hint">LoliCode 内置的图标名，只能是小写字母、数字和 . _ -</span>
                             </div>
                             <div class="field">
                                 <label for="iconUrl">自己的图标 <span class="opt">iconUrl</span></label>
@@ -625,7 +625,7 @@
                             <div class="label">深链接</div>
                             <div class="linkbox" id="linkText" onclick="selectText(this)"></div>
                             <div class="actions">
-                                <a id="testLink" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
+                                <a id="testLink" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
                                 <button type="button" class="btn neutral compact" onclick="copyText(document.getElementById('linkText').textContent, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </div>
@@ -662,7 +662,7 @@
                             <div class="label">深链接</div>
                             <div class="linkbox" id="mcpUrl" onclick="selectText(this)"></div>
                             <div class="actions">
-                                <a id="mcpImportBtn" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
+                                <a id="mcpImportBtn" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
                                 <button type="button" class="btn neutral compact" onclick="copyText(document.getElementById('mcpUrl').textContent, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </div>
@@ -717,7 +717,7 @@
                             <div class="label">深链接</div>
                             <div class="linkbox" id="promptUrl" onclick="selectText(this)"></div>
                             <div class="actions">
-                                <a id="promptImportBtn" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
+                                <a id="promptImportBtn" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
                                 <button type="button" class="btn neutral compact" onclick="copyText(document.getElementById('promptUrl').textContent, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </div>
@@ -746,7 +746,7 @@
                             <div class="label">深链接</div>
                             <div class="linkbox" id="skillUrl" onclick="selectText(this)"></div>
                             <div class="actions">
-                                <a id="skillImportBtn" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
+                                <a id="skillImportBtn" class="btn solid compact"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
                                 <button type="button" class="btn neutral compact" onclick="copyText(document.getElementById('skillUrl').textContent, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </div>
@@ -757,11 +757,11 @@
             <!-- 解析器 -->
             <section id="parser">
                 <h2>解析器</h2>
-                <p class="lede">贴一条 <code>ccswitch://</code> 链接，查看它会导入什么。会被 CC Switch 拒绝或忽略的参数会标出来。</p>
+                <p class="lede">贴一条 <code>lolicode://</code> 链接，查看它会导入什么。会被 LoliCode 拒绝或忽略的参数会标出来。</p>
                 <div class="card" data-generate="parseDeepLink">
                     <div class="field">
                         <label for="parseUrl">深链接</label>
-                        <textarea class="input mono" id="parseUrl" rows="3" placeholder="ccswitch://v1/import?resource=provider&amp;app=claude&amp;…"></textarea>
+                        <textarea class="input mono" id="parseUrl" rows="3" placeholder="lolicode://v1/import?resource=provider&amp;app=claude&amp;…"></textarea>
                     </div>
                     <div class="actions" style="margin-top: 12px;">
                         <button type="button" class="btn solid" onclick="parseDeepLink()">解析</button>
@@ -833,8 +833,8 @@
 }</pre>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0FVVEhfVE9LRU4iOiJzay10ZXN0LWtleTEyMyIsIkFOVEhST1BJQ19CQVNFX1VSTCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tIiwiQU5USFJPUElDX01PREVMIjoiZXhhbXBsZS1jaGF0IiwiQU5USFJPUElDX0RFRkFVTFRfSEFJS1VfTU9ERUwiOiJleGFtcGxlLWZhc3QiLCJBTlRIUk9QSUNfREVGQVVMVF9TT05ORVRfTU9ERUwiOiJleGFtcGxlLWNoYXQiLCJBTlRIUk9QSUNfREVGQVVMVF9PUFVTX01PREVMIjoiZXhhbXBsZS1wcm8ifX0%3D"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0FVVEhfVE9LRU4iOiJzay10ZXN0LWtleTEyMyIsIkFOVEhST1BJQ19CQVNFX1VSTCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tIiwiQU5USFJPUElDX01PREVMIjoiZXhhbXBsZS1jaGF0IiwiQU5USFJPUElDX0RFRkFVTFRfSEFJS1VfTU9ERUwiOiJleGFtcGxlLWZhc3QiLCJBTlRIUk9QSUNfREVGQVVMVF9TT05ORVRfTU9ERUwiOiJleGFtcGxlLWNoYXQiLCJBTlRIUk9QSUNfREVGQVVMVF9PUFVTX01PREVMIjoiZXhhbXBsZS1wcm8ifX0%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0FVVEhfVE9LRU4iOiJzay10ZXN0LWtleTEyMyIsIkFOVEhST1BJQ19CQVNFX1VSTCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tIiwiQU5USFJPUElDX01PREVMIjoiZXhhbXBsZS1jaGF0IiwiQU5USFJPUElDX0RFRkFVTFRfSEFJS1VfTU9ERUwiOiJleGFtcGxlLWZhc3QiLCJBTlRIUk9QSUNfREVGQVVMVF9TT05ORVRfTU9ERUwiOiJleGFtcGxlLWNoYXQiLCJBTlRIUk9QSUNfREVGQVVMVF9PUFVTX01PREVMIjoiZXhhbXBsZS1wcm8ifX0%3D"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0FVVEhfVE9LRU4iOiJzay10ZXN0LWtleTEyMyIsIkFOVEhST1BJQ19CQVNFX1VSTCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tIiwiQU5USFJPUElDX01PREVMIjoiZXhhbXBsZS1jaGF0IiwiQU5USFJPUElDX0RFRkFVTFRfSEFJS1VfTU9ERUwiOiJleGFtcGxlLWZhc3QiLCJBTlRIUk9QSUNfREVGQVVMVF9TT05ORVRfTU9ERUwiOiJleGFtcGxlLWNoYXQiLCJBTlRIUk9QSUNfREVGQVVMVF9PUFVTX01PREVMIjoiZXhhbXBsZS1wcm8ifX0%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
 
@@ -856,14 +856,14 @@
                             <div class="foot">URL 参数：<code>apiKey=sk-test-key123</code></div>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;apiKey=sk-test-key123&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0JBU0VfVVJMIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iLCJBUElfVElNRU9VVF9NUyI6IjYwMDAwMCJ9fQ%3D%3D"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;apiKey=sk-test-key123&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0JBU0VfVVJMIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iLCJBUElfVElNRU9VVF9NUyI6IjYwMDAwMCJ9fQ%3D%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;apiKey=sk-test-key123&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0JBU0VfVVJMIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iLCJBUElfVElNRU9VVF9NUyI6IjYwMDAwMCJ9fQ%3D%3D"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;apiKey=sk-test-key123&amp;configFormat=json&amp;config=eyJlbnYiOnsiQU5USFJPUElDX0JBU0VfVVJMIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iLCJBUElfVElNRU9VVF9NUyI6IjYwMDAwMCJ9fQ%3D%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
 
                     <article class="ex">
                         <div class="ex-head"><span class="chip app" style="--dot: var(--agent-codex)"><i class="d"></i>Codex</span><h3>附带 config.toml</h3></div>
-                        <p class="ex-desc">Codex 的 config 是 <code>{"auth": {...}, "config": "&lt;config.toml 原文&gt;"}</code>。CC Switch 只收选中的那张 <code>[model_providers.&lt;id&gt;]</code> 表和顶层的模型相关字段，导入后表名统一改成 <code>custom</code>。</p>
+                        <p class="ex-desc">Codex 的 config 是 <code>{"auth": {...}, "config": "&lt;config.toml 原文&gt;"}</code>。LoliCode 只收选中的那张 <code>[model_providers.&lt;id&gt;]</code> 表和顶层的模型相关字段，导入后表名统一改成 <code>custom</code>。</p>
                         <dl class="params">
                             <dt>必需</dt><dd><code>name</code> <code>config</code></dd>
                             <dt>可选</dt><dd><code>configFormat=json</code>（也可以用 <code>configFormat=toml</code> 直接放 config.toml 原文）</dd>
@@ -883,8 +883,8 @@ base_url = "https://api.example.com/v1"
 wire_api = "responses"</pre>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=codex&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJhdXRoIjp7Ik9QRU5BSV9BUElfS0VZIjoic2stdGVzdC1rZXkxMjMifSwiY29uZmlnIjoibW9kZWxfcHJvdmlkZXIgPSBcImV4YW1wbGVcIlxubW9kZWwgPSBcImV4YW1wbGUtY29kZXJcIlxuXG5bbW9kZWxfcHJvdmlkZXJzLmV4YW1wbGVdXG5uYW1lID0gXCJFeGFtcGxlIEFJXCJcbmJhc2VfdXJsID0gXCJodHRwczovL2FwaS5leGFtcGxlLmNvbS92MVwiXG53aXJlX2FwaSA9IFwicmVzcG9uc2VzXCIifQ%3D%3D"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=codex&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJhdXRoIjp7Ik9QRU5BSV9BUElfS0VZIjoic2stdGVzdC1rZXkxMjMifSwiY29uZmlnIjoibW9kZWxfcHJvdmlkZXIgPSBcImV4YW1wbGVcIlxubW9kZWwgPSBcImV4YW1wbGUtY29kZXJcIlxuXG5bbW9kZWxfcHJvdmlkZXJzLmV4YW1wbGVdXG5uYW1lID0gXCJFeGFtcGxlIEFJXCJcbmJhc2VfdXJsID0gXCJodHRwczovL2FwaS5leGFtcGxlLmNvbS92MVwiXG53aXJlX2FwaSA9IFwicmVzcG9uc2VzXCIifQ%3D%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=codex&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJhdXRoIjp7Ik9QRU5BSV9BUElfS0VZIjoic2stdGVzdC1rZXkxMjMifSwiY29uZmlnIjoibW9kZWxfcHJvdmlkZXIgPSBcImV4YW1wbGVcIlxubW9kZWwgPSBcImV4YW1wbGUtY29kZXJcIlxuXG5bbW9kZWxfcHJvdmlkZXJzLmV4YW1wbGVdXG5uYW1lID0gXCJFeGFtcGxlIEFJXCJcbmJhc2VfdXJsID0gXCJodHRwczovL2FwaS5leGFtcGxlLmNvbS92MVwiXG53aXJlX2FwaSA9IFwicmVzcG9uc2VzXCIifQ%3D%3D"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=codex&amp;name=Example%20AI&amp;configFormat=json&amp;config=eyJhdXRoIjp7Ik9QRU5BSV9BUElfS0VZIjoic2stdGVzdC1rZXkxMjMifSwiY29uZmlnIjoibW9kZWxfcHJvdmlkZXIgPSBcImV4YW1wbGVcIlxubW9kZWwgPSBcImV4YW1wbGUtY29kZXJcIlxuXG5bbW9kZWxfcHJvdmlkZXJzLmV4YW1wbGVdXG5uYW1lID0gXCJFeGFtcGxlIEFJXCJcbmJhc2VfdXJsID0gXCJodHRwczovL2FwaS5leGFtcGxlLmNvbS92MVwiXG53aXJlX2FwaSA9IFwicmVzcG9uc2VzXCIifQ%3D%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
 
@@ -903,8 +903,8 @@ wire_api = "responses"</pre>
 }</pre>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=gemini&amp;name=Example%20Gemini&amp;configFormat=json&amp;config=eyJHRU1JTklfQVBJX0tFWSI6IkFJemFTeS10ZXN0LWtleTEyMyIsIkdPT0dMRV9HRU1JTklfQkFTRV9VUkwiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSJ9"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=gemini&amp;name=Example%20Gemini&amp;configFormat=json&amp;config=eyJHRU1JTklfQVBJX0tFWSI6IkFJemFTeS10ZXN0LWtleTEyMyIsIkdPT0dMRV9HRU1JTklfQkFTRV9VUkwiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSJ9" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=gemini&amp;name=Example%20Gemini&amp;configFormat=json&amp;config=eyJHRU1JTklfQVBJX0tFWSI6IkFJemFTeS10ZXN0LWtleTEyMyIsIkdPT0dMRV9HRU1JTklfQkFTRV9VUkwiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSJ9"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=gemini&amp;name=Example%20Gemini&amp;configFormat=json&amp;config=eyJHRU1JTklfQVBJX0tFWSI6IkFJemFTeS10ZXN0LWtleTEyMyIsIkdPT0dMRV9HRU1JTklfQkFTRV9VUkwiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSJ9" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
 
@@ -922,10 +922,9 @@ endpoint=https://api.example.com/v1
 apiFormat=anthropic    → OpenCode 的 npm = @ai-sdk/anthropic
 model=example-chat</pre>
                         </figure>
-                        <p class="ex-note"><svg class="i sm"><use href="#i-alert" /></svg><span>需要 v4.0.10 及以上。更早的版本会忽略 apiFormat，按 Chat Completions 导入。</span></p>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=opencode&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=anthropic&amp;model=example-chat"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=opencode&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=anthropic&amp;model=example-chat" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=opencode&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=anthropic&amp;model=example-chat"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=opencode&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=anthropic&amp;model=example-chat" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
 
@@ -943,27 +942,27 @@ endpoint=https://api.example.com/v1
 apiFormat=openai_chat  → Pi 的 api = openai-completions
 model=example-chat</pre>
                         </figure>
-                        <p class="ex-note"><svg class="i sm"><use href="#i-alert" /></svg><span>需要 v4.0.10 及以上，更早的版本会拒绝导入。</span></p>
+                        <p class="ex-note"><svg class="i sm"><use href="#i-alert" /></svg><span>Pi 供应商需要指定默认模型。</span></p>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=pi&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=openai_chat&amp;model=example-chat"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=pi&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=openai_chat&amp;model=example-chat" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=pi&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=openai_chat&amp;model=example-chat"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=pi&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;apiFormat=openai_chat&amp;model=example-chat" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
                     <article class="ex">
                         <div class="ex-head"><span class="chip app" style="--dot: var(--agent-claude)"><i class="d"></i>Claude Code</span><h3>带上自己的图标</h3></div>
-                        <p class="ex-desc">内置图标里没有你的品牌时，用 <code>iconUrl</code> 给一个图片地址。确认框一打开就下载，导入后作为卡片图标；下载失败时退回 <code>icon</code>，没写 <code>icon</code> 就显示名称首字母。这条示例借用 CC Switch 自己的图标。</p>
+                        <p class="ex-desc">内置图标里没有你的品牌时，用 <code>iconUrl</code> 给一个图片地址。确认框一打开就下载，导入后作为卡片图标；下载失败时退回 <code>icon</code>，没写 <code>icon</code> 就显示名称首字母。这条示例借用 LoliCode 自己的图标。</p>
                         <dl class="params">
                             <dt>必需</dt><dd><code>name</code> <code>endpoint</code> <code>apiKey</code></dd>
                             <dt>可选</dt><dd><code>iconUrl</code> <code>icon</code>（下载失败时的退路）</dd>
                         </dl>
                         <figure class="code">
                             <figcaption>链接参数</figcaption>
-                            <pre>iconUrl=https://raw.githubusercontent.com/farion1231/cc-switch/main/src-tauri/icons/128x128.png</pre>
+                            <pre>iconUrl=https://raw.githubusercontent.com/treasureGrove/LoliCode/main/src-tauri/icons/128x128.png</pre>
                         </figure>
-                        <p class="ex-note"><svg class="i sm"><use href="#i-alert" /></svg><span>需要 v4.0.10 及以上，更早的版本会忽略 iconUrl。图片会被重新画成 96×96 的 PNG 存进 CC Switch，之后不再访问这个地址。</span></p>
+                        <p class="ex-note"><svg class="i sm"><use href="#i-alert" /></svg><span>LoliCode 会将图片缩放为 96×96 的 PNG 并保存到本地。</span></p>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;iconUrl=https%3A%2F%2Fraw.githubusercontent.com%2Ffarion1231%2Fcc-switch%2Fmain%2Fsrc-tauri%2Ficons%2F128x128.png"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;iconUrl=https%3A%2F%2Fraw.githubusercontent.com%2Ffarion1231%2Fcc-switch%2Fmain%2Fsrc-tauri%2Ficons%2F128x128.png" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;iconUrl=https%3A%2F%2Fraw.githubusercontent.com%2FtreasureGrove%2FLoliCode%2Fmain%2Fsrc-tauri%2Ficons%2F128x128.png"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example%20AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;iconUrl=https%3A%2F%2Fraw.githubusercontent.com%2FtreasureGrove%2FLoliCode%2Fmain%2Fsrc-tauri%2Ficons%2F128x128.png" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
                 </div>
@@ -974,11 +973,11 @@ model=example-chat</pre>
                 <h2>用量查询脚本示例</h2>
                 <p class="lede">让用户导入后，直接在供应商卡片上看到余额。</p>
                 <ul class="rules">
-                    <li>脚本是一段 JavaScript 表达式，返回 <code>{ request, extractor }</code>：<code>request</code> 描述发什么请求，<code>extractor(response)</code> 从响应 JSON 里取数。请求由 CC Switch 代发，脚本本身没有网络能力。</li>
+                    <li>脚本是一段 JavaScript 表达式，返回 <code>{ request, extractor }</code>：<code>request</code> 描述发什么请求，<code>extractor(response)</code> 从响应 JSON 里取数。请求由 LoliCode 代发，脚本本身没有网络能力。</li>
                     <li>占位符：<code>{{apiKey}}</code>（<code>usageApiKey</code>，没给时用供应商 Key）、<code>{{baseUrl}}</code>（<code>usageBaseUrl</code>，没给时用供应商地址）、<code>{{accessToken}}</code>、<code>{{userId}}</code>。</li>
                     <li><strong>每次只发一个请求，必须是 HTTPS，且与 <code>{{baseUrl}}</code> 同源</strong>；响应必须是 JSON。余额接口在另一个域名时，用 <code>usageBaseUrl</code> 指过去。</li>
                     <li><code>extractor</code> 返回对象或对象数组，字段都可选：<code>remaining</code>、<code>used</code>、<code>total</code>（数字）、<code>unit</code>、<code>planName</code>、<code>extra</code>（字符串）、<code>isValid</code>（布尔）、<code>invalidMessage</code>（字符串）。<strong>数字字段如果接口返回的是字符串，要先用 <code>Number()</code> 转。</strong></li>
-                    <li>带了 <code>usageScript</code> 就默认启用（v4.0.10 起）；要兼容更早的版本，同时写上 <code>usageEnabled=true</code>。<code>usageAutoInterval</code> 是自动查询间隔（分钟），别设得太短。</li>
+                    <li>带有 <code>usageScript</code> 时默认启用用量查询，可通过 <code>usageEnabled</code> 覆盖。<code>usageAutoInterval</code> 是以分钟计的自动查询间隔。</li>
                 </ul>
                 <div class="ex-list" style="margin-top: 20px;">
                     <article class="ex">
@@ -1011,8 +1010,8 @@ model=example-chat</pre>
                             <div class="foot">假设接口返回 <code>{"balance": 12.5}</code>，卡片显示剩余 12.5 USD。<code>{{baseUrl}}</code> 是供应商地址原样，地址带 <code>/v1</code> 时拼出来也带。</div>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS91c2VyL2JhbGFuY2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLmVycm9yKSB7CiAgICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLmVycm9yLm1lc3NhZ2UgfHwgcmVzcG9uc2UuZXJyb3IpIH07CiAgICB9CiAgICByZXR1cm4gewogICAgICByZW1haW5pbmc6IE51bWJlcihyZXNwb25zZS5iYWxhbmNlKSwKICAgICAgdW5pdDogIlVTRCIKICAgIH07CiAgfQp9KQ"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS91c2VyL2JhbGFuY2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLmVycm9yKSB7CiAgICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLmVycm9yLm1lc3NhZ2UgfHwgcmVzcG9uc2UuZXJyb3IpIH07CiAgICB9CiAgICByZXR1cm4gewogICAgICByZW1haW5pbmc6IE51bWJlcihyZXNwb25zZS5iYWxhbmNlKSwKICAgICAgdW5pdDogIlVTRCIKICAgIH07CiAgfQp9KQ" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS91c2VyL2JhbGFuY2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLmVycm9yKSB7CiAgICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLmVycm9yLm1lc3NhZ2UgfHwgcmVzcG9uc2UuZXJyb3IpIH07CiAgICB9CiAgICByZXR1cm4gewogICAgICByZW1haW5pbmc6IE51bWJlcihyZXNwb25zZS5iYWxhbmNlKSwKICAgICAgdW5pdDogIlVTRCIKICAgIH07CiAgfQp9KQ"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS91c2VyL2JhbGFuY2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLmVycm9yKSB7CiAgICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLmVycm9yLm1lc3NhZ2UgfHwgcmVzcG9uc2UuZXJyb3IpIH07CiAgICB9CiAgICByZXR1cm4gewogICAgICByZW1haW5pbmc6IE51bWJlcihyZXNwb25zZS5iYWxhbmNlKSwKICAgICAgdW5pdDogIlVTRCIKICAgIH07CiAgfQp9KQ" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
 
@@ -1049,13 +1048,13 @@ model=example-chat</pre>
                             <div class="foot"><code>500000</code> 是 NewAPI 默认的额度换算比例，改过的话按自己的值写。系统访问令牌的权限比 API Key 大，只在用户本人登录后生成的链接里放。</div>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=codex&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS9hcGkvdXNlci9zZWxmIiwKICAgIG1ldGhvZDogIkdFVCIsCiAgICBoZWFkZXJzOiB7CiAgICAgICJBdXRob3JpemF0aW9uIjogIkJlYXJlciB7e2FjY2Vzc1Rva2VufX0iLAogICAgICAiTmV3LUFwaS1Vc2VyIjogInt7dXNlcklkfX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLnN1Y2Nlc3MgJiYgcmVzcG9uc2UuZGF0YSkgewogICAgICByZXR1cm4gewogICAgICAgIHBsYW5OYW1lOiByZXNwb25zZS5kYXRhLmdyb3VwLAogICAgICAgIHJlbWFpbmluZzogcmVzcG9uc2UuZGF0YS5xdW90YSAvIDUwMDAwMCwKICAgICAgICB1c2VkOiByZXNwb25zZS5kYXRhLnVzZWRfcXVvdGEgLyA1MDAwMDAsCiAgICAgICAgdW5pdDogIlVTRCIKICAgICAgfTsKICAgIH0KICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLm1lc3NhZ2UgfHwgIuafpeivouWksei0pSIpIH07CiAgfQp9KQ&amp;usageBaseUrl=https%3A%2F%2Fapi.example.com&amp;usageAccessToken=test-access-token&amp;usageUserId=1&amp;usageAutoInterval=30"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=codex&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS9hcGkvdXNlci9zZWxmIiwKICAgIG1ldGhvZDogIkdFVCIsCiAgICBoZWFkZXJzOiB7CiAgICAgICJBdXRob3JpemF0aW9uIjogIkJlYXJlciB7e2FjY2Vzc1Rva2VufX0iLAogICAgICAiTmV3LUFwaS1Vc2VyIjogInt7dXNlcklkfX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLnN1Y2Nlc3MgJiYgcmVzcG9uc2UuZGF0YSkgewogICAgICByZXR1cm4gewogICAgICAgIHBsYW5OYW1lOiByZXNwb25zZS5kYXRhLmdyb3VwLAogICAgICAgIHJlbWFpbmluZzogcmVzcG9uc2UuZGF0YS5xdW90YSAvIDUwMDAwMCwKICAgICAgICB1c2VkOiByZXNwb25zZS5kYXRhLnVzZWRfcXVvdGEgLyA1MDAwMDAsCiAgICAgICAgdW5pdDogIlVTRCIKICAgICAgfTsKICAgIH0KICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLm1lc3NhZ2UgfHwgIuafpeivouWksei0pSIpIH07CiAgfQp9KQ&amp;usageBaseUrl=https%3A%2F%2Fapi.example.com&amp;usageAccessToken=test-access-token&amp;usageUserId=1&amp;usageAutoInterval=30" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=codex&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS9hcGkvdXNlci9zZWxmIiwKICAgIG1ldGhvZDogIkdFVCIsCiAgICBoZWFkZXJzOiB7CiAgICAgICJBdXRob3JpemF0aW9uIjogIkJlYXJlciB7e2FjY2Vzc1Rva2VufX0iLAogICAgICAiTmV3LUFwaS1Vc2VyIjogInt7dXNlcklkfX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLnN1Y2Nlc3MgJiYgcmVzcG9uc2UuZGF0YSkgewogICAgICByZXR1cm4gewogICAgICAgIHBsYW5OYW1lOiByZXNwb25zZS5kYXRhLmdyb3VwLAogICAgICAgIHJlbWFpbmluZzogcmVzcG9uc2UuZGF0YS5xdW90YSAvIDUwMDAwMCwKICAgICAgICB1c2VkOiByZXNwb25zZS5kYXRhLnVzZWRfcXVvdGEgLyA1MDAwMDAsCiAgICAgICAgdW5pdDogIlVTRCIKICAgICAgfTsKICAgIH0KICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLm1lc3NhZ2UgfHwgIuafpeivouWksei0pSIpIH07CiAgfQp9KQ&amp;usageBaseUrl=https%3A%2F%2Fapi.example.com&amp;usageAccessToken=test-access-token&amp;usageUserId=1&amp;usageAutoInterval=30"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=codex&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com%2Fv1&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fS9hcGkvdXNlci9zZWxmIiwKICAgIG1ldGhvZDogIkdFVCIsCiAgICBoZWFkZXJzOiB7CiAgICAgICJBdXRob3JpemF0aW9uIjogIkJlYXJlciB7e2FjY2Vzc1Rva2VufX0iLAogICAgICAiTmV3LUFwaS1Vc2VyIjogInt7dXNlcklkfX0iCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgaWYgKHJlc3BvbnNlLnN1Y2Nlc3MgJiYgcmVzcG9uc2UuZGF0YSkgewogICAgICByZXR1cm4gewogICAgICAgIHBsYW5OYW1lOiByZXNwb25zZS5kYXRhLmdyb3VwLAogICAgICAgIHJlbWFpbmluZzogcmVzcG9uc2UuZGF0YS5xdW90YSAvIDUwMDAwMCwKICAgICAgICB1c2VkOiByZXNwb25zZS5kYXRhLnVzZWRfcXVvdGEgLyA1MDAwMDAsCiAgICAgICAgdW5pdDogIlVTRCIKICAgICAgfTsKICAgIH0KICAgIHJldHVybiB7IGlzVmFsaWQ6IGZhbHNlLCBpbnZhbGlkTWVzc2FnZTogU3RyaW5nKHJlc3BvbnNlLm1lc3NhZ2UgfHwgIuafpeivouWksei0pSIpIH07CiAgfQp9KQ&amp;usageBaseUrl=https%3A%2F%2Fapi.example.com&amp;usageAccessToken=test-access-token&amp;usageUserId=1&amp;usageAutoInterval=30" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
                     <article class="ex">
                         <div class="ex-head"><span class="chip app" style="--dot: var(--agent-claude)"><i class="d"></i>Claude Code</span><h3>Sub2API 系的站</h3></div>
-                        <p class="ex-desc">Sub2API 自带给 CC Switch 用的 <code>/v1/usage</code> 接口，用 API Key 认证，不需要访问令牌。钱包余额、订阅分组、Key 单独设的额度三种情况都返回 <code>remaining</code>，脚本按原样取出来。</p>
+                        <p class="ex-desc">Sub2API 提供 <code>/v1/usage</code> 接口，用 API Key 认证，不需要访问令牌。钱包余额、订阅分组、Key 单独设的额度三种情况都返回 <code>remaining</code>，脚本按原样取出来。</p>
                         <dl class="params">
                             <dt>必需</dt><dd><code>usageScript</code></dd>
                             <dt>可选</dt><dd><code>usageAutoInterval</code>（这里是 30）</dd>
@@ -1068,7 +1067,7 @@ model=example-chat</pre>
     method: "GET",
     headers: {
       "Authorization": "Bearer {{apiKey}}",
-      "User-Agent": "cc-switch/1.0"
+      "User-Agent": "lolicode/1.0"
     }
   },
   extractor: function (response) {
@@ -1096,8 +1095,8 @@ model=example-chat</pre>
                             <div class="foot">Codex、Grok Build 的供应商地址带 <code>/v1</code>，Claude Code 的不带，脚本先去掉末尾的 <code>/v1</code> 再拼接，所以各个应用通用，也不用写 <code>usageBaseUrl</code>。响应里还有 <code>rate_limits</code>（5 小时 / 1 天 / 7 天窗口）和 <code>subscription</code>（日 / 周 / 月限额），想在卡片上分行显示，可以让 <code>extractor</code> 返回数组。</div>
                         </figure>
                         <div class="actions">
-                            <a class="btn solid compact" href="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fSIucmVwbGFjZSgvXC8rJC8sICIiKS5yZXBsYWNlKC9cL3YxJC8sICIiKSArICIvdjEvdXNhZ2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iLAogICAgICAiVXNlci1BZ2VudCI6ICJjYy1zd2l0Y2gvMS4wIgogICAgfQogIH0sCiAgZXh0cmFjdG9yOiBmdW5jdGlvbiAocmVzcG9uc2UpIHsKICAgIHZhciBxdW90YSA9IHJlc3BvbnNlLnF1b3RhIHx8IHt9OwogICAgdmFyIHJlc3VsdCA9IHsKICAgICAgaXNWYWxpZDogcmVzcG9uc2UuaXNWYWxpZCAhPT0gZmFsc2UsCiAgICAgIHVuaXQ6IHJlc3BvbnNlLnVuaXQgfHwgcXVvdGEudW5pdCB8fCAiVVNEIgogICAgfTsKICAgIGlmICh0eXBlb2YgcmVzcG9uc2UucGxhbk5hbWUgPT09ICJzdHJpbmciKSByZXN1bHQucGxhbk5hbWUgPSByZXNwb25zZS5wbGFuTmFtZTsKICAgIGlmICh0eXBlb2YgcmVzcG9uc2UucmVtYWluaW5nID09PSAibnVtYmVyIiAmJiByZXNwb25zZS5yZW1haW5pbmcgPj0gMCkgewogICAgICByZXN1bHQucmVtYWluaW5nID0gcmVzcG9uc2UucmVtYWluaW5nOwogICAgfQogICAgaWYgKHF1b3RhLmxpbWl0ID4gMCkgewogICAgICByZXN1bHQudXNlZCA9IHF1b3RhLnVzZWQ7CiAgICAgIHJlc3VsdC50b3RhbCA9IHF1b3RhLmxpbWl0OwogICAgfQogICAgaWYgKCFyZXN1bHQuaXNWYWxpZCkgewogICAgICByZXN1bHQuaW52YWxpZE1lc3NhZ2UgPSByZXNwb25zZS5zdGF0dXMKICAgICAgICA%2FIFN0cmluZyhyZXNwb25zZS5zdGF0dXMpCiAgICAgICAgOiAi5p%2Bl6K%2Bi5aSx6LSlIjsKICAgIH0KICAgIHJldHVybiByZXN1bHQ7CiAgfSwKfSk%3D&amp;usageAutoInterval=30"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                            <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fSIucmVwbGFjZSgvXC8rJC8sICIiKS5yZXBsYWNlKC9cL3YxJC8sICIiKSArICIvdjEvdXNhZ2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iLAogICAgICAiVXNlci1BZ2VudCI6ICJjYy1zd2l0Y2gvMS4wIgogICAgfQogIH0sCiAgZXh0cmFjdG9yOiBmdW5jdGlvbiAocmVzcG9uc2UpIHsKICAgIHZhciBxdW90YSA9IHJlc3BvbnNlLnF1b3RhIHx8IHt9OwogICAgdmFyIHJlc3VsdCA9IHsKICAgICAgaXNWYWxpZDogcmVzcG9uc2UuaXNWYWxpZCAhPT0gZmFsc2UsCiAgICAgIHVuaXQ6IHJlc3BvbnNlLnVuaXQgfHwgcXVvdGEudW5pdCB8fCAiVVNEIgogICAgfTsKICAgIGlmICh0eXBlb2YgcmVzcG9uc2UucGxhbk5hbWUgPT09ICJzdHJpbmciKSByZXN1bHQucGxhbk5hbWUgPSByZXNwb25zZS5wbGFuTmFtZTsKICAgIGlmICh0eXBlb2YgcmVzcG9uc2UucmVtYWluaW5nID09PSAibnVtYmVyIiAmJiByZXNwb25zZS5yZW1haW5pbmcgPj0gMCkgewogICAgICByZXN1bHQucmVtYWluaW5nID0gcmVzcG9uc2UucmVtYWluaW5nOwogICAgfQogICAgaWYgKHF1b3RhLmxpbWl0ID4gMCkgewogICAgICByZXN1bHQudXNlZCA9IHF1b3RhLnVzZWQ7CiAgICAgIHJlc3VsdC50b3RhbCA9IHF1b3RhLmxpbWl0OwogICAgfQogICAgaWYgKCFyZXN1bHQuaXNWYWxpZCkgewogICAgICByZXN1bHQuaW52YWxpZE1lc3NhZ2UgPSByZXNwb25zZS5zdGF0dXMKICAgICAgICA%2FIFN0cmluZyhyZXNwb25zZS5zdGF0dXMpCiAgICAgICAgOiAi5p%2Bl6K%2Bi5aSx6LSlIjsKICAgIH0KICAgIHJldHVybiByZXN1bHQ7CiAgfSwKfSk%3D&amp;usageAutoInterval=30" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                            <a class="btn solid compact" href="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fSIucmVwbGFjZSgvXC8rJC8sICIiKS5yZXBsYWNlKC9cL3YxJC8sICIiKSArICIvdjEvdXNhZ2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iLAogICAgICAiVXNlci1BZ2VudCI6ICJsb2xpY29kZS8xLjAiCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgdmFyIHF1b3RhID0gcmVzcG9uc2UucXVvdGEgfHwge307CiAgICB2YXIgcmVzdWx0ID0gewogICAgICBpc1ZhbGlkOiByZXNwb25zZS5pc1ZhbGlkICE9PSBmYWxzZSwKICAgICAgdW5pdDogcmVzcG9uc2UudW5pdCB8fCBxdW90YS51bml0IHx8ICJVU0QiCiAgICB9OwogICAgaWYgKHR5cGVvZiByZXNwb25zZS5wbGFuTmFtZSA9PT0gInN0cmluZyIpIHJlc3VsdC5wbGFuTmFtZSA9IHJlc3BvbnNlLnBsYW5OYW1lOwogICAgaWYgKHR5cGVvZiByZXNwb25zZS5yZW1haW5pbmcgPT09ICJudW1iZXIiICYmIHJlc3BvbnNlLnJlbWFpbmluZyA%2BPSAwKSB7CiAgICAgIHJlc3VsdC5yZW1haW5pbmcgPSByZXNwb25zZS5yZW1haW5pbmc7CiAgICB9CiAgICBpZiAocXVvdGEubGltaXQgPiAwKSB7CiAgICAgIHJlc3VsdC51c2VkID0gcXVvdGEudXNlZDsKICAgICAgcmVzdWx0LnRvdGFsID0gcXVvdGEubGltaXQ7CiAgICB9CiAgICBpZiAoIXJlc3VsdC5pc1ZhbGlkKSB7CiAgICAgIHJlc3VsdC5pbnZhbGlkTWVzc2FnZSA9IHJlc3BvbnNlLnN0YXR1cwogICAgICAgID8gU3RyaW5nKHJlc3BvbnNlLnN0YXR1cykKICAgICAgICA6ICLmn6Xor6LlpLHotKUiOwogICAgfQogICAgcmV0dXJuIHJlc3VsdDsKICB9LAp9KQ%3D%3D&amp;usageAutoInterval=30"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                            <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=provider&amp;app=claude&amp;name=Example+AI&amp;endpoint=https%3A%2F%2Fapi.example.com&amp;apiKey=sk-test-key123&amp;usageScript=KHsKICByZXF1ZXN0OiB7CiAgICB1cmw6ICJ7e2Jhc2VVcmx9fSIucmVwbGFjZSgvXC8rJC8sICIiKS5yZXBsYWNlKC9cL3YxJC8sICIiKSArICIvdjEvdXNhZ2UiLAogICAgbWV0aG9kOiAiR0VUIiwKICAgIGhlYWRlcnM6IHsKICAgICAgIkF1dGhvcml6YXRpb24iOiAiQmVhcmVyIHt7YXBpS2V5fX0iLAogICAgICAiVXNlci1BZ2VudCI6ICJsb2xpY29kZS8xLjAiCiAgICB9CiAgfSwKICBleHRyYWN0b3I6IGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgdmFyIHF1b3RhID0gcmVzcG9uc2UucXVvdGEgfHwge307CiAgICB2YXIgcmVzdWx0ID0gewogICAgICBpc1ZhbGlkOiByZXNwb25zZS5pc1ZhbGlkICE9PSBmYWxzZSwKICAgICAgdW5pdDogcmVzcG9uc2UudW5pdCB8fCBxdW90YS51bml0IHx8ICJVU0QiCiAgICB9OwogICAgaWYgKHR5cGVvZiByZXNwb25zZS5wbGFuTmFtZSA9PT0gInN0cmluZyIpIHJlc3VsdC5wbGFuTmFtZSA9IHJlc3BvbnNlLnBsYW5OYW1lOwogICAgaWYgKHR5cGVvZiByZXNwb25zZS5yZW1haW5pbmcgPT09ICJudW1iZXIiICYmIHJlc3BvbnNlLnJlbWFpbmluZyA%2BPSAwKSB7CiAgICAgIHJlc3VsdC5yZW1haW5pbmcgPSByZXNwb25zZS5yZW1haW5pbmc7CiAgICB9CiAgICBpZiAocXVvdGEubGltaXQgPiAwKSB7CiAgICAgIHJlc3VsdC51c2VkID0gcXVvdGEudXNlZDsKICAgICAgcmVzdWx0LnRvdGFsID0gcXVvdGEubGltaXQ7CiAgICB9CiAgICBpZiAoIXJlc3VsdC5pc1ZhbGlkKSB7CiAgICAgIHJlc3VsdC5pbnZhbGlkTWVzc2FnZSA9IHJlc3BvbnNlLnN0YXR1cwogICAgICAgID8gU3RyaW5nKHJlc3BvbnNlLnN0YXR1cykKICAgICAgICA6ICLmn6Xor6LlpLHotKUiOwogICAgfQogICAgcmV0dXJuIHJlc3VsdDsKICB9LAp9KQ%3D%3D&amp;usageAutoInterval=30" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                         </div>
                     </article>
                 </div>
@@ -1134,8 +1133,8 @@ model=example-chat</pre>
                                 <div class="foot">已存在同 ID 的服务器：只给它勾上新的应用，不覆盖配置内容。导入即写入客户端配置文件，<code>enabled</code> 参数目前不起作用。</div>
                             </figure>
                             <div class="actions">
-                                <a class="btn solid compact" href="ccswitch://v1/import?resource=mcp&amp;apps=claude%2Ccodex&amp;config=eyJtY3BTZXJ2ZXJzIjp7ImNvbnRleHQ3Ijp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQHVwc3Rhc2gvY29udGV4dDctbWNwIl0sImVudiI6e319LCJzZXF1ZW50aWFsLXRoaW5raW5nIjp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQG1vZGVsY29udGV4dHByb3RvY29sL3NlcnZlci1zZXF1ZW50aWFsLXRoaW5raW5nIl0sImVudiI6e319fX0%3D"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                                <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=mcp&amp;apps=claude%2Ccodex&amp;config=eyJtY3BTZXJ2ZXJzIjp7ImNvbnRleHQ3Ijp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQHVwc3Rhc2gvY29udGV4dDctbWNwIl0sImVudiI6e319LCJzZXF1ZW50aWFsLXRoaW5raW5nIjp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQG1vZGVsY29udGV4dHByb3RvY29sL3NlcnZlci1zZXF1ZW50aWFsLXRoaW5raW5nIl0sImVudiI6e319fX0%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                                <a class="btn solid compact" href="lolicode://v1/import?resource=mcp&amp;apps=claude%2Ccodex&amp;config=eyJtY3BTZXJ2ZXJzIjp7ImNvbnRleHQ3Ijp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQHVwc3Rhc2gvY29udGV4dDctbWNwIl0sImVudiI6e319LCJzZXF1ZW50aWFsLXRoaW5raW5nIjp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQG1vZGVsY29udGV4dHByb3RvY29sL3NlcnZlci1zZXF1ZW50aWFsLXRoaW5raW5nIl0sImVudiI6e319fX0%3D"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                                <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=mcp&amp;apps=claude%2Ccodex&amp;config=eyJtY3BTZXJ2ZXJzIjp7ImNvbnRleHQ3Ijp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQHVwc3Rhc2gvY29udGV4dDctbWNwIl0sImVudiI6e319LCJzZXF1ZW50aWFsLXRoaW5raW5nIjp7ImNvbW1hbmQiOiJucHgiLCJhcmdzIjpbIi15IiwiQG1vZGVsY29udGV4dHByb3RvY29sL3NlcnZlci1zZXF1ZW50aWFsLXRoaW5raW5nIl0sImVudiI6e319fX0%3D" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </article>
                     </div>
@@ -1161,8 +1160,8 @@ model=example-chat</pre>
     你是一位有经验的代码审查员。审查代码时，先指出会导致错误的问题，再给出修改建议。</pre>
                             </figure>
                             <div class="actions">
-                                <a class="btn solid compact" href="ccswitch://v1/import?resource=prompt&amp;app=claude&amp;name=%E4%BB%A3%E7%A0%81%E5%AE%A1%E6%9F%A5%E4%B8%93%E5%AE%B6&amp;content=IyDku6PnoIHlrqHmn6XkuJPlrrYKCuS9oOaYr%2BS4gOS9jeaciee7j%2BmqjOeahOS7o%2BeggeWuoeafpeWRmOOAguWuoeafpeS7o%2BeggeaXtu%2B8jOWFiOaMh%2BWHuuS8muWvvOiHtOmUmeivr%2BeahOmXrumimO%2B8jOWGjee7meWHuuS%2FruaUueW7uuiuruOAgg%3D%3D&amp;description=%E4%B8%93%E6%B3%A8%E4%BB%A3%E7%A0%81%E8%B4%A8%E9%87%8F"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                                <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=prompt&amp;app=claude&amp;name=%E4%BB%A3%E7%A0%81%E5%AE%A1%E6%9F%A5%E4%B8%93%E5%AE%B6&amp;content=IyDku6PnoIHlrqHmn6XkuJPlrrYKCuS9oOaYr%2BS4gOS9jeaciee7j%2BmqjOeahOS7o%2BeggeWuoeafpeWRmOOAguWuoeafpeS7o%2BeggeaXtu%2B8jOWFiOaMh%2BWHuuS8muWvvOiHtOmUmeivr%2BeahOmXrumimO%2B8jOWGjee7meWHuuS%2FruaUueW7uuiuruOAgg%3D%3D&amp;description=%E4%B8%93%E6%B3%A8%E4%BB%A3%E7%A0%81%E8%B4%A8%E9%87%8F" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                                <a class="btn solid compact" href="lolicode://v1/import?resource=prompt&amp;app=claude&amp;name=%E4%BB%A3%E7%A0%81%E5%AE%A1%E6%9F%A5%E4%B8%93%E5%AE%B6&amp;content=IyDku6PnoIHlrqHmn6XkuJPlrrYKCuS9oOaYr%2BS4gOS9jeaciee7j%2BmqjOeahOS7o%2BeggeWuoeafpeWRmOOAguWuoeafpeS7o%2BeggeaXtu%2B8jOWFiOaMh%2BWHuuS8muWvvOiHtOmUmeivr%2BeahOmXrumimO%2B8jOWGjee7meWHuuS%2FruaUueW7uuiuruOAgg%3D%3D&amp;description=%E4%B8%93%E6%B3%A8%E4%BB%A3%E7%A0%81%E8%B4%A8%E9%87%8F"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                                <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=prompt&amp;app=claude&amp;name=%E4%BB%A3%E7%A0%81%E5%AE%A1%E6%9F%A5%E4%B8%93%E5%AE%B6&amp;content=IyDku6PnoIHlrqHmn6XkuJPlrrYKCuS9oOaYr%2BS4gOS9jeaciee7j%2BmqjOeahOS7o%2BeggeWuoeafpeWRmOOAguWuoeafpeS7o%2BeggeaXtu%2B8jOWFiOaMh%2BWHuuS8muWvvOiHtOmUmeivr%2BeahOmXrumimO%2B8jOWGjee7meWHuuS%2FruaUueW7uuiuruOAgg%3D%3D&amp;description=%E4%B8%93%E6%B3%A8%E4%BB%A3%E7%A0%81%E8%B4%A8%E9%87%8F" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </article>
                     </div>
@@ -1187,8 +1186,8 @@ model=example-chat</pre>
     branch=main</pre>
                             </figure>
                             <div class="actions">
-                                <a class="btn solid compact" href="ccswitch://v1/import?resource=skill&amp;repo=example%2Fclaude-skills&amp;branch=main"><svg class="i sm"><use href="#i-import" /></svg>在 CC Switch 中打开</a>
-                                <button type="button" class="btn neutral compact" data-link="ccswitch://v1/import?resource=skill&amp;repo=example%2Fclaude-skills&amp;branch=main" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
+                                <a class="btn solid compact" href="lolicode://v1/import?resource=skill&amp;repo=example%2Fclaude-skills&amp;branch=main"><svg class="i sm"><use href="#i-import" /></svg>在 LoliCode 中打开</a>
+                                <button type="button" class="btn neutral compact" data-link="lolicode://v1/import?resource=skill&amp;repo=example%2Fclaude-skills&amp;branch=main" onclick="copyDeepLink(this.dataset.link, this)"><svg class="i sm"><use href="#i-copy" /></svg><span>复制链接</span></button>
                             </div>
                         </article>
                     </div>
@@ -1200,15 +1199,15 @@ model=example-chat</pre>
                 <h2>常见问题</h2>
                 <dl class="faq">
                     <dt>怎么做成我网站上的按钮</dt>
-                    <dd>链接里有用户的 Key，不要直接写进按钮的 <code>href</code>。用户点击时，前端向你的后端要这个用户的链接，拿到后用 <code>location.href = link</code> 跳转；按钮旁写一句「点了没反应？先安装 CC Switch」并附上下载地址。一条链接只导入到一个应用，同时支持 Claude Code、Codex 等几个应用时，每个应用放一个按钮。后端接口和前端按钮的完整代码见 <a href="https://github.com/farion1231/cc-switch/blob/main/docs/guides/deeplink-site-integration-guide-zh.md#把链接放到按钮上" target="_blank" rel="noopener">站长接入指南</a>。</dd>
+                    <dd>链接里有用户的 Key，不要直接写进按钮的 <code>href</code>。用户点击时，前端向你的后端要这个用户的链接，拿到后用 <code>location.href = link</code> 跳转；按钮旁写一句「点了没反应？检查 LoliCode 是否已注册深链接处理程序」。一条链接只导入到一个应用，同时支持 Claude Code、Codex 等几个应用时，每个应用放一个按钮。后端接口和前端按钮的完整代码见 <a href="https://github.com/treasureGrove/LoliCode/blob/main/docs/guides/deeplink-site-integration-guide-zh.md#把链接放到按钮上" target="_blank" rel="noopener">站长接入指南</a>。</dd>
                     <dt>点了没反应</dt>
-                    <dd>第一次点击时浏览器会询问是否打开 CC Switch，选「允许」或「打开」。macOS 上如果仍然打不开，到「系统设置 → 隐私与安全性」里允许 CC Switch。</dd>
+                    <dd>如果浏览器询问是否打开 LoliCode，选择「打开」。如果按钮没有响应，可检查当前安装是否已注册深链接处理程序，也可复制链接到本页的解析器预览。</dd>
                     <dt>导入时会发生什么</dt>
-                    <dd>CC Switch 弹出确认框，API Key 打码显示。「导入后立即切换 / 添加 / 启用」由用户在确认框里的开关决定，链接只给初始值。</dd>
+                    <dd>LoliCode 弹出确认框，API Key 打码显示。「导入后立即切换 / 添加 / 启用」由用户在确认框里的开关决定，链接只给初始值。</dd>
                     <dt>导入之后</dt>
-                    <dd>可以在 CC Switch 里随时编辑或删除导入的内容。</dd>
+                    <dd>可以在 LoliCode 里随时编辑或删除导入的内容。</dd>
                     <dt>iconUrl 的图标没显示</dt>
-                    <dd>CC Switch 下载失败时不报错，直接退回内置图标或名称首字母。常见原因：地址要登录或开了防盗链、响应头 <code>Content-Type</code> 写成了 <code>application/octet-stream</code>、图片超过 256 KB、域名解析到内网地址。用 <code>curl -I</code> 看一下响应头，或者在 CC Switch 的日志里搜 <code>Skipped deep link icon</code>。</dd>
+                    <dd>LoliCode 下载失败时不报错，直接退回内置图标或名称首字母。常见原因：地址要登录或开了防盗链、响应头 <code>Content-Type</code> 写成了 <code>application/octet-stream</code>、图片超过 256 KB、域名解析到内网地址。用 <code>curl -I</code> 看一下响应头，或者在 LoliCode 的日志里搜 <code>Skipped deep link icon</code>。</dd>
                     <dt>示例能直接用吗</dt>
                     <dd>不能。示例里的域名和 Key 都是假的，只用来演示格式。</dd>
                 </dl>
@@ -1287,7 +1286,7 @@ model=example-chat</pre>
         const USAGE_TEMPLATES = {
             generic: "({\n  request: {\n    url: \"{{baseUrl}}/user/balance\",\n    method: \"GET\",\n    headers: {\n      \"Authorization\": \"Bearer {{apiKey}}\"\n    }\n  },\n  extractor: function (response) {\n    if (response.error) {\n      return { isValid: false, invalidMessage: String(response.error.message || response.error) };\n    }\n    return {\n      remaining: Number(response.balance),\n      unit: \"USD\"\n    };\n  }\n})",
             newapi: "({\n  request: {\n    url: \"{{baseUrl}}/api/user/self\",\n    method: \"GET\",\n    headers: {\n      \"Authorization\": \"Bearer {{accessToken}}\",\n      \"New-Api-User\": \"{{userId}}\"\n    }\n  },\n  extractor: function (response) {\n    if (response.success && response.data) {\n      return {\n        planName: response.data.group,\n        remaining: response.data.quota / 500000,\n        used: response.data.used_quota / 500000,\n        unit: \"USD\"\n      };\n    }\n    return { isValid: false, invalidMessage: String(response.message || \"查询失败\") };\n  }\n})",
-            sub2api: "({\n  request: {\n    url: \"{{baseUrl}}\".replace(/\\/+$/, \"\").replace(/\\/v1$/, \"\") + \"/v1/usage\",\n    method: \"GET\",\n    headers: {\n      \"Authorization\": \"Bearer {{apiKey}}\",\n      \"User-Agent\": \"cc-switch/1.0\"\n    }\n  },\n  extractor: function (response) {\n    var quota = response.quota || {};\n    var result = {\n      isValid: response.isValid !== false,\n      unit: response.unit || quota.unit || \"USD\"\n    };\n    if (typeof response.planName === \"string\") result.planName = response.planName;\n    if (typeof response.remaining === \"number\" && response.remaining >= 0) {\n      result.remaining = response.remaining;\n    }\n    if (quota.limit > 0) {\n      result.used = quota.used;\n      result.total = quota.limit;\n    }\n    if (!result.isValid) {\n      result.invalidMessage = response.status\n        ? String(response.status)\n        : \"查询失败\";\n    }\n    return result;\n  },\n})"
+            sub2api: "({\n  request: {\n    url: \"{{baseUrl}}\".replace(/\\/+$/, \"\").replace(/\\/v1$/, \"\") + \"/v1/usage\",\n    method: \"GET\",\n    headers: {\n      \"Authorization\": \"Bearer {{apiKey}}\",\n      \"User-Agent\": \"lolicode/1.0\"\n    }\n  },\n  extractor: function (response) {\n    var quota = response.quota || {};\n    var result = {\n      isValid: response.isValid !== false,\n      unit: response.unit || quota.unit || \"USD\"\n    };\n    if (typeof response.planName === \"string\") result.planName = response.planName;\n    if (typeof response.remaining === \"number\" && response.remaining >= 0) {\n      result.remaining = response.remaining;\n    }\n    if (quota.limit > 0) {\n      result.used = quota.used;\n      result.total = quota.limit;\n    }\n    if (!result.isValid) {\n      result.invalidMessage = response.status\n        ? String(response.status)\n        : \"查询失败\";\n    }\n    return result;\n  },\n})"
         };
 
         function fillUsageTemplate(kind) {
@@ -1302,7 +1301,7 @@ model=example-chat</pre>
         const ADDITIVE_APPS = ['opencode', 'openclaw', 'hermes', 'pi'];
         const ROUTED_APPS = ['claude', 'codex', 'grokbuild'];
 
-        // 累加式应用读配置时会展开的写法：链接里带了会被 CC Switch 拒绝，这里提前提示
+        // 累加式应用读配置时会展开的写法：链接里带了会被 LoliCode 拒绝，这里提前提示
         function findExpansionSyntax(app, values) {
             for (const [field, value] of Object.entries(values)) {
                 if (!value) continue;
@@ -1424,7 +1423,7 @@ api_backend = "responses"`;
             formatSelect.innerHTML = `<option value="">不写（默认 ${API_FORMAT_LABELS[formats.default]}）</option>` +
                 formats.allowed.map(f => `<option value="${f}">${f}（${API_FORMAT_LABELS[f]}）</option>`).join('');
             formatSelect.value = formats.allowed.includes(previous) ? previous : '';
-            let formatHint = '需要 v4.0.10 及以上，更早的版本会忽略这个参数。';
+            let formatHint = '指定供应商 API 的协议。';
             if (ROUTED_APPS.includes(app)) {
                 formatHint += '选了非原生格式，导入的卡片会带「需要路由」标记，用户要开启本地路由才能用。';
             } else if (ADDITIVE_APPS.includes(app)) {
@@ -1441,7 +1440,7 @@ api_backend = "responses"`;
                 opencode: '不写就没有可选的模型',
                 openclaw: '不写就没有可选的模型',
                 hermes: '不写就没有可选的模型',
-                pi: '必填（v4.0.10 起支持 Pi），没写会被拒绝'
+                pi: '必填，没写会被拒绝'
             };
             document.getElementById('modelLabel').textContent = app === 'pi' ? '默认模型 *' : '默认模型（可选）';
             document.getElementById('modelHint').textContent = modelHints[app];
@@ -1644,7 +1643,7 @@ api_backend = "responses"`;
             const iconUrl = document.getElementById('iconUrl').value.trim();
             if (icon) {
                 if (!ICON_NAME_PATTERN.test(icon)) {
-                    notify('内置图标名只能是小写字母、数字和 . _ -，CC Switch 会丢掉其他写法');
+                    notify('内置图标名只能是小写字母、数字和 . _ -，LoliCode 会丢掉其他写法');
                     return;
                 }
                 params.append('icon', icon);
@@ -1685,7 +1684,7 @@ api_backend = "responses"`;
                 }
                 const field = findExpansionSyntax(app, values);
                 if (field) {
-                    notify(`「${field}」里有会被 ${app} 展开成命令、环境变量或本机文件的写法（如 \${…}、{env:…}、{file:…}${app === 'pi' ? '、$NAME、以 ! 开头的 Key' : ''}），CC Switch 会拒绝导入这条链接。`);
+                    notify(`「${field}」里有会被 ${app} 展开成命令、环境变量或本机文件的写法（如 \${…}、{env:…}、{file:…}${app === 'pi' ? '、$NAME、以 ! 开头的 Key' : ''}），LoliCode 会拒绝导入这条链接。`);
                     return;
                 }
             }
@@ -1714,7 +1713,7 @@ api_backend = "responses"`;
             if (usageAccessToken) params.append('usageAccessToken', usageAccessToken);
             if (usageUserId) params.append('usageUserId', usageUserId);
 
-            const deepLink = `ccswitch://v1/import?${params.toString()}`;
+            const deepLink = `lolicode://v1/import?${params.toString()}`;
 
             // 显示结果
             document.getElementById('linkText').textContent = deepLink;
@@ -1833,7 +1832,7 @@ api_backend = "responses"`;
                 const configB64 = utf8_to_b64(config);
 
                 // 构建深链接
-                const url = `ccswitch://v1/import?resource=mcp&apps=${encodeURIComponent(apps)}&config=${encodeURIComponent(configB64)}`;
+                const url = `lolicode://v1/import?resource=mcp&apps=${encodeURIComponent(apps)}&config=${encodeURIComponent(configB64)}`;
 
                 // 显示结果
                 document.getElementById('mcpUrl').textContent = url;
@@ -1872,7 +1871,7 @@ api_backend = "responses"`;
             const contentB64 = utf8_to_b64(content);
 
             // 构建深链接
-            let url = `ccswitch://v1/import?resource=prompt&app=${app}&name=${encodeURIComponent(name)}&content=${encodeURIComponent(contentB64)}`;
+            let url = `lolicode://v1/import?resource=prompt&app=${app}&name=${encodeURIComponent(name)}&content=${encodeURIComponent(contentB64)}`;
 
             if (description) {
                 url += `&description=${encodeURIComponent(description)}`;
@@ -1911,7 +1910,7 @@ api_backend = "responses"`;
             }
 
             // 构建深链接
-            const url = `ccswitch://v1/import?resource=skill&repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}`;
+            const url = `lolicode://v1/import?resource=skill&repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}`;
 
             // 显示结果
             document.getElementById('skillUrl').textContent = url;
@@ -1980,8 +1979,8 @@ api_backend = "responses"`;
 
             try {
                 const url = new URL(urlInput);
-                if (url.protocol !== 'ccswitch:') {
-                    notify('不是深链接：必须以 ccswitch:// 开头');
+                if (url.protocol !== 'lolicode:' && url.protocol !== 'ccswitch:') {
+                    notify('不是深链接：必须以 lolicode:// 开头');
                     return;
                 }
 
@@ -2027,7 +2026,7 @@ api_backend = "responses"`;
                             shown += flag(`${paramsObj.app} 不支持这种格式，会被拒绝`, 'danger');
                             cls = 'danger';
                         } else {
-                            shown += flag(`${API_FORMAT_LABELS[value]}，v4.0.10 起生效`);
+                            shown += flag(`${API_FORMAT_LABELS[value]}`);
                         }
                     }
                     if (key === 'enabled') {
@@ -2043,7 +2042,7 @@ api_backend = "responses"`;
                             shown += flag('地址' + problem + '，会被丢掉', 'warn');
                             cls = 'warn';
                         } else {
-                            shown += flag('打开确认框时下载，v4.0.10 起生效');
+                            shown += flag('打开确认框时下载');
                         }
                     }
                     paramRows += row(key, shown, cls);
@@ -2053,7 +2052,7 @@ api_backend = "responses"`;
                 }
                 ['skills_path', 'directory'].forEach(key => {
                     if (paramsObj[key]) {
-                        paramRows += row(key, esc(paramsObj[key]) + flag('CC Switch 会忽略这个参数'));
+                        paramRows += row(key, esc(paramsObj[key]) + flag('LoliCode 会忽略这个参数'));
                     }
                 });
 
@@ -2135,7 +2134,7 @@ api_backend = "responses"`;
                     } else if (paramsObj.usageEnabled === 'false') {
                         usageState = flag('不启用');
                     } else if (paramsObj.usageScript) {
-                        usageState = flag('启用', 'ok') + flag('没写 usageEnabled，带脚本默认启用（v4.0.10 起；更早的版本不启用）');
+                        usageState = flag('启用', 'ok') + flag('没写 usageEnabled，带脚本默认启用');
                     } else {
                         usageState = flag('不启用（没带脚本）');
                     }
@@ -2182,7 +2181,7 @@ api_backend = "responses"`;
             document.querySelectorAll('#themeSeg button').forEach(b => {
                 b.setAttribute('aria-pressed', String(b.dataset.themeValue === value));
             });
-            try { localStorage.setItem('ccswitch-deeplink-theme', value); } catch (e) { /* 存不了就只对本次生效 */ }
+            try { localStorage.setItem('lolicode-deeplink-theme', value); } catch (e) { /* 存不了就只对本次生效 */ }
         }
 
         function showGenerator(panelId) {
@@ -2204,7 +2203,7 @@ api_backend = "responses"`;
 
         document.addEventListener('DOMContentLoaded', function () {
             let savedTheme = 'system';
-            try { savedTheme = localStorage.getItem('ccswitch-deeplink-theme') || 'system'; } catch (e) { /* 忽略 */ }
+            try { savedTheme = localStorage.getItem('lolicode-deeplink-theme') ?? localStorage.getItem('ccswitch-deeplink-theme') ?? 'system'; } catch (e) { /* 忽略 */ }
             setTheme(savedTheme);
             document.querySelectorAll('#themeSeg button').forEach(b => {
                 b.addEventListener('click', () => setTheme(b.dataset.themeValue));

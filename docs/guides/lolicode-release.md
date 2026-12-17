@@ -1,6 +1,6 @@
 # LoliCode 签名发布与应用内更新
 
-本流程是 LoliCode 自己的发布链路，不复用 CCSwitch 的公钥、更新地址、GitHub workflow 或下载站清单。`scripts/release/lolicode-release.mjs` 仅在本地产生并验证发布目录，不上传文件，不读取私钥或 `.env`。
+本流程是 LoliCode 自己的发布链路，使用独立的公钥、更新地址、GitHub workflow 和下载站清单。`scripts/release/lolicode-release.mjs` 仅在本地产生并验证发布目录，不上传文件，不读取私钥或 `.env`。
 
 本指南用于 **LoliCode 正式版**的安装验收、签名和发布。普通 `pnpm build` / `pnpm build:dev` 生成 **LoliCode Dev**，在 Windows 自动注册「LoliCode 开发版」入口，使用独立数据目录并禁用正式更新；详见[开发指南](lolicode-development.md)。正式构建入口为 `pnpm build:release`，下文直接执行 `pnpm tauri build` 的命令同样属于正式打包。GitHub 的 **LoliCode Windows stable release** 与 **LoliCode Windows development** 是独立工作流，Development 产物不能作为正式发布验收凭据。
 
@@ -84,7 +84,7 @@ try {
 }
 ```
 
-维护者在版本库以外生成并备份 **LoliCode 专用**签名密钥。私钥与密码进入本机秘密存储或 CI secrets，不能进入仓库、安装包、交付目录、命令日志或网站。不要使用继承自 CCSwitch 的公钥；发布工具明确拒绝该继承公钥的指纹。
+维护者在版本库以外生成并备份 **LoliCode 专用**签名密钥。私钥与密码进入本机秘密存储或 CI secrets，不能进入仓库、安装包、交付目录、命令日志或网站。发布工具会拒绝已知的旧公钥指纹。
 
 使用安装的 Tauri CLI 操作密钥，运行方式示例：
 

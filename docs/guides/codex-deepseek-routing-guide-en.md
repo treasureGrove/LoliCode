@@ -1,6 +1,6 @@
 # Using Chat-Format APIs in Codex: Local Routing Guide and DeepSeek Migration Notes
 
-> Applies to CC Switch 3.20.4 and later. This guide is based on the repository documentation and code. Screenshots are generated with de-identified sample data to avoid exposing a real API key or account balance.
+> Configuration reference. Some screenshots and menu names describe earlier interfaces. Check the available settings in your LoliCode version.
 >
 > **Most DeepSeek users no longer need this guide**: since 3.19.1 the DeepSeek preset connects directly over native Responses, and `deepseek-v4-pro` can now connect directly too. This guide is now mainly for two groups of readers: providers that are still Chat-format (such as SiliconFlow and ModelScope), and older DeepSeek cards saved before 3.19.1 that still go through Chat. Read the next section first to find out which case you are in.
 
@@ -8,13 +8,11 @@
 
 There is exactly one way to tell: look for the `Needs Routing` badge on the Codex provider card.
 
-![Needs routing marker in the Codex provider list](../images/codex-deepseek-routing/01-codex-providers-require-routing.png)
-
 - **Has the `Needs Routing` badge** → this provider is Chat-format, and the whole guide applies.
 - **No badge** → it already connects directly over native Responses, so the routing steps here are pointless for it. Just use it.
-- **Has the `No Routing Support` badge** → this is an official provider, and CC Switch blocks it from going through local routing (see the FAQ at the end).
+- **Has the `No Routing Support` badge** → this is an official provider, and LoliCode blocks it from going through local routing (see the FAQ at the end).
 
-The badge is driven by the API format recorded when the provider was saved, so upgrading CC Switch **does not** change how an existing provider behaves. For DeepSeek specifically, there are three cases:
+The badge is driven by the API format recorded when the provider was saved, so upgrading LoliCode **does not** change how an existing provider behaves. For DeepSeek specifically, there are three cases:
 
 | Your situation | Routing needed? | Notes |
 |---|---|---|
@@ -28,7 +26,7 @@ It is not just DeepSeek: the Codex presets for Kimi, Zhipu GLM, MiniMax, and 千
 
 The newer Codex CLI targets the OpenAI Responses API, while many providers expose the OpenAI Chat Completions shape, usually `/chat/completions`. These two protocols use different request bodies, streaming events, and response structures. If you put a Chat endpoint directly into Codex configuration, common results include an incorrect model list, 404/400 requests, or streaming responses that Codex cannot parse correctly.
 
-CC Switch solves this by making Codex always talk to a local route and continue sending Responses API requests. The route detects whether the active provider is Chat-format, rewrites the request into Chat Completions for the upstream provider, and finally converts the Chat response back into the Responses shape that Codex understands.
+LoliCode solves this by making Codex always talk to a local route and continue sending Responses API requests. The route detects whether the active provider is Chat-format, rewrites the request into Chat Completions for the upstream provider, and finally converts the Chat response back into the Responses shape that Codex understands.
 
 The chain has four main steps:
 
@@ -43,15 +41,15 @@ For a provider that is natively Responses — such as the current DeepSeek prese
 
 Prepare these three things first:
 
-- CC Switch installed and able to start.
+- LoliCode installed and able to start.
 - Codex CLI installed and run at least once, so the `~/.codex/config.toml` directory structure exists.
 - An API key for the provider you want to use.
 
-OpenAI-compatible base URLs vary from provider to provider: a `/v1` suffix is common (SiliconFlow, for instance, uses `https://api.siliconflow.cn/v1`), some use a longer path (Baidu Qianfan Coding Plan uses `https://qianfan.baidubce.com/v2/coding`), and the Chat API path is `/chat/completions`. CC Switch's presets are already configured from each provider's documentation, so prefer a preset and do not manually assemble the endpoint path.
+OpenAI-compatible base URLs vary from provider to provider: a `/v1` suffix is common (SiliconFlow, for instance, uses `https://api.siliconflow.cn/v1`), some use a longer path (Baidu Qianfan Coding Plan uses `https://qianfan.baidubce.com/v2/coding`), and the Chat API path is `/chat/completions`. LoliCode's presets are already configured from each provider's documentation, so prefer a preset and do not manually assemble the endpoint path.
 
 ## Step 1: Add a Codex provider
 
-Open CC Switch, switch to the top-level `Codex` tab, and click the plus button in the upper-right corner to add a provider.
+Open LoliCode, switch to the top-level `Codex` tab, and click the plus button in the upper-right corner to add a provider.
 
 **Using a preset** (recommended): select the provider in the preset list, enter your API key, and save. The preset already carries the request base URL, default model, and model menu, and sets the upstream format for you; once a Chat-format preset is saved, the `Needs Routing` badge appears on its card. Thinking/reasoning parameters are preconfigured by the preset — you do not need to fill them in.
 
@@ -61,13 +59,13 @@ Open CC Switch, switch to the top-level `Codex` tab, and click the plus button i
 - `Chat Completions (routing required)` — the case this guide covers.
 - `Anthropic Messages (routing required)` — the upstream only offers the native Anthropic protocol, which the route converts as well.
 
-Only `Responses (native)` works without routing takeover; the other two require it. For custom providers, CC Switch infers the thinking parameters from the provider name and address; you only need to expand `Reasoning Capability` and override them manually when that inference is wrong.
+Only `Responses (native)` works without routing takeover; the other two require it. For custom providers, LoliCode infers the thinking parameters from the provider name and address; you only need to expand `Reasoning Capability` and override them manually when that inference is wrong.
 
-> **Converting an existing DeepSeek provider**: change `Upstream Format` to `Responses (native)` — there is no need to delete and recreate it. The next time you switch to it, CC Switch recognises the `deepseek.com` address and applies DeepSeek's official model catalog, so freeform `apply_patch`, the GPT-5 harness, the low/high/max reasoning levels, and web_search all take effect as usual.
+> **Converting an existing DeepSeek provider**: change `Upstream Format` to `Responses (native)` — there is no need to delete and recreate it. The next time you switch to it, LoliCode recognises the `deepseek.com` address and applies DeepSeek's official model catalog, so freeform `apply_patch`, the GPT-5 harness, the low/high/max reasoning levels, and web_search all take effect as usual.
 >
 > The one small difference is the context window: a provider's own saved model rows take priority, so the `1000000` stored before 3.19.1 overrides the officially declared `1048576`, costing you a little over 40k tokens. If that bothers you, open `Advanced Options` → `Model Mapping` and change that row's `Context Window` to `1048576`, or simply create a fresh provider from the preset.
 >
-> One more thing: the official model catalog used by the direct connection requires Codex CLI **0.144.0 or newer** (the freeform `apply_patch` registration it carries needs that release), and CC Switch does not verify this for you. The generated catalog file also grows to roughly 75 KB, because it contains the full GPT-5 harness text.
+> One more thing: the official model catalog used by the direct connection requires Codex CLI **0.144.0 or newer** (the freeform `apply_patch` registration it carries needs that release), and LoliCode does not verify this for you. The generated catalog file also grows to roughly 75 KB, because it contains the full GPT-5 harness text.
 
 ## Step 2: Enable local routing and route Codex
 
@@ -78,11 +76,11 @@ Go to the `Routing` page in Settings, expand `Local Routing`, and complete two t
 
 ![Enabling Codex routing on the local routing page](../images/codex-deepseek-routing/03-local-route-codex-takeover.png)
 
-After routing is enabled, CC Switch points Codex's live configuration to the local route and manages authentication with a placeholder. The real API key stays in the CC Switch provider configuration and is injected by the local route while forwarding requests, so you do not need to expose the key in Codex's live configuration.
+After routing is enabled, LoliCode points Codex's live configuration to the local route and manages authentication with a placeholder. The real API key stays in the LoliCode provider configuration and is injected by the local route while forwarding requests, so you do not need to expose the key in Codex's live configuration.
 
 ## Step 3: Switch providers and restart Codex
 
-Return to the Codex provider list and click `Enable` on the provider you want. If it carries the `Needs Routing` marker while routing is not running, CC Switch shows a prompt saying the routing service is required.
+Return to the Codex provider list and click `Enable` on the provider you want. If it carries the `Needs Routing` marker while routing is not running, LoliCode shows a prompt saying the routing service is required.
 
 After switching, restart the current Codex terminal session. This is recommended because:
 
@@ -111,7 +109,7 @@ If you are using a built-in preset, first confirm that the active provider reall
 
 **`/model` does not show the provider's models**
 
-Restart Codex after saving the provider. CC Switch generates `cc-switch-model-catalog.json` and writes its path to `model_catalog_json`, but a running Codex process may not hot-load the model catalog.
+Restart Codex after saving the provider. LoliCode generates `lolicode-model-catalog.json` and writes its path to `model_catalog_json`, but a running Codex process may not hot-load the model catalog.
 The Codex app currently does not support multi-model selection, so it uses the first configured model by default.
 If the command-line `/model` menu works but the Codex desktop app model picker still cannot see custom models, that is the upstream Codex desktop app's own model-gating behavior. See [Can't See Custom Models in the Codex Desktop App? (FAQ)](./codex-desktop-custom-model-visibility-en.md).
 
@@ -121,13 +119,13 @@ Confirm that all three states match: the current provider under the Codex tab is
 
 **Can I use an official OpenAI Codex account through local routing?**
 
-Not recommended. CC Switch blocks switching to official providers while local routing takeover is enabled, because accessing official APIs through a proxy may create account risk. Routing is mainly intended for third-party, aggregator, or protocol-conversion scenarios.
+Not recommended. LoliCode blocks switching to official providers while local routing takeover is enabled, because accessing official APIs through a proxy may create account risk. Routing is mainly intended for third-party, aggregator, or protocol-conversion scenarios.
 
 ## References
 
-- [CC Switch User Manual: Add Provider](../user-manual/en/2-providers/2.1-add.md)
-- [CC Switch User Manual: Proxy Service](../user-manual/en/4-proxy/4.1-service.md)
-- [CC Switch User Manual: App Routing](../user-manual/en/4-proxy/4.2-routing.md)
+- [User Manual: Add Provider](../user-manual/en/2-providers/2.1-add.md)
+- [User Manual: Proxy Service](../user-manual/en/4-proxy/4.1-service.md)
+- [User Manual: App Routing](../user-manual/en/4-proxy/4.2-routing.md)
 - [DeepSeek API Docs: Integrate with Codex](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/) (official Codex integration notes, including `wire_api = "responses"` and model coverage)
 - [DeepSeek API Docs: Using the Responses API](https://api-docs.deepseek.com/guides/responses_api/)
 - [DeepSeek API Docs: Your First API Call](https://api-docs.deepseek.com/)

@@ -12,10 +12,10 @@ For current product information, start with the [LoliCode documentation index](.
 
 ## Scope / 范围 / 対象範囲
 
-这些章节源自 CC Switch 配置手册，继续作为外部工具配置、模型供应商、路由和导入的参考。旧章节的名称、截图、路径和操作不一定与当前 LoliCode 相同，也不表示内置 Agent 已支持其中所有执行能力。安装与更新页已改为 LoliCode 自己的入口；其余历史章节按需逐步更新。
+这里提供外部工具配置、模型供应商、路由和导入的参考。部分界面和操作仍是历史内容。安装和更新请查看对应的安装页。
 
-These chapters originate from the CC Switch configuration manual. They remain references for external-tool configuration, providers, routing, and imports. Historical screenshots, navigation, and instructions may differ from LoliCode; configuration features do not establish built-in Agent execution support. Installation pages now use LoliCode's own distribution channels.
+These chapters cover external-tool configuration, providers, routing, and imports. Some screenshots and instructions describe older interfaces. For installation and updates, see the installation page for your language.
 
-これらは CC Switch 由来の設定資料です。現在の LoliCode と画面・操作が異なる場合があります。設定の管理機能は内蔵 Agent の実行対応を意味しません。インストールと更新には LoliCode 専用の案内を利用してください。
+外部ツールの設定、プロバイダー、ルーティング、インポートの参考資料です。一部の画面や手順は過去のものです。インストールと更新は各言語の案内を参照してください。
 
 See the [baseline record](../../FORK_BASELINE.md) and [third-party notices](../../THIRD_PARTY_NOTICES.md) for provenance.

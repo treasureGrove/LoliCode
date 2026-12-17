@@ -95,4 +95,4 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 
 问题与建议请提交到 [LoliCode Issues](https://github.com/treasureGrove/LoliCode/issues)。也可以浏览[社区与账户](https://lolicode.com/all)、[更新记录](CHANGELOG.md)、[获取帮助](SUPPORT.md)、[安全策略](SECURITY.md)与[行为准则](CODE_OF_CONDUCT.md)。
 
-LoliCode 独立维护，配置基础源自 CC Switch。原始 [MIT 许可证](LICENSE)、版权声明和[基线记录](FORK_BASELINE.md)继续保留；其他复用组件见[第三方声明](THIRD_PARTY_NOTICES.md)。参考某个项目不代表已经集成其完整应用或兼容其全部插件生态。
+LoliCode 独立维护，配置基础源自 [CC Switch](https://github.com/farion1231/cc-switch)。原始 [MIT 许可证](LICENSE)、版权声明和[基线记录](FORK_BASELINE.md)继续保留；其他复用组件见[第三方声明](THIRD_PARTY_NOTICES.md)。参考某个项目不代表已经集成其完整应用或兼容其全部插件生态。

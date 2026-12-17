@@ -1,8 +1,8 @@
 # LoliCode 完整复制基线
 
-用户于 2026-10-13 明确要求：“直接完全 copy，然后我们再改”。本阶段完整复制 CC Switch，保留原有界面与业务逻辑，后续改动建立在此代码上。
+2026-10-13 固定了配置基础的上游快照，保留原有界面与业务逻辑，后续改动建立在此基线上。
 
-- 来源：<https://github.com/farion1231/cc-switch>
+- 来源见 [GitHub README](README.md#help-sources-and-license)。
 - 上游提交：`479964f2ef59e291f563218ac674a1fd82dcdbd3`（main 快照，版本字段为 4.0.10）
 - 原始 Git tree：`c4dc1e03edc9a2466c51624d2f8b6d7e98253553`
 - 纯复制提交：`b04540d768bedb4ca1de4810df00eedc5189a4ea`，其 tree 与上游完全相同。
@@ -29,4 +29,4 @@
 
 完整复制后的验证结果记录在 `docs/history/FORK_VALIDATION.md`。类型检查或构建通过不代表所有客户端、真实提供商与干净系统均已验收。
 
-后续产品演进统一使用 LoliCode 品牌，并按各自交付记录推进 Astra UI、网站导航和免费额度功能；不能将早期自研网关标为 CC Switch 的完整实现。
+后续产品演进统一使用 LoliCode 品牌，并按各自交付记录推进 Astra UI、网站导航和免费额度功能。早期自研网关属于独立的实现记录。

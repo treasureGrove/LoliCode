@@ -1,6 +1,6 @@
 # 独立客户端
 
-目前只有 [android/](android/README.md)：Kotlin 与 Jetpack Compose 编写的 Android companion，使用自身 Gradle 配置、版本和测试。
+[android/](android/README.md) 是 Kotlin 与 Jetpack Compose 编写的 Android companion，使用自身 Gradle 配置、版本和测试。[remote-assistance-server/](remote-assistance-server/README.md) 是桌面协助用的独立信令服务，支持为 WebRTC 客户端签发临时 TURN 凭证。
 
 桌面应用仍由根目录 `src/` 与 `src-tauri/` 构建；`apps/` 不是桌面源码的副本。返回[总架构入口](../ARCHITECTURE.md)。
 

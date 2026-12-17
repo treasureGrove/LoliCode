@@ -2,9 +2,9 @@
 
 ## Supported versions / 支持版本
 
-Security fixes target the latest published LoliCode release. Historical CC Switch version numbers in archived release notes do not describe LoliCode support.
+Security fixes target the latest published LoliCode release.
 
-安全修复面向最新已发布的 LoliCode 版本。历史 CC Switch 发布说明中的版本号不代表 LoliCode 的支持范围。
+安全修复面向最新已发布的 LoliCode 版本。
 
 ## Trust boundaries / 信任边界
 

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=CC Switch
-Comment=All-in-One Assistant for Claude Code, Codex & Gemini CLI
-Exec=cc-switch
+Name=LoliCode
+Comment=Desktop coding agent and model channel manager
+Exec=LoliCode
 Icon=com.ccswitch.desktop
 Terminal=false
 Categories=Utility;Development;

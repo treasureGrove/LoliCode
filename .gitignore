@@ -21,6 +21,21 @@ dist-dev/
 /design/ip/D-pinkdog-ui-rest-v5/**/source-frames/
 /design/ip/D-pinkdog-ui-rest-v5/**/alpha-frames/
 /design/ip/D-pinkdog-ui-rest-v5/evidence/frames-*/
+# Keep provenance, scripts, prompts and reports; ignore heavy raw generator downloads for v6+.
+/design/ip/D-pinkdog-ui-reactions-v6/**/source-frames/
+/design/ip/D-pinkdog-ui-reactions-v6/**/alpha-frames/
+/design/ip/D-pinkdog-ui-reactions-v6/source-videos/
+/design/ip/D-pinkdog-ambient-v7/**/source-frames/
+/design/ip/D-pinkdog-ambient-v7/**/alpha-frames/
+/design/ip/D-pinkdog-ambient-v7/source-videos/
+/design/ip/D-pinkdog-sleep-v8/**/source-frames/
+/design/ip/D-pinkdog-sleep-v8/**/alpha-frames/
+/design/ip/D-pinkdog-gesture-v9/**/source-frames/
+/design/ip/D-pinkdog-gesture-v9/**/alpha-frames/
+/design/ip/D-pinkdog-gesture-v9/source-videos/
+/design/ip/D-pinkdog-gesture-v9/source-images/
+/design/ip/D-pinkdog-runtime-compression-v10/**/source-frames/
+/design/ip/D-pinkdog-runtime-compression-v10/**/alpha-frames/
 src-tauri/resources/agent/
 src-tauri/resources/zcode-runtime/
 packages/lolicode-zcode-runtime/.build/
@@ -46,7 +61,7 @@ vitest-report.json
 nul
 
 # Flatpak build artifacts
-flatpak/cc-switch.deb
+flatpak/lolicode.deb
 flatpak-build/
 flatpak-repo/
 .worktrees/

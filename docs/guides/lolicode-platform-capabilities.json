@@ -127,8 +127,8 @@
       "impact": "No open-source license assumed; no proprietary code, branding or assets selected."
     },
     {
-      "id": "ccswitch",
-      "repository": "farion1231/cc-switch",
+      "id": "configuration-foundation",
+      "url": "https://github.com/treasureGrove/LoliCode#help-sources-and-license",
       "revision": "479964f2ef59e291f563218ac674a1fd82dcdbd3",
       "versionObserved": "4.0.10",
       "licenseObserved": "MIT",

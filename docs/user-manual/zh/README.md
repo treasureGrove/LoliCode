@@ -1,6 +1,8 @@
 # LoliCode 配置参考
 
-当前产品请先看[项目介绍](../../../README_ZH.md)和[文档导航](../../README.md)。这里保留源自 CC Switch 的配置章节；部分界面和操作仍是历史内容，不代表内置 Agent 的全部执行能力。
+这里提供外部工具配置、模型供应商、路由和导入的参考。部分界面和操作仍是历史内容。
+
+[LoliCode 项目介绍](../../../README_ZH.md) · [文档导航](../../README.md)
 
 - [安装与更新](1-getting-started/1.2-installation.md)
 

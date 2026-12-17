@@ -7,9 +7,7 @@
 第三方声明随 APK assets 保留。服务器可独立运行 coturn 的 STUN-only 辅助服务，
 不随桌面包分发，不启用 TURN。
 
-本项目保留上游 CC Switch 基线及其原有许可与版权信息。
-
-LoliCode 4.0.15 的新会话使用本项目的 Rust 应用内核心，默认发行版不再分发 Node、ZCode 或 OpenCode 执行引擎。桌面界面、渠道桥接和本体执行代码保留本项目及上游 CC Switch 的许可与版权信息。
+原始桌面组件的 MIT 许可证和版权声明随包保留在 [LICENSE](LICENSE)。
 
 历史 4.0.14 版本采用 [ZCode](https://github.com/zai-org/ZCode) 3.15.1 执行器，固定源码提交为 `aac4755666d09fdcd70272fcf063c077a639015f`，许可 Apache-2.0。迁移到 Harness 后，旧运行时 vendor 源码、构建桥接和专项测试已从当前工作树移除，可从 Git 历史查阅。模型元数据和外部配置适配仍记录固定来源；原始仓库许可与 NOTICE 保留在 `third-party/zcode/`，技能及逐文件声明见下文。
 
@@ -17,7 +15,7 @@ LoliCode 4.0.15 的新会话使用本项目的 Rust 应用内核心，默认发�
 
 默认技能来自 [ZCode](https://github.com/zai-org/ZCode) 源码提交 `aac4755666d09fdcd70272fcf063c077a639015f`：skill-creator、docx、pdf、pptx、xlsx，按该提交的官方 defaultEnabled 清单默认启用。保留原始技能、脚本、引用资料和许可文件，并记录每个文件的 SHA-256；见 `third-party/zcode/manifest.json` 与 `third-party/zcode/NOTICE.md`。文档技能原始 frontmatter 与 LICENSE.txt 的不同许可标注原文保留并在 NOTICE 中解释。
 
-桌面 Agent 随包提供官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) npm 发行物 `@deepseek-ai/dsh@0.2.2-rc.5` 及其锁定依赖。运行时、版本和许可打包位置见 `packages/lolicode-harness-runtime/README.md`。交互终端复用该发行物的本地终端进程服务，前端使用 `@xterm/xterm` 6.0.0 和 `@xterm/addon-fit` 0.11.0（MIT）。MiMo-Code 和 Claude Code 的公开流程仅作为设计参考。
+桌面 Agent 随包提供官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) npm 发行物 `@deepseek-ai/dsh@0.3.0-rc.3` 、同版官方导入插件 `@deepseek-ai/dsh-deepseek-chat-import` 及其锁定依赖。运行时、版本和许可打包位置见 `packages/lolicode-harness-runtime/README.md`。交互终端复用该发行物的本地终端进程服务，前端使用 `@xterm/xterm` 6.0.0 和 `@xterm/addon-fit` 0.11.0（MIT）。MiMo-Code 和 Claude Code 的公开流程仅作为设计参考。
 
 Loli 秘书的协调机制参考 [DeepSeek SuperAgent](https://github.com/deepseek-ai/dsh-superagent-prototype)（MIT，Copyright (c) 2026 DeepSeek Harness Team）的协调者／工作者分工、来源与授权边界、任务关联和任务报告。参考提交和许可留档于 `third-party/deepseek-superagent/`，适配范围见 `docs/architecture/deepseek-superagent-adaptation.md`。
 

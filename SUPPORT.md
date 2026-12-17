@@ -12,7 +12,7 @@ You can [open an issue](https://github.com/treasureGrove/LoliCode/issues/new/cho
 
 Version, operating system, installer or portable edition, steps, screenshots, and redacted logs are optional. For model problems, you can also add the API protocol and model name if available. Do not include API keys, passwords, tokens, private conversation content, or private endpoints.
 
-If known, you can mention whether you were using the built-in Agent or an external AI tool. References to CC Switch in archived documentation identify the configuration foundation; LoliCode support and downloads use the addresses above.
+If known, you can mention whether you were using the built-in Agent or an external AI tool.
 
 ## 中文
 
@@ -26,4 +26,4 @@ If known, you can mention whether you were using the built-in Agent or an extern
 
 版本、系统、安装版或便携版、操作步骤、截图和脱敏日志都可选，有的话可以补充。模型相关问题也可补充协议和模型名称。不要上传 API Key、密码、令牌、私聊内容或私有接口地址。
 
-如果清楚，也可以注明使用的是内置 Agent，还是通过 LoliCode 配置的外部工具。旧文档中的 CC Switch 属于配置基础来源；LoliCode 的下载与反馈入口以上述地址为准。
+如果清楚，也可以注明使用的是内置 Agent，还是通过 LoliCode 配置的外部工具。

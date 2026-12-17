@@ -11,7 +11,7 @@
 
 本文下方的 Agent 内核和上游选型是此前的设计。新的接入目标是整块采用固定版本的 DeepSeek Harness，由它负责 Agent 执行循环、上下文、会话、通用工具、权限执行与子任务。桌面通过官方 SDK 协议提交任务、处理审批并接收会话事件。升级以更新上游版本和运行回归测试为主。 [DeepSeek Harness SDK](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/packages/sdk/client/README.md)
 
-LoliCode 继续用基于 CC Switch 的界面录入渠道和保管凭据。桌面将选中的渠道、模型标识和显式声明的能力交给 Harness，模型能力的解析、附件校验、上下文和执行由 Harness 负责。模型请求通过 LoliCode 的本地网关，以保留登录渠道、公益模型和用量归属。Harness 只拿到限于所选渠道的短期凭据。 [CC Switch 来源基线](../../FORK_BASELINE.md)
+LoliCode 通过渠道中心录入渠道和保管凭据。桌面将选中的渠道、模型标识和显式声明的能力交给 Harness，模型能力的解析、附件校验、上下文和执行由 Harness 负责。模型请求通过 LoliCode 的本地网关，以保留登录渠道、公益模型和用量归属。Harness 只拿到限于所选渠道的短期凭据。
 
 总秘书在现有界面承载用户目标和任务进度，自动派工、既有手动派工及子任务补充复用上游能力。网页、文档和右侧预览由桌面组件展示。远程工作区和后台任务也通过 SDK 执行。SSH、WSL 和 LoliCode 产品工具经宿主适配接入，远程会话只能访问绑定的远程项目。Rust 负责宿主、会话目录和旧数据读取，生产构建的执行循环由 Harness 提供。
 
@@ -37,9 +37,9 @@ LoliCode 继续用基于 CC Switch 的界面录入渠道和保管凭据。桌面
 
 默认界面只展示目标、工作目录、模型来源和开始操作。高级页逐步展开模型原生参数、工具与 Skills、MCP、提示策略、路由、权限和诊断；高级功能继续保留，不在首次使用时全部铺开。
 
-### 配置参考 CC Switch，并复用当前实现
+### 复用现有渠道配置
 
-本仓库已经基于 CC Switch 的固定快照发展，不需要另造一套供应商配置后台。来源为 farion1231/cc-switch@479964f2ef59e291f563218ac674a1fd82dcdbd3，原始来源和 MIT 声明见 FORK_BASELINE.md 与 LICENSE。复用供应商预设、导入与切换、MCP/Skills/提示词配置、备份恢复的既有实现，再为内部应用增加配置模板和能力检查。[上游项目](https://github.com/farion1231/cc-switch)
+复用现有的供应商预设、导入与切换、MCP、Skills、提示词配置和备份恢复，再为内部应用增加配置模板和能力检查。
 
 配置服务拥有模板、有效配置计算与迁移；账户密钥继续只存于凭据服务，应用保存引用。解析顺序为全局默认 → 应用覆盖 → 项目覆盖 → 本轮显式选择，启动任务时保存配置版本快照，不能在运行中因全局切换悄悄换模型或工具。
 
@@ -223,7 +223,6 @@ Host 崩溃后可以恢复任务信息，不等于可以无条件继续工具副
 - DSH，571902028a75c64c1d767f4ae5fd099485f0ddf0，MIT。候选：工具、上下文、执行生命周期。复用代码保留版权与许可声明，不引入整套 Profile/Cordis 兼容承诺。[许可](https://github.com/deepseek-ai/deepseek-harness/blob/571902028a75c64c1d767f4ae5fd099485f0ddf0/LICENSE)、[架构](https://github.com/deepseek-ai/deepseek-harness/blob/571902028a75c64c1d767f4ae5fd099485f0ddf0/docs/architecture.md)
 - OpenCode，3aa26f167660b46d61cbf44c52aa37c0a14bdc27，MIT。候选：模型协议、编程工具、权限与恢复组件；此源码快照不是已经选定的生产依赖版本。[许可](https://github.com/anomalyco/opencode/blob/3aa26f167660b46d61cbf44c52aa37c0a14bdc27/LICENSE)
 - ZCode，aac4755666d09fdcd70272fcf063c077a639015f，Apache-2.0。候选：进程监督和任务体验；原有 runtime 子集与新的模块接入分别记录。[许可](https://github.com/zai-org/ZCode/blob/aac4755666d09fdcd70272fcf063c077a639015f/LICENSE)
-- CC Switch，479964f2ef59e291f563218ac674a1fd82dcdbd3，MIT。当前仓库已有来源基线；配置、供应商、MCP、Skills、提示词和备份相关能力优先延续现有实现。现有复用与后续从上游提取的新文件分别记账。[来源基线](../../FORK_BASELINE.md)、[上游许可](https://github.com/farion1231/cc-switch/blob/479964f2ef59e291f563218ac674a1fd82dcdbd3/LICENSE)
 - UE Box，ec65d7d1ae018944739d28cef18c78b4c53bca8f，根许可 Apache-2.0。本轮仅作流程与接口参考，没有集成 UEBox 程序代码。[许可](https://github.com/ueboxai/uebox/blob/ec65d7d1ae018944739d28cef18c78b4c53bca8f/LICENSE)
 - 同一快照的 plugin/UnrealAgentLink 单独为 MIT。LoliCode 按需从固定提交下载该项目本地插件并保留 LICENSE；桌面应用没有打包这份插件源码。连接服务、配对认证、项目路由与 Agent 工具由 LoliCode 自己实现。[插件许可](https://github.com/ueboxai/uebox/blob/ec65d7d1ae018944739d28cef18c78b4c53bca8f/plugin/UnrealAgentLink/LICENSE)
 - SillyTavern，06bde939fb1e9c4c8d8641d810f0a916b5bce127，AGPL-3.0。直接改编其代码可能对组合、分发与提供对应源代码产生要求；是否采用需先确定具体文件、组合方式与发行方案。格式兼容与源码复用分别登记。[许可](https://github.com/SillyTavern/SillyTavern/blob/06bde939fb1e9c4c8d8641d810f0a916b5bce127/LICENSE)

@@ -1,6 +1,8 @@
 # LoliCode Configuration Reference
 
-Start with the current [product README](../../../README.md) and [documentation index](../../README.md). The chapters below retain configuration documentation inherited from CC Switch. Some screens and instructions are historical; configuration support does not imply built-in Agent execution support.
+These chapters cover external-tool configuration, providers, routing, and imports. Some screenshots and instructions describe older interfaces.
+
+[Current LoliCode product and release information](../../../README.md) · [Documentation index](../../README.md)
 
 - [Installation and updates](1-getting-started/1.2-installation.md)
 
