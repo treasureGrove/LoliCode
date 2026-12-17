@@ -198,6 +198,30 @@ pub async fn open_agent_standalone(app: AppHandle) -> Result<AgentOpenProject, S
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub(crate) async fn import_deepseek_chat_archive(
+    window: WebviewWindow,
+    project_path: String,
+    archive_path: std::path::PathBuf,
+) -> Result<crate::services::harness_chat_import::ImportSummary, String> {
+    if window.label() != "main" {
+        return Err("会话导入只在主窗口可用".into());
+    }
+    if !archive_path.is_absolute()
+        || !archive_path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"))
+        || !window.asset_protocol_scope().is_allowed(&archive_path)
+    {
+        return Err("请用文件选择器选中 DeepSeek 会话 ZIP".into());
+    }
+    let app = window.app_handle();
+    app.state::<InprocessAgentState>()
+        .import_deepseek_chat_archive(app, project_path, archive_path)
+        .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub async fn list_agent_sessions(
     app: AppHandle,
     project_path: Option<String>,
@@ -458,6 +482,30 @@ pub async fn read_agent_session_native(
             through_seq,
             max_messages,
         )
+        .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn read_agent_session_native_image(
+    app: AppHandle,
+    session_id: String,
+    event_seq: String,
+    block_index: u32,
+) -> Result<Value, String> {
+    const UNAVAILABLE: &str = "无法预览原生会话图片";
+    let seq = event_seq
+        .parse::<u64>()
+        .ok()
+        .filter(|seq| *seq <= 9_007_199_254_740_991 && seq.to_string() == event_seq)
+        .ok_or(UNAVAILABLE)?;
+    if !session_id.starts_with("lc:") {
+        return Err(UNAVAILABLE.into());
+    }
+    let carrier = app.state::<InprocessAgentState>();
+    carrier.ensure_started(&app).await?;
+    carrier
+        .harness
+        .read_session_native_image(&app, &carrier, &session_id, seq, block_index)
         .await
 }
 

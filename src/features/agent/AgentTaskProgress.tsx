@@ -5,7 +5,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { ChevronRight, ListChecks } from "lucide-react";
+import { ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,7 +18,16 @@ import {
 } from "@/components/ui/dialog";
 import { useAgentNativeSession } from "@/hooks/useAgentNativeSession";
 import { agentApi } from "@/lib/api/agent";
-import type { AgentNativeSessionRead } from "@/types/harness-session";
+import type {
+  AgentNativeSessionRead,
+  SessionWireEvent,
+} from "@/types/harness-session";
+import {
+  AgentTaskActivities,
+  canOpen,
+  hasJobActivity,
+  type Child,
+} from "./AgentTaskActivities";
 import {
   AgentNativeTranscript,
   hasNativeTranscriptContent,
@@ -28,17 +37,8 @@ type Projections = Extract<
   AgentNativeSessionRead["projections"],
   { kind: "sequenced" }
 >;
-type CatalogMode = "one-shot" | "continuable" | "external" | "unknown";
-type Child = { id: string; label: string; mode: CatalogMode };
-const modeLabels = {
-  "one-shot": "单次任务",
-  continuable: "可继续的子代理",
-  external: "外部执行",
-  unknown: "会话类型未知",
-};
-const canOpen = ({ mode }: Child) =>
-  mode === "one-shot" || mode === "continuable";
 const appRegion = { WebkitAppRegion: "no-drag" } as CSSProperties;
+const noEvents: readonly SessionWireEvent[] = [];
 
 function childrenFromCatalog(projections?: Projections): Child[] {
   const catalog = projections?.values.subagentCatalog;
@@ -63,6 +63,7 @@ function childrenFromCatalog(projections?: Projections): Child[] {
         (typeof name === "string" && name.trim()) ||
         `子代理 ${id.slice(0, 8)}`,
       mode,
+      time: typeof entry.createdAt === "number" ? entry.createdAt : 0,
     });
   }
   return [...children.values()];
@@ -129,6 +130,9 @@ export function AgentTaskProgress({
   projectPath,
   projections,
   catalogEventSeq,
+  events = noEvents,
+  statuses,
+  backgroundJobs,
   showProgress,
   progressId,
   onJumpToProgress,
@@ -138,6 +142,9 @@ export function AgentTaskProgress({
   projectPath: string;
   projections: AgentNativeSessionRead["projections"] | undefined;
   catalogEventSeq?: number;
+  events?: readonly SessionWireEvent[];
+  statuses?: Record<string, string>;
+  backgroundJobs?: number;
   showProgress: boolean;
   progressId: string;
   onJumpToProgress: () => void;
@@ -191,7 +198,11 @@ export function AgentTaskProgress({
     () => (rootSessionId ? childrenFromCatalog(catalog) : []),
     [rootSessionId, catalog],
   );
-  if (!rootSessionId || !children.length) {
+  const hasJobs = useMemo(
+    () => rootSessionId && hasJobActivity(events, rootSessionId),
+    [events, rootSessionId],
+  );
+  if (!rootSessionId || (!children.length && !hasJobs)) {
     return showProgress ? (
       <button
         type="button"
@@ -222,7 +233,7 @@ export function AgentTaskProgress({
         <button
           type="button"
           className="wb-task-progress"
-          title="查看子代理会话"
+          title={hasJobs ? "查看会话活动" : "查看子代理会话"}
           style={appRegion}
         >
           <ListChecks aria-hidden="true" />
@@ -240,7 +251,9 @@ export function AgentTaskProgress({
       >
         <DialogHeader>
           <div className="flex items-center justify-between gap-3">
-            <DialogTitle>子代理会话</DialogTitle>
+            <DialogTitle>
+              {child || !hasJobs ? "子代理会话" : "会话活动"}
+            </DialogTitle>
             <DialogClose asChild>
               <Button type="button" size="sm" variant="quiet">
                 关闭
@@ -250,7 +263,9 @@ export function AgentTaskProgress({
           <DialogDescription>
             {child
               ? `正在查看 ${child.label} 的会话记录`
-              : "选择子代理查看会话记录。"}
+              : hasJobs
+                ? "后台任务仅显示已加载的会话记录。"
+                : "选择子代理查看会话记录。"}
           </DialogDescription>
           {child && (
             <Button
@@ -264,7 +279,7 @@ export function AgentTaskProgress({
             </Button>
           )}
         </DialogHeader>
-        {child ? (
+        {child && (
           <div className="lolicode-workbench wb-unified flex min-h-0 flex-col border-t border-border">
             <ChildTranscript
               key={child.id}
@@ -273,51 +288,34 @@ export function AgentTaskProgress({
               projectPath={projectPath}
             />
           </div>
-        ) : (
-          <div className="min-h-0 overflow-y-auto px-6 pb-6">
-            <ul className="divide-y divide-border">
-              {children.map((entry) => (
-                <li key={entry.id} className="py-1">
-                  <button
-                    type="button"
-                    disabled={!canOpen(entry)}
-                    onClick={() => setChildId(entry.id)}
-                    aria-label={entry.label}
-                    className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-subtle disabled:text-fg-3 disabled:hover:bg-transparent"
-                  >
-                    <span className="min-w-0 flex-1 break-words">
-                      {entry.label}
-                    </span>
-                    <span className="text-caption text-fg-3">
-                      {modeLabels[entry.mode]}
-                    </span>
-                    {canOpen(entry) && (
-                      <ChevronRight
-                        className="size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {showProgress && (
-              <DialogClose asChild>
-                <Button
-                  type="button"
-                  variant="quiet"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => {
-                    jumpOnClose.current = true;
-                  }}
-                >
-                  定位到当前进度
-                </Button>
-              </DialogClose>
-            )}
-          </div>
         )}
+        <div hidden={!!child} className="min-h-0 overflow-y-auto px-6 pb-6">
+          <AgentTaskActivities
+            key={rootSessionId}
+            root={rootSessionId}
+            sessions={children}
+            statuses={statuses}
+            events={events}
+            backgroundJobs={backgroundJobs}
+            onSelect={setChildId}
+            hidden={!!child}
+          />
+          {showProgress && (
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  jumpOnClose.current = true;
+                }}
+              >
+                定位到当前进度
+              </Button>
+            </DialogClose>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

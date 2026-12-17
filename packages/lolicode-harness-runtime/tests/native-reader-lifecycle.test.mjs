@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import path from "node:path";
 import { Writable } from "node:stream";
 import { importRuntime } from "./runtime-fixture.mjs";
 
+const { Context } = await importRuntime("@deepseek-ai/cordis");
 const { notifyNativeSessionFrame, readNativeSession } = await importRuntime("./host-session-native.mjs");
 const { prepareRuntime } = await importRuntime("./host-runtime-prepare.mjs");
 
@@ -53,7 +55,7 @@ test("a failed native reader installation releases its scope and can be retried"
       };
     },
   };
-  host.root = host;
+  host[Context.root] = host;
   const initial = await Promise.allSettled([readNativeSession(host, "fixture"), readNativeSession(host, "fixture")]);
   for (const result of initial) {
     assert.equal(result.status, "rejected");
@@ -91,7 +93,7 @@ test("runtime preparation shares one context promise and retries after a failed 
       };
     },
   };
-  host.root = host;
+  host[Context.root] = host;
   const initial = await Promise.allSettled([prepareRuntime(host), prepareRuntime(host)]);
   for (const result of initial) {
     assert.equal(result.status, "rejected");
@@ -104,4 +106,59 @@ test("runtime preparation shares one context promise and retries after a failed 
   assert.equal(installations, 2);
   assert.equal(peers, 2);
   assert.equal(disposed, 1);
+});
+
+test("legacy directory denial leaves the session open, but unexpected SDK errors propagate", async () => {
+  const { restoreLegacyDirectory } = await importRuntime("./host-legacy-directory.mjs");
+  const project = path.resolve("fixture");
+  const agent = { status: "idle", session: {} };
+  const warnings = [];
+  const fixture = {
+    logger: { warn: message => warnings.push(message) },
+    sessionProjections: { getProjections: () => ({ values: { lolicodeLegacyDirectory: path.join(project, "child") } }) },
+    workingDirectory: { host: () => undefined, get: () => project, set: () => assert.fail("unexpected move") },
+    fs: { processPathFromHostPath: value => value },
+  };
+  for (const code of ["EACCES", "FS_PERMISSION_DENIED", "FS_NOT_FOUND", "ENAMETOOLONG"]) {
+    fixture.fs.lstat = async () => { throw Object.assign(new Error("unavailable"), { code }); };
+    await restoreLegacyDirectory(fixture, agent, project);
+    assert.ok(warnings.at(-1).endsWith(code));
+  }
+  fixture.fs.lstat = async () => { throw new Error("Unexpected SDK failure"); };
+  await assert.rejects(restoreLegacyDirectory(fixture, agent, project), /Unexpected SDK failure/);
+});
+
+test("a newer host selection wins while legacy directory validation is queued", async () => {
+  const { legacyDirectoryProjection, restoreLegacyDirectory } = await importRuntime("./host-legacy-directory.mjs");
+  const project = path.resolve("fixture");
+  const previous = path.join(project, "previous");
+  const agent = { status: "idle", session: {} };
+  let pending = previous;
+  let check;
+  const ctx = {
+    sessionProjections: {
+      register: async () => {},
+      getProjections: () => ({ values: { lolicodeLegacyDirectory: pending } }),
+    },
+    fs: {
+      processPathFromHostPath: value => value,
+      lstat: async () => ({ type: "directory" }),
+      resolve: async value => value,
+      contains: () => true,
+      processPath: value => value,
+    },
+    workingDirectory: {
+      host: () => undefined,
+      get: () => project,
+      async set(owner, directory) {
+        assert.equal(directory, previous);
+        pending = null;
+        await check({ agent: owner, path: directory }, () => assert.fail("overwrote a newer workspace"));
+      },
+    },
+    on: (event, listener) => { assert.equal(event, "working-directory/access"); check = listener; },
+  };
+  await legacyDirectoryProjection.apply(ctx);
+  await restoreLegacyDirectory(ctx, agent, project);
+  assert.equal(pending, null);
 });

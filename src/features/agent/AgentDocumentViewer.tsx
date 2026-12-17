@@ -13,11 +13,6 @@ import {
   Plus,
   Search,
 } from "lucide-react";
-import type {
-  PDFDocumentProxy,
-  PDFDocumentLoadingTask,
-  RenderTask,
-} from "pdfjs-dist";
 import {
   agentDocumentsApi,
   type AgentDocument,
@@ -25,6 +20,7 @@ import {
   type DocumentSection,
 } from "@/lib/api/agent-documents";
 import { AgentSpreadsheetView } from "./AgentSpreadsheetView";
+import { AgentPdfPreview } from "./AgentPdfPreview";
 import "./agent-document-viewer.css";
 
 const SECTION_WINDOW = 20;
@@ -256,176 +252,6 @@ function DocumentInfo({ document }: { document: AgentDocument }) {
   );
 }
 
-function PdfPage({
-  sessionId,
-  path,
-  pageNumber,
-  revision,
-  zoom,
-  onNaturalWidth,
-}: {
-  sessionId: string;
-  path: string;
-  pageNumber: number;
-  revision: string;
-  zoom: number;
-  onNaturalWidth: (width: number) => void;
-}) {
-  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [drawing, setDrawing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const cancel = useRef<() => void>(() => {});
-  useEffect(() => {
-    let disposed = false;
-    let task: PDFDocumentLoadingTask | undefined;
-    setPdf(null);
-    setLoading(true);
-    setError(null);
-    const stop = () => {
-      disposed = true;
-      void task?.destroy().catch(() => {});
-    };
-    cancel.current = () => {
-      stop();
-      setLoading(false);
-      setError("PDF 加载已取消。");
-    };
-    void Promise.all([
-      import("pdfjs-dist"),
-      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
-      agentDocumentsApi.pdf(sessionId, path, revision),
-    ])
-      .then(async ([pdfjs, worker, encoded]) => {
-        if (disposed) return;
-        if (encoded.length > 28 * 1024 * 1024)
-          throw new Error("PDF 数据超过查看器限制。");
-        const bytes = Uint8Array.from(atob(encoded), (character) =>
-          character.charCodeAt(0),
-        );
-        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-        const base = import.meta.env.BASE_URL;
-        task = pdfjs.getDocument({
-          data: bytes,
-          isEvalSupported: false,
-          enableXfa: false,
-          cMapUrl: `${base}pdfjs/cmaps/`,
-          cMapPacked: true,
-          standardFontDataUrl: `${base}pdfjs/standard_fonts/`,
-          wasmUrl: `${base}pdfjs/wasm/`,
-          useWorkerFetch: false,
-          disableAutoFetch: true,
-          disableRange: true,
-          disableStream: true,
-          stopAtErrors: true,
-          maxImageSize: 16 * 1024 * 1024,
-        });
-        const document = await task.promise;
-        if (!disposed) setPdf(document);
-      })
-      .catch((cause) => {
-        if (!disposed) setError(`PDF 无法显示：${errorText(cause)}`);
-      })
-      .finally(() => {
-        if (!disposed) setLoading(false);
-      });
-    return stop;
-  }, [sessionId, path, revision, attempt]);
-  useEffect(() => {
-    if (!pdf) return;
-    let disposed = false;
-    let render: RenderTask | undefined;
-    let cleanup: (() => void) | undefined;
-    setDrawing(true);
-    setError(null);
-    const stop = () => {
-      disposed = true;
-      render?.cancel();
-    };
-    cancel.current = () => {
-      stop();
-      setDrawing(false);
-      setError("页面渲染已取消。");
-    };
-    void pdf
-      .getPage(pageNumber)
-      .then(async (page) => {
-        cleanup = () => {
-          page.cleanup();
-        };
-        if (disposed) return;
-        const target = canvas.current;
-        if (!target) return;
-        const base = page.getViewport({ scale: 1 });
-        onNaturalWidth((base.width * 96) / 72);
-        let scale = (zoom * 96) / 72;
-        const displayViewport = page.getViewport({ scale });
-        let viewport = displayViewport;
-        const ratio = Math.min(2, window.devicePixelRatio || 1);
-        if (
-          viewport.width * viewport.height * ratio * ratio >
-          12 * 1024 * 1024
-        ) {
-          scale *= Math.sqrt(
-            (12 * 1024 * 1024) /
-              (viewport.width * viewport.height * ratio * ratio),
-          );
-          viewport = page.getViewport({ scale });
-        }
-        target.width = Math.ceil(viewport.width * ratio);
-        target.height = Math.ceil(viewport.height * ratio);
-        target.style.width = `${displayViewport.width}px`;
-        target.style.height = `${displayViewport.height}px`;
-        render = page.render({
-          canvas: target,
-          viewport,
-          transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
-          annotationMode: 0,
-        });
-        await render.promise;
-      })
-      .catch((cause) => {
-        if (!disposed) setError(`页面无法渲染：${errorText(cause)}`);
-      })
-      .finally(() => {
-        cleanup?.();
-        if (!disposed) setDrawing(false);
-      });
-    return stop;
-  }, [pdf, pageNumber, zoom, onNaturalWidth]);
-  return (
-    <div className="agent-document-pdf">
-      {(loading || drawing) && (
-        <p role="status">
-          <Loader2 size={14} className="animate-spin" />
-          {loading ? "正在加载 PDF…" : "正在渲染页面…"}
-          <button type="button" onClick={() => cancel.current()}>
-            取消{loading ? "加载" : "渲染"}
-          </button>
-        </p>
-      )}
-      {error && (
-        <p role="alert">
-          {error}
-          <button
-            type="button"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            重试 PDF
-          </button>
-        </p>
-      )}
-      <canvas
-        ref={canvas}
-        aria-label={`PDF 第 ${pageNumber} 页`}
-        hidden={!pdf || loading || drawing || Boolean(error)}
-      />
-    </div>
-  );
-}
-
 export function AgentDocumentViewer({
   sessionId,
   path,
@@ -617,7 +443,7 @@ export function AgentDocumentViewer({
     setSelection("");
   }, [document, initialLocator]);
   useEffect(() => {
-    if (!document) return;
+    if (!document || document.localOnly) return;
     let disposed = false;
     setReport({ pending: true, error: "" });
     reportQueue.current = reportQueue.current
@@ -1158,6 +984,23 @@ export function AgentDocumentViewer({
               <div
                 className={`agent-document-stage agent-document-stage-${document.kind}`}
                 ref={viewport}
+                tabIndex={embedded && document.kind === "pdf" ? 0 : undefined}
+                aria-label={embedded && document.kind === "pdf" ? "PDF 页面" : undefined}
+                onScroll={embedded && document.kind === "pdf" ? ({ currentTarget }) => {
+                  const box = currentTarget.getBoundingClientRect();
+                  const point = window.document.elementFromPoint?.(
+                    box.left + currentTarget.clientWidth / 2,
+                    box.top + currentTarget.clientHeight / 3,
+                  );
+                  const page = point?.closest<HTMLElement>("[data-pdf-page]");
+                  const locator = page?.dataset.documentLocator;
+                  if (!page || !locator || !currentTarget.contains(page) || locator === location?.locator) return;
+                  const next = findLocation(document, locator);
+                  if (!next) return;
+                  setLocation(next);
+                  setLocatorDraft(next.locator);
+                  setSelection("");
+                } : undefined}
               >
                 {!document.sections.length && (
                   <p className="agent-document-state">文档没有可读取的内容。</p>
@@ -1216,28 +1059,30 @@ export function AgentDocumentViewer({
                   </div>
                 )}
                 {document.kind === "pdf" && active && (
-                  <article
-                    className="agent-document-pdf-page"
-                    data-document-section={active.id}
+                  <div
+                    className="agent-document-pdf-reader"
+                    data-document-section={embedded ? undefined : active.id}
                     data-document-locator={active.id}
                   >
-                    <PdfPage
+                    <AgentPdfPreview
                       sessionId={sessionId}
                       path={filePath}
                       pageNumber={activeIndex + 1}
                       revision={document.revision}
                       zoom={zoom}
                       onNaturalWidth={setPdfNaturalWidth}
-                    />
-                    <details className="agent-document-extracted-text">
-                      <summary>提取文字</summary>
-                      {active.text ? (
-                        <div className="agent-document-text">{active.text}</div>
-                      ) : (
-                        <p>此页未提取到文字；扫描图片中的文字无法直接选择。</p>
-                      )}
-                    </details>
-                  </article>
+                      sections={embedded ? document.sections : undefined}
+                    >
+                      <details className="agent-document-extracted-text">
+                        <summary>提取文字</summary>
+                        {active.text ? (
+                          <div className="agent-document-text">{active.text}</div>
+                        ) : (
+                          <p>此页未提取到文字；扫描图片中的文字无法直接选择。</p>
+                        )}
+                      </details>
+                    </AgentPdfPreview>
+                  </div>
                 )}
               </div>
             )}
@@ -1261,7 +1106,9 @@ export function AgentDocumentViewer({
                 : `${characterCount.toLocaleString()} 字符`}
             </span>
             <span className="agent-document-view-status" aria-live="polite">
-              {report.error ? (
+              {document.localOnly ? (
+                <span>本地预览</span>
+              ) : report.error ? (
                 <>
                   <span title={report.error}>
                     当前位置同步失败：{report.error}

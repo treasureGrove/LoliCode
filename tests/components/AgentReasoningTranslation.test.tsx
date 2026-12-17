@@ -63,6 +63,7 @@ describe("Agent reasoning translation", () => {
       "zh-CN",
       expect.any(String),
       "bing",
+      undefined,
     );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -107,7 +108,7 @@ describe("Agent reasoning translation", () => {
         }),
     );
     render(
-      <AgentReasoningSessionCache.Provider value={new Map()}>
+      <AgentReasoningSessionCache.Provider value={{ byLanguage: new Map() }}>
         {part()}
         {part()}
       </AgentReasoningSessionCache.Provider>,
@@ -154,7 +155,7 @@ describe("Agent reasoning translation", () => {
           }),
       );
     render(
-      <AgentReasoningSessionCache.Provider value={new Map()}>
+      <AgentReasoningSessionCache.Provider value={{ byLanguage: new Map() }}>
         {part()}
         {part()}
       </AgentReasoningSessionCache.Provider>,
@@ -193,6 +194,35 @@ describe("Agent reasoning translation", () => {
     );
   });
 
+  it("refreshes a visible translation when native session ownership becomes available", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(preference, "true");
+    requests.translateReasoning
+      .mockResolvedValueOnce("尚未关联会话的译文")
+      .mockResolvedValueOnce("已关联会话的译文");
+    const tree = (sessionId?: string) => (
+      <AgentReasoningSessionCache.Provider
+        value={{ sessionId, byLanguage: new Map() }}
+      >
+        {part()}
+      </AgentReasoningSessionCache.Provider>
+    );
+    const view = render(tree());
+    await user.click(summary());
+    expect(await screen.findByText("尚未关联会话的译文")).toBeVisible();
+
+    const sessionId = "lc:36b86722-34a9-4f48-ad2b-de5becfa48da";
+    view.rerender(tree(sessionId));
+    expect(await screen.findByText("已关联会话的译文")).toBeVisible();
+    expect(requests.translateReasoning).toHaveBeenLastCalledWith(
+      source,
+      "zh-CN",
+      expect.any(String),
+      "bing",
+      sessionId,
+    );
+  });
+
   it("remembers an explicit language and discards results for the previous language", async () => {
     const user = userEvent.setup();
     let resolveJapanese!: (result: string) => void;
@@ -221,6 +251,7 @@ describe("Agent reasoning translation", () => {
       "ja",
       expect.any(String),
       "bing",
+      undefined,
     );
     const japaneseRequestId = requests.translateReasoning.mock.calls[0][2];
 
@@ -237,6 +268,7 @@ describe("Agent reasoning translation", () => {
       "en",
       expect.any(String),
       "bing",
+      undefined,
     );
     await act(async () => resolveJapanese("古い翻訳"));
     expect(screen.queryByText("古い翻訳")).not.toBeInTheDocument();
@@ -253,7 +285,10 @@ describe("Agent reasoning translation", () => {
     const user = userEvent.setup();
     const second = "Then read the example tests.";
     const reasoning = `${source}\n\n${second}`;
-    const sessionCache: AgentReasoningSessionTranslations = new Map();
+    const sessionCache: AgentReasoningSessionTranslations = {
+      sessionId: "lc:36b86722-34a9-4f48-ad2b-de5becfa48da",
+      byLanguage: new Map(),
+    };
     let resolveBing!: (result: string) => void;
     localStorage.setItem(preference, "true");
     requests.translateReasoning
@@ -284,6 +319,7 @@ describe("Agent reasoning translation", () => {
       "zh-CN",
       expect.any(String),
       "bing",
+      sessionCache.sessionId,
     );
     const pendingBing = requests.translateReasoning.mock.calls[1][2];
 
@@ -305,8 +341,8 @@ describe("Agent reasoning translation", () => {
     ).toBeVisible();
     expect(localStorage.getItem(preference)).toBe("google:enabled");
     expect(requests.translateReasoning.mock.calls.slice(2)).toEqual([
-      [source, "zh-CN", expect.any(String), "google"],
-      [second, "zh-CN", expect.any(String), "google"],
+      [source, "zh-CN", expect.any(String), "google", sessionCache.sessionId],
+      [second, "zh-CN", expect.any(String), "google", sessionCache.sessionId],
     ]);
   });
 

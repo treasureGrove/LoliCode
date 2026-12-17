@@ -413,9 +413,8 @@
   gap: 8px;
   padding: 6px;
   border-radius: 11px;
-  transition:
-    color 180ms cubic-bezier(0.32, 0.72, 0, 1),
-    transform 120ms cubic-bezier(0.32, 0.72, 0, 1);
+  /* Apply the selected colors with the destination on the first frame. */
+  transition: transform 120ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .lolicode-unified-sidebar

@@ -7,6 +7,20 @@ export function warmRequestPrompt(messages) {
       .matchAll(/\bHARNESS_DESKTOP_WARM_[A-Z]+\b/g)].map(match => match[0])).at(-1);
 }
 
+const identity = (process) => `${process.pid}:${process.createdAt}`;
+
+// Returning to idle can immediately prepare the next SDK. A slow CIM sample
+// can miss the gap between processes. The retired identities must be gone,
+// and a replacement must be idle and belong to this exact conversation.
+export function warmSdkRetired(state, sessionId, retired, sent) {
+  return state.processes.length <= 1 &&
+    state.processes.every(process =>
+      process.sessionId === sessionId && !retired.includes(identity(process))) &&
+    state.requests.length === sent.length &&
+    sent.every(({ requestId, hold }, index) => state.requests[index] === requestId &&
+      state.receipts[requestId] === (hold ? "cancelled" : "completed"));
+}
+
 export async function verifyWarmSession(fixture, { check, configureFixtureChannel, invoke, waitFor }) {
   const endpoint = new URL(".", import.meta.url);
   const turns = fixture.warmSession.turns;
@@ -56,7 +70,6 @@ export async function verifyWarmSession(fixture, { check, configureFixtureChanne
   const snapshot = () => invoke("get_agent_session", { sessionId });
   const activity = () => invoke("get_agent_native_activity");
   const proof = () => proofFor(sessionId);
-  const identity = (process) => `${process.pid}:${process.createdAt}`;
   const seen = [];
   const submittedAt = {};
   const admissionMs = {};
@@ -64,13 +77,14 @@ export async function verifyWarmSession(fixture, { check, configureFixtureChanne
   let preparedProcess;
   let preparationSendStopped = false;
   const preparationStopRequestId = "desktop-warm-before-ready-stop";
-  const mark = async (label, expectedProcesses) => {
+  const mark = async (label, expected) => {
     const value = await waitFor(async () => {
       const state = await proof();
-      return state.processes.length === expectedProcesses && state;
+      const ready = typeof expected === "function" ? expected(state) : state.processes.length === expected;
+      return ready && state;
     }, label, 20_000);
     seen.push({ label, processes: value.processes, receipts: value.receipts,
-      processQueryMs: value.processQueryMs });
+      requests: value.requests, processQueryMs: value.processQueryMs });
     return value;
   };
   const completed = async (turn) => {
@@ -174,20 +188,27 @@ export async function verifyWarmSession(fixture, { check, configureFixtureChanne
       saved.receipts[turns[0].requestId] === "completed" &&
       saved.receipts[turns[1].requestId] === "completed";
   }, "Stop settled only the third command", 20_000);
-  await mark("cancelled SDK is retired", 0);
+  const stopped = await mark("cancelled SDK is retired",
+    state => warmSdkRetired(state, sessionId, [original], turns.slice(0, 3)));
 
   await send(turns[3]);
   await completed(turns[3]);
   const recovered = await mark("a fresh SDK continues after Stop", 1);
   const recovery = identity(recovered.processes[0]);
   check(recovery !== original, "A cancelled SDK was reused for a new turn");
+  check(stopped.processes.every(process => identity(process) === recovery),
+    "A different SDK replaced the newly prepared post-Stop SDK");
   const changed = await invoke("update_agent_session", { sessionId, permissionMode: "auto" });
   check(changed.permissionMode === "auto", "The permission change was not acknowledged");
-  await mark("permission change retires the old warm SDK", 0);
+  const updated = await mark("permission change retires the old warm SDK",
+    state => warmSdkRetired(state, sessionId, [original, recovery], turns.slice(0, 4)));
   await send(turns[4]);
   await completed(turns[4]);
   const configured = await mark("new permission uses a fresh SDK", 1);
-  check(identity(configured.processes[0]) !== recovery, "New permissions reused the old SDK configuration");
+  const current = identity(configured.processes[0]);
+  check(current !== recovery && current !== original, "New permissions reused the old SDK configuration");
+  check(updated.processes.every(process => identity(process) === current),
+    "A different SDK replaced the newly prepared configuration");
   const final = await snapshot();
   check(final.session.permissionMode === "auto" && !final.queuedMessages?.length,
     "New configuration or an old turn's queue leaked into the final conversation");

@@ -42,6 +42,9 @@ const nodeVersion = readFileSync(
   "utf8",
 ).trim();
 const entry = "node_modules/@deepseek-ai/dsh/lib/bin.js";
+const importer = "@deepseek-ai/dsh-deepseek-chat-import";
+const importerPackage = `node_modules/${importer}/package.json`;
+const importerEntry = `node_modules/${importer}/lib/index.js`;
 
 function put(root, file, bytes) {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -96,6 +99,8 @@ function fixture(t) {
         "node_modules/@deepseek-ai/dsh/package.json",
         JSON.stringify({ version: harnessVersion }),
       );
+      put(stage, importerPackage, JSON.stringify({ version: harnessVersion }));
+      put(stage, importerEntry, "export default {};");
       put(
         stage,
         "node_modules/fixture/sub/dependency.js",
@@ -121,6 +126,7 @@ test("bridge updates reuse immutable SDK/Node and publish a complete replacement
   const f = fixture(t);
   await bundleHarness(f.options);
   const before = f.manifest();
+  assert.equal(before.nodeVersion, nodeVersion);
   const originalSdk = readFileSync(path.join(f.directory, entry));
   await bundleHarness(f.options);
   assert.deepEqual(f.counters(), { installs: 1, downloads: 1, executions: 1 });
@@ -145,6 +151,43 @@ test("bridge updates reuse immutable SDK/Node and publish a complete replacement
     readFileSync(path.join(f.directory, "host.mjs"), "utf8"),
     "export const fixture = 2;\n",
   );
+});
+
+test("invalid importer and engine pins stop before downloading or publishing", async (t) => {
+  const f = fixture(t);
+  const read = (name) => JSON.parse(readFileSync(path.join(source, name)));
+  for (const [reason, change] of [
+    ["manifest", (pkg) => (pkg.dependencies[importer] = "latest")],
+    ["lock root", (_, p) => delete p[""].dependencies[importer]],
+    [
+      "locked plugin",
+      (_, p) => (p[`node_modules/${importer}`].version = "0.0.0"),
+    ],
+    [
+      "wrong digest",
+      (_, p) =>
+        (p[`node_modules/${importer}`].integrity =
+          p["node_modules/@deepseek-ai/dsh"].integrity),
+    ],
+    ["runtime engine", (pkg) => (pkg.engines.node = ">=20")],
+    [
+      "SDK engine",
+      (_, p) => (p["node_modules/@deepseek-ai/dsh"].engines.node = ">=20"),
+    ],
+  ]) {
+    const pkg = read("package.json");
+    const lock = read("package-lock.json");
+    change(pkg, lock.packages);
+    put(f.packageRoot, "package.json", JSON.stringify(pkg));
+    put(f.packageRoot, "package-lock.json", JSON.stringify(lock));
+    await assert.rejects(
+      bundleHarness(f.options),
+      /dsh-deepseek-chat-import|Node\.js requirement/,
+      reason,
+    );
+  }
+  assert.deepEqual(f.counters(), { installs: 0, downloads: 0, executions: 0 });
+  assert.equal(existsSync(f.directory), false);
 });
 
 test("lock, target and install-policy changes invalidate the dependency key", async (t) => {
@@ -262,6 +305,8 @@ test("bundled stage prunes redundant WASM/PDB/arch assets without altering sourc
       [
         entry,
         "node_modules/@deepseek-ai/dsh/package.json",
+        importerPackage,
+        importerEntry,
         nativeBin,
         nativePkg,
         nativePrebuilds,
@@ -616,6 +661,32 @@ test("workspace preparation receipts validate installed payload and exclude thei
   assert(!installedHarnessMatches(f.directory, "different input"));
   put(f.directory, entry, "corrupted entry");
   assert(!installedHarnessMatches(f.directory, key));
+});
+
+test("a mismatched importer version invalidates even a fresh inventory", async (t) => {
+  const f = fixture(t);
+  await bundleHarness(f.options);
+  put(f.directory, importerPackage, JSON.stringify({ version: "0.0.0" }));
+  const manifest = {
+    ...f.manifest(),
+    packageFilesSha256: dependencyInventory(
+      path.join(f.directory, "node_modules"),
+    ),
+  };
+  put(
+    f.directory,
+    "node_modules/.lolicode-install.json",
+    JSON.stringify(manifest),
+  );
+  assert(!installedHarnessMatches(f.directory, manifest.inputsSha256));
+  assert(
+    !reusableBundlePayload(
+      f.directory,
+      manifest,
+      manifest.dependenciesInputsSha256,
+      f.options.identity,
+    ),
+  );
 });
 
 test("SDK inventory rejects symlinks instead of trusting files outside the payload", async (t) => {

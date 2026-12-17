@@ -55,6 +55,8 @@ export const agentFilesApi = {
     }),
   preview: (sessionId: string, path: string) =>
     invoke<AgentFilePreview>("preview_agent_file", { sessionId, path }),
+  readHtmlDependency: (sessionId: string, baseFile: string, path: string) =>
+    invoke<string>("read_agent_html_dependency", { sessionId, baseFile, path }),
   openBrowser: (sessionId: string, url: string) =>
     invoke<Extract<AgentPreviewHint, { kind: "browser" }>>(
       "open_agent_browser_preview",

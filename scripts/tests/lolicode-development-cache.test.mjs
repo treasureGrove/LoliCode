@@ -257,6 +257,10 @@ test("native, runtime, build flags and force invalidate native output; Git-only 
   );
   f.write("packages/runtime/host.mjs", "runtime two\n");
   assert.equal((await buildDevelopmentIncrementally(f.options)).mode, "native");
+  const beforeNodeChange = developmentSourceFingerprint(f.repository);
+  f.write(".node-version", "24.22.3\n");
+  assert.notEqual(developmentSourceFingerprint(f.repository), beforeNodeChange);
+  assert.equal((await buildDevelopmentIncrementally(f.options)).mode, "native");
   f.write("src-tauri/src/lib.rs", "native two\n");
   assert.equal((await buildDevelopmentIncrementally(f.options)).mode, "native");
   f.environment.RUSTFLAGS = "-C target-cpu=generic";

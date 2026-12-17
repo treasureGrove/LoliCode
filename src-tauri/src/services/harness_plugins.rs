@@ -11,7 +11,8 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-const BUNDLES: [(&str, &str); 7] = [
+const CUA: &str = "@deepseek-ai/dsh-cua";
+const BUNDLES: [(&str, &str); 8] = [
     ("terminal", "@deepseek-ai/dsh-experimental-terminal-bundle"),
     ("ralph", "@deepseek-ai/dsh-experimental-ralph-bundle"),
     (
@@ -28,6 +29,7 @@ const BUNDLES: [(&str, &str); 7] = [
     ),
     ("worktree", "@deepseek-ai/dsh-experimental-tool-worktree"),
     ("auto-review", "@deepseek-ai/dsh-experimental-auto-review"),
+    ("cua", CUA),
 ];
 static SELECTION_WRITE: Mutex<()> = Mutex::new(());
 
@@ -56,6 +58,19 @@ impl PluginSelection {
         Ok(selection)
     }
 
+    // Scope before fingerprinting: a plan or workspace-only turn cannot reuse
+    // an interactive desktop provider. The saved preference stays intact.
+    pub(super) fn for_policy(mut self, policy: &str) -> Self {
+        if !matches!(policy, "full" | "review") {
+            self.enabled.remove("cua");
+        }
+        self
+    }
+
+    pub(super) fn has_cua(&self) -> bool {
+        self.enabled.contains("cua")
+    }
+
     pub(super) fn patches(&self, paths: &HarnessPaths) -> Vec<PathBuf> {
         BUNDLES
             .iter()
@@ -80,10 +95,57 @@ pub(crate) struct PackageInfo {
     pub(crate) version: String,
 }
 
+// The standalone MCP profile is for another client. Never merge it into
+// our SDK profile or pass it a session's home, credentials or workspace.
+fn cua_mcp_config(profile: &Path, paths: &HarnessPaths) -> Option<serde_json::Value> {
+    let modules = paths.package.join("node_modules/@deepseek-ai");
+    let entry = modules.join("dsh/lib/bin.js");
+    if !paths.node.is_file()
+        || !entry.is_file()
+        || !modules.join("dsh-cua-mcp/package.json").is_file()
+    {
+        return None;
+    }
+    Some(serde_json::json!({
+        "mcpServers": {
+            "dsh_cua": {
+                "command": paths.node,
+                "args": [entry, "--profile", "cua-mcp"],
+                "env": {
+                    "DSH_HOME": profile.join("agent/cua-mcp"),
+                    "DSH_CUA_WORKSPACE": profile.join("agent/cua-mcp/workspace"),
+                    "DSH_PERMISSION_MODE": "workspace-write",
+                    "DSH_CUA_CONSENT": "elicit",
+                    "DSH_TELEMETRY_DISABLED": "1"
+                }
+            }
+        }
+    }))
+}
+
+fn cua_provider() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => Some("dsh-cua-windows/native/bin/win-x64/dsh-cua-windows.exe"),
+        ("windows", "aarch64") => Some("dsh-cua-windows/native/bin/win-arm64/dsh-cua-windows.exe"),
+        ("macos", "aarch64" | "x86_64") => Some("dsh-cua-macos/lib/index.js"),
+        _ => None,
+    }
+}
+
 fn available_bundle(paths: &HarnessPaths, package: &str) -> Option<(PathBuf, PackageInfo)> {
     let directory = paths.package.join("node_modules").join(package);
     let manifest: PackageInfo = config::read_json_file(&directory.join("package.json")).ok()?;
-    let patch = directory.join("cordis.patch.yml");
+    // RC.2 promotes Computer Use from a standalone bundle to a built-in
+    // plugin. Load its upstream composition only when explicitly selected.
+    let patch = if package == CUA {
+        let modules = paths.package.join("node_modules/@deepseek-ai");
+        if !modules.join(cua_provider()?).is_file() {
+            return None;
+        }
+        modules.join("dsh-web-app/cua.patch.yml")
+    } else {
+        directory.join("cordis.patch.yml")
+    };
     (manifest.name == package && manifest.version == paths.version && patch.is_file())
         .then_some((patch, manifest))
 }
@@ -94,6 +156,8 @@ pub(crate) struct BundleEntry {
     #[serde(flatten)]
     pub(crate) package: PackageInfo,
     pub(crate) enabled: bool,
+    #[serde(rename = "mcpConfig", skip_serializing_if = "Option::is_none")]
+    pub(crate) mcp_config: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -120,6 +184,9 @@ fn read_or_update(
                 id,
                 package,
                 enabled: selection.enabled.contains(id),
+                mcp_config: (id == "cua")
+                    .then(|| cua_mcp_config(profile, paths))
+                    .flatten(),
             })
         })
         .collect();
@@ -174,6 +241,64 @@ mod tests {
     use super::*;
 
     #[test]
+    fn computer_use_is_opt_in_scoped_and_exports_a_separate_consenting_mcp_profile() {
+        let Some(provider) = cua_provider() else {
+            return;
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let profile = temp.path().join("profile");
+        let paths = HarnessPaths {
+            node: temp.path().join("node"),
+            native_reader: PathBuf::new(),
+            package: temp.path().join("runtime"),
+            version: "test".into(),
+        };
+        let modules = paths.package.join("node_modules/@deepseek-ai");
+        for file in [
+            provider,
+            "dsh-web-app/cua.patch.yml",
+            "dsh/lib/bin.js",
+            "dsh-cua-mcp/package.json",
+            "dsh-cua/package.json",
+        ] {
+            let target = modules.join(file);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(
+                target,
+                serde_json::json!({"name": CUA, "version": "test", "description":"CUA"})
+                    .to_string(),
+            )
+            .unwrap();
+        }
+        fs::write(&paths.node, []).unwrap();
+        let (initial, bundles) = read_or_update(&profile, &paths, None).unwrap();
+        assert!(!initial.has_cua());
+        assert!(initial.patches(&paths).is_empty());
+        let mcp = &bundles[0].mcp_config.as_ref().unwrap()["mcpServers"]["dsh_cua"];
+        assert_eq!(mcp["env"]["DSH_CUA_CONSENT"], "elicit");
+        assert_eq!(mcp["env"]["DSH_PERMISSION_MODE"], "workspace-write");
+        assert_eq!(
+            mcp["env"]["DSH_CUA_WORKSPACE"],
+            serde_json::json!(profile.join("agent/cua-mcp/workspace"))
+        );
+        assert_eq!(mcp["args"][2], "cua-mcp");
+        assert!(!profile.exists());
+        let (on, _) = read_or_update(&profile, &paths, Some(("cua".into(), true))).unwrap();
+        for mode in ["plan", "workspace", "unknown"] {
+            assert!(on.clone().for_policy(mode).patches(&paths).is_empty());
+        }
+        for mode in ["full", "review"] {
+            assert_eq!(
+                on.clone().for_policy(mode).patches(&paths),
+                vec![modules.join("dsh-web-app/cua.patch.yml")]
+            );
+        }
+        assert!(PluginSelection::load(&profile).unwrap().has_cua());
+        read_or_update(&profile, &paths, Some(("cua".into(), false))).unwrap();
+        assert!(!PluginSelection::load(&profile).unwrap().has_cua());
+    }
+
+    #[test]
     fn selects_only_available_bundled_plugins_and_preserves_saved_state() {
         let temporary = tempfile::tempdir().unwrap();
         let profile = temporary.path().join("profile");
@@ -199,7 +324,8 @@ mod tests {
 
         let (initial, bundles) = read_or_update(&profile, &paths, None).unwrap();
         assert!(initial.patches(&paths).is_empty());
-        assert_eq!(bundles.len(), BUNDLES.len());
+        assert_eq!(bundles.len(), BUNDLES.len() - 1);
+        assert!(!bundles.iter().any(|bundle| bundle.id == "cua"));
         assert!(!selection_file(&profile).exists());
         assert!(read_or_update(&profile, &paths, Some(("../arbitrary".into(), true))).is_err());
         assert!(!selection_file(&profile).exists());

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { access, mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -42,7 +42,7 @@ function readColdMarkdown(sessions, id) {
   ], { env: {}, windowsHide: true });
 }
 
-async function fixture(t, onModelCall, onHostRequest) {
+async function fixtureDirectories(t) {
   const parent = path.resolve(os.tmpdir());
   const prefix = "lolicode-harness-host-operations-";
   const temporary = await mkdtemp(path.join(parent, prefix));
@@ -55,7 +55,11 @@ async function fixture(t, onModelCall, onHostRequest) {
   const project = path.join(temporary, "project");
   await mkdir(home);
   await mkdir(project);
+  return { temporary, home, project };
+}
 
+async function fixture(t, onModelCall, onHostRequest) {
+  const { temporary, home, project } = await fixtureDirectories(t);
   let modelError;
   const http = createServer(async (request, response) => {
     try {
@@ -240,9 +244,11 @@ test("native history crosses the official Gateway without flattening events or a
   const client = await runtime.start();
   let live;
   try {
-    await assert.rejects(client.request(method, { sessionId }), /not an open root/);
+    await assert.rejects(client.request(method, { sessionId }), /LOLICODE_SESSION_LOG_COLD/);
     await client.open(sessionId);
-    await assert.rejects(client.request(method, { sessionId }), /LOLICODE_SESSION_LOG_MISSING/);
+    const beforeFirstPrompt = await client.request(method, { sessionId });
+    assert.ok(beforeFirstPrompt.page.records.every(({ event }) => event.type !== "user/message"));
+    assert.equal(beforeFirstPrompt.state.running, false);
     for (const request of [{ maxMessages: 0 }, { beforeSeq: -1 }, { throughSeq: 2 ** 53 }, { principal: "owner" }]) {
       await assert.rejects(client.request(method, { sessionId, ...request }), /Invalid/);
     }
@@ -316,7 +322,7 @@ test("passive native followers retain official transient attempts and committed 
   });
   const stop = (subscriptionId) => client.request("lolicode/session/unfollow-native", { subscriptionId });
   try {
-    await assert.rejects(follow(first), /not an open root/);
+    await assert.rejects(follow(first), /LOLICODE_SESSION_LOG_COLD/);
     await client.open(sessionId);
     await follow(first);
     const pending = await fixtureNotice(client, method, (notice) => notice.subscriptionId === first && notice.frame?.type === "snapshot");
@@ -591,12 +597,15 @@ test("Markdown reads an owned active worker without copying the transient assist
       frame.chunk.text === draft);
     await assert.rejects(client.request(method, { sessionId: otherRoot, childSessionId }), /Worker is not owned/);
     const activeMarkdown = await client.request(method, { sessionId, childSessionId });
-    assert.ok(activeMarkdown.includes(input));
+    // Upstream Markdown shows human messages and completed replies. A delegate
+    // task is an agent-message in the native journal, not a human message.
+    assert.ok(!activeMarkdown.includes(input));
     assert.ok(!activeMarkdown.includes(draft));
     const nativeMethod = "lolicode/session/read-native";
     await assert.rejects(client.request(nativeMethod, { sessionId: otherRoot, childSessionId }), /Worker is not owned/);
     const activeNative = await client.request(nativeMethod, { sessionId, childSessionId, maxMessages: 200 });
-    assert.ok(JSON.stringify(activeNative.page.records).includes(input));
+    assert.ok(activeNative.page.records.some(({ event }) => event.type === "user/message" &&
+      event.data.source.kind === "agent-message" && event.data.content.some(part => part.type === "text" && part.text.includes(input))));
     assert.ok(!JSON.stringify(activeNative.page.records).includes(draft));
     assert.equal(activeNative.state.active, true);
     assert.equal(modelCalls, 1);
@@ -606,12 +615,14 @@ test("Markdown reads an owned active worker without copying the transient assist
     await assert.rejects(client.request(method, { sessionId, childSessionId }), /LOLICODE_SESSION_LOG_COLD/);
     const completed = await readColdMarkdown(path.join(runtime.home, "sessions"), childSessionId);
     assert.ok(completed.stdout.includes(draft));
+    assert.ok(!completed.stdout.includes(input));
     const coldNative = await execFileAsync(process.execPath, [
       path.join(root, "host-session-native.mjs"), path.join(runtime.home, "sessions"), childSessionId,
       JSON.stringify({ maxMessages: 200 }),
     ], { env: {}, windowsHide: true, timeout: 45_000 });
     const nativeChild = JSON.parse(coldNative.stdout);
     assert.ok(JSON.stringify(nativeChild.page.records).includes(draft));
+    assert.ok(JSON.stringify(nativeChild.page.records).includes(input));
     assert.equal(nativeChild.state.active, false);
     assert.equal(modelCalls, 1);
   } finally {
@@ -972,13 +983,26 @@ test("manual secretary work starts one native child and follows up after restart
   await client.request("lolicode/session/configure-secretary", { sessionId });
   assert.equal((await client.request("lolicode/secretary/delegate-worker", delegate)).childSessionId, childSessionId);
   await client.wait(sessionId);
+  const directoryEvent = "workspace-root/change";
   assert.ok(client.notifications.some(({ method, params }) =>
     method === "session.event" && params.sessionId === childSessionId &&
-    params.event.type === "working-directory/change" &&
+    params.event.type === directoryEvent &&
     path.normalize(params.event.data.cwd) === path.normalize(target)),
   JSON.stringify(client.notifications.filter(({ method, params }) =>
     ["subagent.started", "subagent.finished", "lolicode/subagent.directory"].includes(method) ||
-    params.event?.type === "working-directory/change")));
+    params.event?.type === directoryEvent)));
+  const startedAt = client.notifications.findIndex(({ method, params }) =>
+    method === "subagent.started" && params.parentSessionId === sessionId && params.childSessionId === childSessionId);
+  const directoryAt = client.notifications.findIndex(({ method, params }) =>
+    method === "lolicode/subagent.directory" && params.parentSessionId === sessionId &&
+    params.childSessionId === childSessionId && path.normalize(params.cwd) === path.normalize(target));
+  assert.ok(startedAt >= 0 && directoryAt > startedAt, JSON.stringify(client.notifications.filter(({ method }) =>
+    ["subagent.started", "lolicode/subagent.directory"].includes(method))));
+  const selected = client.notifications[directoryAt].params;
+  assert.equal(selected.host, undefined);
+  const move = client.notifications.find(({ method, params }) =>
+    method === "session.event" && params.sessionId === childSessionId && params.event.type === directoryEvent);
+  assert.ok(Number.isSafeInteger(selected.nextSeq) && selected.nextSeq > move.params.event.seq);
   assert.ok(client.notifications.some(({ method, params }) =>
     method === "subagent.finished" && params.childSessionId === childSessionId && params.status === "ok"));
   await client.shutdown();
@@ -1616,7 +1640,12 @@ test("warm roots park durably across turns and changed one-time configuration re
     const prompt = JSON.stringify(refreshed.messages);
     assert.ok(prompt.includes("WARM_MEMORY_V2"));
     assert.ok(prompt.includes("WARM_SKILL_V2"));
-    assert.ok(!prompt.includes("WARM_MEMORY_V1"));
+    // The official prompt registry keeps prior system sections in the request
+    // prefix and appends the effective update when the named section changes.
+    const memoryUpdate = "The following replaces the earlier instructions from lolicode:memory.";
+    assert.ok(prompt.includes("WARM_MEMORY_V1"));
+    assert.ok(prompt.indexOf(memoryUpdate) > prompt.indexOf("WARM_MEMORY_V1"));
+    assert.ok(prompt.lastIndexOf("WARM_MEMORY_V2") > prompt.indexOf(memoryUpdate));
     // Official history retains the previous skill-catalog notice. The new
     // admission must advertise the updated catalog after that historical one.
     assert.ok(prompt.lastIndexOf("WARM_SKILL_V2") > prompt.lastIndexOf("WARM_SKILL_V1"));
@@ -1901,7 +1930,8 @@ test("manual compaction returns an owned native command completion", { timeout: 
   const seen = [];
   const runtime = await fixture(t, (body, response) => {
     const messages = JSON.stringify(body.messages);
-    if (messages.includes("Do NOT mention this summarization request")) {
+    const last = body.messages.at(-1);
+    if (last?.role === "user" && JSON.stringify(last.content).includes("CONTEXT CHECKPOINT COMPACTION")) {
       assert.ok(messages.includes(marker));
       seen.push("summary");
       modelReply(response, summary);
@@ -1923,8 +1953,9 @@ test("manual compaction returns an owned native command completion", { timeout: 
     const result = await client.request("session/query", {
       sessionId, contentBlocks: [{ type: "text", text }],
     });
+    if (runtime.modelError) throw runtime.modelError;
     assert.equal(result.kind, "command");
-    assert.equal(result.execution.result.kind, "success");
+    assert.equal(result.execution.result.kind, "success", JSON.stringify(result.execution.result));
     const completions = client.notifications.filter(({ method, params }) =>
         method === "session.query.completed" && params.commandId === result.execution.commandId)
       .map(({ params }) => params);
@@ -1948,6 +1979,7 @@ test("manual compaction returns an owned native command completion", { timeout: 
   await resumed.request("session/resume", { sessionId });
   await resumed.prompt(sessionId, "NATIVE_COMPACT_RESUME");
   await resumed.wait(sessionId);
+  assert.equal(runtime.modelError, undefined);
   assert.deepEqual(seen, ["original", "summary", "resumed"]);
   await resumed.shutdown();
 });
@@ -2218,6 +2250,124 @@ test("selected upstream plugin bundles run a persistent terminal and a fresh Ral
   assert.match(ralphResult, /isolated proof/);
 });
 
+test("Computer Use MCP profile negotiates and lists tools over stdio without a model", {
+  timeout: 30_000,
+}, async (t) => {
+  const { home, project } = await fixtureDirectories(t);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(PATH|SYSTEMROOT|SYSTEMDRIVE|WINDIR|TEMP|TMP|TMPDIR)$/i.test(key)));
+  const child = spawn(process.execPath, [
+    path.join(root, "node_modules/@deepseek-ai/dsh/lib/bin.js"), "--profile", "cua-mcp",
+  ], {
+    cwd: project,
+    env: {
+      ...env, HOME: home, USERPROFILE: home, DSH_HOME: home, DSH_TELEMETRY_DISABLED: "1",
+      DSH_CUA_WORKSPACE: project, DSH_CUA_CONSENT: "elicit",
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  let diagnostics = "";
+  child.stderr.on("data", chunk => (diagnostics += chunk));
+  child.stdin.on("error", () => {});
+  const exited = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+  const transport = new JsonRpcLineTransport(child.stdout, child.stdin);
+  t.after(async () => {
+    transport.close();
+    child.kill();
+    await exited;
+  });
+  transport.start();
+  const ready = await transport.request("initialize", {
+    protocolVersion: "2025-06-18", capabilities: {},
+    clientInfo: { name: "lolicode-fixture", version: "1.0.0" },
+  }, t.signal);
+  assert.equal(ready.serverInfo.name, "dsh_cua");
+  assert.ok(ready.capabilities.tools);
+  await transport.notify("notifications/initialized", {});
+  const { tools } = await transport.request("tools/list", {}, t.signal);
+  const names = ["cua_get_api_reference", "cua_reset"];
+  if (["win32", "darwin"].includes(process.platform)) names.push("cua_run_code");
+  assert.deepEqual(tools.map(tool => tool.name).sort(), names);
+  child.stdin.end();
+  assert.deepEqual(await exited, { code: 0, signal: null }, diagnostics);
+  assert.deepEqual(await readdir(project), []);
+});
+
+test("Computer Use is opt-in and respects desktop review, plan and child policies", {
+  timeout: 60_000,
+  skip: !["win32", "darwin"].includes(process.platform),
+}, async (t) => {
+  const approvals = [];
+  const offered = [];
+  const results = [];
+  const runtime = await fixture(t, (body, response) => {
+    const names = body.tools.map(tool => tool.function.name);
+    const result = body.messages.find(message => message.role === "tool");
+    if (result) {
+      results.push(JSON.stringify(result.content));
+    } else {
+      offered.push(names.includes("cua_run_code"));
+      if (offered.at(-1)) {
+        assert.doesNotMatch(JSON.stringify(body.tools), /useSystemInput/);
+        return fixtureTool(response, "check-cua", "cua_run_code", {
+          description: "Inspect only the type of the binding without using any OS API",
+          code: 'inspect("CUA binding: " + typeof cua)',
+        });
+      }
+    }
+    return modelReply(response, "Computer Use selection checked.");
+  }, async (method, params) => {
+    approvals.push([method, params.toolName]);
+    return { outcome: "rejected" };
+  });
+  const patch = path.join(root, "node_modules/@deepseek-ai/dsh-web-app/cua.patch.yml");
+  for (const enabled of [false, true]) {
+    const client = await runtime.start({ patchFiles: enabled ? [patch] : [], userQuestions: true });
+    const sessionId = enabled ? "cua-selected" : "cua-default";
+    try {
+      await client.open(sessionId);
+      await client.request("lolicode/session/configure-workspace", {
+        sessionId, workspace: { policy: "review", skills: [], memory: "" },
+      });
+      await client.prompt(sessionId, "Review the available tools.");
+      await client.wait(sessionId);
+      if (enabled) {
+        for (const policy of ["full", "plan"]) {
+          const id = "cua-" + policy;
+          await client.open(id);
+          await client.request("lolicode/session/configure-workspace", {
+            sessionId: id, workspace: { policy, skills: [], memory: "" },
+          });
+          await client.prompt(id, "Inspect the type of the binding.");
+          await client.wait(id);
+          if (policy === "plan") {
+            await client.request("lolicode/session/configure-secretary", { sessionId: id });
+            await client.request("lolicode/secretary/delegate-worker", {
+              sessionId: id, childSessionId: "8486c14d-29fd-4b4d-9ee7-3a03bc432c65",
+              label: "Plan worker", workspacePolicy: "full",
+              content: [{ type: "text", text: "Inspect the type of the binding as a worker." }],
+            });
+            await client.wait(id);
+          }
+        }
+      }
+      assert.equal(runtime.modelError, undefined);
+    } finally {
+      await client.shutdown();
+    }
+  }
+  assert.deepEqual(offered, [false, true, true, true, true]);
+  assert.deepEqual(approvals, [["approval/request", "cua_run_code"]]);
+  assert.match(results[0], /rejected|denied/i);
+  assert.match(results[1], /CUA binding: object/);
+  assert.match(results[2], /Plan mode allows read-only tools/);
+  assert.match(results[3], /Plan mode allows read-only tools/);
+});
+
 test("PTC executes typed code and an approved MCP binding with the selected runtime", { timeout: 60_000 }, async (t) => {
   const sessionId = "ptc-mcp-runtime-fixture";
   const toolName = "mcp_fixture_ptc_lookup";
@@ -2235,7 +2385,7 @@ test("PTC executes typed code and an approved MCP binding with the selected runt
       assert.deepEqual(body.tools.map(tool => tool.function.name), ["run_code"]);
       fixtureTool(response, "ptc-program", "run_code", {
         description: "Run typed code and an approved fixture tool",
-        code: `const n: number = 41; const result = await tools.${toolName}({ query: "typed PTC query" }); return { answer: n + 1, result };`,
+        code: `const n: number = 41; const result = await tools.${toolName}({ query: "typed PTC query" }); inspect(n + 1, result);`,
       });
     }
   }, async (method, params) => {
@@ -2259,8 +2409,8 @@ export function apply(ctx) {
 `);
   const patch = path.join(runtime.home, "ptc.json");
   await writeFile(patch, JSON.stringify([
-    { id: "tool-executor-native", disabled: true },
-    { id: "tool-executor-ptc", disabled: false },
+    { id: "tool-registry-native", disabled: true },
+    { id: "tool-registry-ptc", disabled: false },
     { id: "ptc-runtime", config: { executionMode: "per-call" } },
     { insert: [{ id: "ptc-launch-observer", name: observer }] },
   ]));
@@ -2292,6 +2442,74 @@ export function apply(ctx) {
   }
 });
 
+test("legacy agent-loop.agents profile fields preserve SDK startup and explicit history resume", {
+  timeout: 45_000,
+}, async (t) => {
+  const sessionId = "legacy-profile-session";
+  const calls = [];
+  const runtime = await fixture(t, (body, response) => {
+    const prompt = JSON.stringify(body.messages);
+    if (prompt.includes("LEGACY_PROFILE_CONTINUE")) {
+      assert.match(prompt, /LEGACY_PROFILE_START/);
+      assert.match(prompt, /LEGACY_PROFILE_ANSWER/);
+      calls.push("resume");
+      return modelReply(response, "LEGACY_PROFILE_CONTINUED");
+    }
+    assert.match(prompt, /LEGACY_PROFILE_START/);
+    calls.push("start");
+    modelReply(response, "LEGACY_PROFILE_ANSWER");
+  });
+  const first = await runtime.start();
+  try {
+    await first.open(sessionId);
+    await first.prompt(sessionId, "LEGACY_PROFILE_START");
+    await first.wait(sessionId);
+  } finally {
+    await first.shutdown();
+  }
+  assert.equal(runtime.modelError, undefined);
+
+  // Only the generated SDK profile in the isolated fixture gets legacy data.
+  // A deprecated entry must never take ownership of the persisted root.
+  const profile = path.join(runtime.home, "profiles", "sdk", "cordis.patch.yml");
+  // Cordis buffers the deprecation notice internally, keeping SDK stdio clean.
+  const observer = path.join(runtime.home, "profile-observer.mjs");
+  const observations = path.join(runtime.home, "profile-warnings.log");
+  await writeFile(observer, `
+import { appendFileSync } from "node:fs";
+export const name = "profile-observer";
+export const inject = ["agentLoop"];
+export function apply(ctx) {
+  const warnings = ctx.logger.buffer.filter(entry => entry.type === "warn" &&
+    String(entry.args[0]).includes("agent-loop.agents is deprecated and ignored"));
+  appendFileSync(${JSON.stringify(observations)}, String(warnings.length) + "\\n");
+}
+`);
+  for (const agents of [[{ id: sessionId, model, provider }], []]) {
+    const contents = JSON.stringify([
+      { id: "agent-loop", config: { agents } },
+      { insert: [{ id: "profile-observer", name: observer }] },
+    ]);
+    await writeFile(profile, contents);
+    const client = await runtime.start();
+    try {
+      await client.request("session/resume", { sessionId });
+      if (agents.length) {
+        await client.prompt(sessionId, "LEGACY_PROFILE_CONTINUE");
+        await client.wait(sessionId);
+      }
+      const history = await client.request("lolicode/session/read-native", { sessionId });
+      assert.match(JSON.stringify(history.page.records), /LEGACY_PROFILE_CONTINUED/);
+      assert.equal(runtime.modelError, undefined);
+    } finally {
+      await client.shutdown();
+    }
+    assert.equal(await readFile(profile, "utf8"), contents);
+  }
+  assert.equal(await readFile(observations, "utf8"), "1\n0\n");
+  assert.deepEqual(calls, ["start", "resume"]);
+});
+
 test("root and worker histories from the previous runtime resume under the current pin", {
   timeout: 90_000, skip: !process.env.LOLICODE_TEST_BASELINE_RUNTIME_ROOT,
 }, async (t) => {
@@ -2299,7 +2517,7 @@ test("root and worker histories from the previous runtime resume under the curre
   assert.ok(path.isAbsolute(baseline));
   const sdkVersion = async directory => JSON.parse(await readFile(path.join(directory, "node_modules/@deepseek-ai/dsh/package.json"), "utf8")).version;
   const baselineVersion = await sdkVersion(baseline);
-  assert.match(baselineVersion, /^0\.2\.2-rc\.[12]$/);
+  assert.match(baselineVersion, /^0\.(?:2\.2-rc\.[12]|3\.0-rc\.1)$/);
   const candidateVersion = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).dependencies["@deepseek-ai/dsh"];
   assert.equal(await sdkVersion(root), candidateVersion);
   assert.notEqual(baselineVersion, candidateVersion);
@@ -2369,4 +2587,102 @@ test("root and worker histories from the previous runtime resume under the curre
   assert.equal(runtime.modelError, undefined);
   assert.deepEqual(calls, ["rc1-root", "rc1-child", "rc2-root", "rc2-child", "rc2-root-notified"]);
   t.diagnostic(`${baselineVersion} root/worker logs continued under ${candidateVersion}; Node ${process.execPath}; cold reads preserved original bytes.`);
+});
+
+// Exercise real rc.5 SDK journals when available; the ordinary suite also
+// covers persisted legacy data without requiring an older dependency install.
+test("legacy CWD is a read-only hint until an authorized local admission", { timeout: 90_000 }, async (t) => {
+  const runtime = await fixture(t, () => assert.fail("opening or restoring a directory must not prompt a model"));
+  const inside = path.join(runtime.project, "inside");
+  const outside = path.join(path.dirname(runtime.project), "project-other");
+  const missing = path.join(runtime.project, "missing");
+  const linked = path.join(runtime.project, "linked");
+  for (const dir of [inside, outside, missing, linked]) await mkdir(dir);
+  const cases = [
+    ["legacy-inside", inside, true],
+    ["legacy-sibling", outside, true],
+    ["legacy-link", linked, true],
+    ["legacy-missing", missing, true],
+    ["legacy-remote", inside, false],
+    ["legacy-unverified", inside, undefined],
+    ["legacy-user-selection", inside, true],
+  ];
+  const sessions = path.join(runtime.home, "sessions");
+  const baseline = process.env.LOLICODE_TEST_LEGACY_DIRECTORY_RUNTIME_ROOT;
+  if (baseline) {
+    assert.ok(path.isAbsolute(baseline));
+    const manifest = JSON.parse(await readFile(path.join(baseline, "runtime-manifest.json"), "utf8"));
+    assert.equal(manifest.harnessVersion, "0.2.2-rc.5");
+    const writer = await runtime.start({ launchRoot: baseline });
+    try {
+      for (const [sessionId, directory] of cases) {
+        await writer.open(sessionId);
+        await writer.request("session/working-directory/set", { sessionId, path: directory });
+      }
+    } finally {
+      await writer.shutdown();
+    }
+    t.diagnostic("Reading actual rc.5 SDK working-directory/set receipts.");
+  } else {
+    const [{ Context }, store, projections, persistence, dataPlugin] = await Promise.all([
+      importRuntime("@deepseek-ai/cordis"), importRuntime("@deepseek-ai/dsh-session-store"),
+      importRuntime("@deepseek-ai/dsh-session-projection"), importRuntime("@deepseek-ai/dsh-session-persistence-jsonl"),
+      importRuntime("@deepseek-ai/dsh-session-data-persisted"),
+    ]);
+    const ctx = new Context();
+    try {
+      for (const [plugin, config] of [[store], [projections], [persistence, { root: sessions }], [dataPlugin]]) {
+        await ctx.plugin(plugin.default ?? plugin, config).await();
+      }
+      for (const [sessionId, directory] of cases) {
+        const data = await ctx.sessionData.create(sessionId, { cwd: runtime.project });
+        try {
+          const journal = store.Session.fromData(data, { mode: "create" });
+          journal.append("working-directory/change", { cwd: outside });
+          journal.append("working-directory/change", { cwd: directory });
+          await data.flush();
+        } finally {
+          await data.close();
+        }
+      }
+    } finally {
+      await ctx.fiber.dispose();
+    }
+  }
+  await rename(missing, path.join(runtime.project, "moved"));
+  await rename(linked, path.join(runtime.project, "link-original"));
+  await symlink(outside, linked, process.platform === "win32" ? "junction" : "dir");
+  const client = await runtime.start();
+  const read = sessionId => client.request("lolicode/session/read-native", { sessionId });
+  try {
+    for (const [sessionId, directory, restoreLegacyDirectory] of cases) {
+      await client.request("session/resume", { sessionId });
+      const initial = await read(sessionId);
+      assert.equal(initial.projections.values.workingDirectory, runtime.project, sessionId);
+      assert.equal(initial.projections.values.lolicodeLegacyDirectory, directory, sessionId);
+      if (sessionId === "legacy-user-selection") {
+        await client.request("session/working-directory/set", { sessionId, path: outside });
+      }
+      await client.request("lolicode/session/configure-workspace", {
+        sessionId, workspace: { policy: "review", skills: [], memory: "", restoreLegacyDirectory },
+      });
+      const expected = sessionId === "legacy-inside" ? inside : sessionId === "legacy-user-selection" ? outside : runtime.project;
+      assert.equal((await client.open(sessionId)).cwd, expected, sessionId);
+      const current = await read(sessionId);
+      assert.equal(current.projections.values.workingDirectory, expected, sessionId);
+      assert.equal(current.projections.values.lolicodeLegacyDirectory, expected === runtime.project ? directory : null, sessionId);
+      assert.equal(current.projections.values.permissions.currentValue, "workspace-write");
+      assert.equal(current.page.records.filter(({ event }) => event.type === "workspace-root/change").length,
+        expected === runtime.project ? 0 : 1, sessionId);
+    }
+  } finally {
+    await client.shutdown();
+  }
+  assert.equal(runtime.modelError, undefined);
+  const cold = await execFileAsync(process.execPath, [
+    path.join(root, "host-session-native.mjs"), sessions, "legacy-inside",
+  ], { env: {}, windowsHide: true, timeout: 30_000 });
+  const { projections } = JSON.parse(cold.stdout);
+  assert.equal(projections.values.workingDirectory, inside);
+  assert.equal(projections.values.lolicodeLegacyDirectory, null);
 });

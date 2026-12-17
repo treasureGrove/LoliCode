@@ -138,6 +138,8 @@ import { useAgentNativeSession } from "@/hooks/useAgentNativeSession";
 import { hasNativeTranscriptContent } from "./AgentNativeTranscript";
 import { AgentMessageQueue } from "./AgentMessageQueue";
 import { AgentRunError, lastAgentUserTurn } from "./AgentRunError";
+import { latestNativeFailure } from "./agentRunFailure";
+import { useAgentSessionOperations } from "./useAgentSessionOperations";
 import { AgentChanges } from "./AgentChanges";
 import { AgentPermissionCard } from "./AgentPermissionCard";
 import { AgentQuestionCard } from "./AgentQuestionCard";
@@ -147,6 +149,7 @@ import {
   normalizeAgentCommand,
 } from "./AgentCommandTextarea";
 import { AgentActivityStatus } from "./AgentActivityStatus";
+import { AgentWaitNotice } from "./AgentWaitNotice";
 import { AgentTaskProgress } from "./AgentTaskProgress";
 import { AgentModelPicker } from "./AgentModelPicker";
 import { AgentReasoningPicker } from "./AgentReasoningPicker";
@@ -191,6 +194,7 @@ import { DRAG_REGION_ATTR, DRAG_REGION_STYLE, isWindows } from "@/lib/platform";
 import "./lolicode-workbench.css";
 import { AgentSessionMenu } from "./AgentSessionMenu";
 import { AgentProjectMenu } from "./AgentProjectMenu";
+import { AgentWorkspaceNotice } from "./AgentWorkspaceNotice";
 import { AgentSessionSyncButton } from "./AgentSessionSyncButton";
 import { AgentSecretaryTasks } from "./AgentSecretaryTasks";
 import { AgentAttachmentImage } from "./AgentAttachmentImage";
@@ -1236,24 +1240,43 @@ export function AgentPage({
     },
     [selectDockTab, identity, sessionId],
   );
-  const navigatePreview = useCallback((owner: string, path: string) => {
-    setPreviews((old) => {
-      const current = old[owner];
-      if (
-        !current ||
-        !("path" in current.target) ||
-        current.target.path === path
-      )
-        return old;
-      return {
-        ...old,
-        [owner]: {
-          ...current,
-          target: { ...current.target, path, line: undefined },
-        },
-      };
-    });
-  }, []);
+  const choosePreviewFile = async () => {
+    const openedFrom = selection.current;
+    try {
+      const path = await openFileDialog({
+        title: "打开文件",
+        defaultPath: workspace?.path,
+        multiple: false,
+        directory: false,
+      });
+      if (path && mounted.current && selection.current === openedFrom)
+        openPreview(path);
+    } catch (cause) {
+      if (mounted.current && selection.current === openedFrom)
+        toast.error(agentErrorMessage(cause));
+    }
+  };
+  const navigatePreview = useCallback(
+    (owner: string, path: string, line?: number) => {
+      setPreviews((old) => {
+        const current = old[owner];
+        if (
+          !current ||
+          !("path" in current.target) ||
+          (current.target.path === path && current.target.line === line)
+        )
+          return old;
+        return {
+          ...old,
+          [owner]: {
+            ...current,
+            target: { ...current.target, path, line },
+          },
+        };
+      });
+    },
+    [],
+  );
   const fileActions = useMemo(
     () => ({
       sessionId: sessionId || undefined,
@@ -1272,8 +1295,9 @@ export function AgentPage({
     ],
   );
   const [busy, setBusy] = useState<string | null>(null);
-  const [busySessionId, setBusySessionId] = useState<string | null>(null);
-  const [retryLoading, setRetryLoading] = useState(false);
+  const sessionOps = useAgentSessionOperations();
+  const operation = sessionId ? sessionOps.operations.get(sessionId) : undefined;
+  const retryLoading = operation?.kind === "retry";
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState(readRecent);
   const [expandedWorkspaces, setExpandedWorkspaces] = useState<
@@ -1335,7 +1359,6 @@ export function AgentPage({
     Record<string, AgentDocumentAttachment[]>
   >({});
   const [pending, setPending] = useState<Record<string, PendingSend>>({});
-  const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [queueEchoes, setQueueEchoes] = useState<QueueEcho[]>([]);
   const [stopping, setStopping] = useState<Record<string, boolean>>({});
   const [statuses, setStatuses] = useState<Record<string, string>>({});
@@ -2153,21 +2176,41 @@ export function AgentPage({
   const loadNativeEarlier = useCallback(() => {
     void nativeSessionRef.current.loadOlder();
   }, []);
+  const reasoningSessionId =
+    preparingSession && preparingSession.coordination?.role !== "worker"
+      ? preparingSession.id
+      : undefined;
+  const historyImageSessionId =
+    workspace && !workspace.remote ? reasoningSessionId : undefined;
+  const durableMessages = snapshot?.messages || EMPTY_MESSAGES;
+  const showSavedHistory =
+    usesNativeTranscript &&
+    (nativeSession.historyUnavailable ||
+      (nativeSession.ready && nativeSession.cursor === -1)) &&
+    !nativeSession.events.length &&
+    !nativeSession.activeAttempt &&
+    snapshot?.session.id === sessionId &&
+    durableMessages.length > 0;
+  const showNativeHistory = usesNativeTranscript && !showSavedHistory;
   const nativeTranscript = useMemo(
     () =>
-      usesNativeTranscript
+      showNativeHistory
         ? {
             events: nativeSession.events,
             activeAttempt: nativeSession.activeAttempt ?? undefined,
+            reasoningSessionId,
+            historyImageSessionId,
             hasMore: nativeSession.hasMore,
             loadingEarlier: nativeSession.loading,
             onLoadOlder: loadNativeEarlier,
           }
         : undefined,
     [
-      usesNativeTranscript,
+      showNativeHistory,
       nativeSession.events,
       nativeSession.activeAttempt,
+      reasoningSessionId,
+      historyImageSessionId,
       nativeSession.hasMore,
       nativeSession.loading,
       loadNativeEarlier,
@@ -2223,7 +2266,6 @@ export function AgentPage({
     nativeAliases.sessionId === sessionId
       ? nativeAliases.values
       : (nativeSession.read?.messageAliases ?? EMPTY_NATIVE_ALIASES);
-  const durableMessages = snapshot?.messages || EMPTY_MESSAGES;
   const pendingSend = sessionId ? pending[sessionId] : undefined;
   const outgoingPreview = pendingSend?.uncertain
     ? undefined
@@ -2239,7 +2281,7 @@ export function AgentPage({
   );
   const transcriptMessages = useMemo(() => {
     const containsUser = (id: string) =>
-      usesNativeTranscript
+      showNativeHistory
         ? nativeSession.events.some((event) =>
             nativeUserIdentifiers(event).some(
               (nativeId) =>
@@ -2279,7 +2321,7 @@ export function AgentPage({
           });
       }
     }
-    if (usesNativeTranscript) {
+    if (showNativeHistory) {
       const lane =
         nativeSendEchoes.current.get(identity) ??
         new Map<string, AgentSnapshot["messages"][number]>();
@@ -2294,24 +2336,31 @@ export function AgentPage({
         const local = pendingMessages.some((message) => message.id === id);
         // A desktop receipt may precede the native stream. Retain only the
         // original local send echo until its exact native identity arrives.
-        const admitted = durableMessages.some(
+        const admittedAt = durableMessages.findIndex(
           (message) => message.role === "user" && message.id === id,
         );
-        if (containsUser(id) || (!local && !admitted)) lane.delete(id);
+        // /compact generates no native user/message. Match its adjacent
+        // desktop receipt to command/done before retiring the local echo.
+        const receipt = admittedAt >= 0 && durableMessages[admittedAt + 1]?.id;
+        const compacted = receipt && receipt.startsWith("harness-compact:") &&
+          nativeSession.events.some((event) =>
+            event.type === "command/done" &&
+            `harness-compact:${(event.data as { commandId?: string })?.commandId}` === receipt,
+          );
+        if (containsUser(id) || compacted || (!local && admittedAt < 0))
+          lane.delete(id);
       }
       return lane.size ? [...lane.values()] : EMPTY_MESSAGES;
     }
     return pendingMessages.length
-      ? [...(usesNativeTranscript ? [] : durableMessages), ...pendingMessages]
-      : usesNativeTranscript
-        ? EMPTY_MESSAGES
-        : durableMessages;
+      ? [...durableMessages, ...pendingMessages]
+      : durableMessages;
   }, [
     durableMessages,
     outgoingMessage,
     queueEchoes,
     snapshot,
-    usesNativeTranscript,
+    showNativeHistory,
     nativeSession.events,
     nativeMessageAliases,
     identity,
@@ -3658,8 +3707,8 @@ export function AgentPage({
   };
   const enqueueDraft = async (delivery?: "steer") => {
     if (
-      mutation.current ||
       !sessionId ||
+      sessionOps.has(sessionId) ||
       !workspace ||
       isLegacySession(sessionId) ||
       !snapshot ||
@@ -3708,9 +3757,12 @@ export function AgentPage({
       documentIds: documents.map((document) => document.id),
       ...(delivery && { delivery }),
     };
+    const finish = sessionOps.begin(id, { kind: delivery ?? "enqueue" });
+    if (!finish) return;
     try {
       saveAgentQueueSubmission(entry);
     } catch (cause) {
+      finish();
       setError(agentErrorMessage(cause));
       return;
     }
@@ -3746,9 +3798,6 @@ export function AgentPage({
       if (mounted.current)
         setQueueEchoes((current) => current.filter((item) => item !== echo));
     };
-    mutation.current = true;
-    setBusy(delivery === "steer" ? "steer" : "enqueue");
-    setBusySessionId(id);
     setError(null);
     try {
       const queued = agentApi.enqueueMessage(
@@ -3797,12 +3846,8 @@ export function AgentPage({
           setError(agentErrorMessage(cause));
       }
     } finally {
-      mutation.current = false;
-      if (mounted.current) {
-        setBusy(null);
-        setBusySessionId(null);
-        setRefresh((old) => old + 1);
-      }
+      finish();
+      if (mounted.current) setRefresh((old) => old + 1);
     }
   };
   const manageQueuedMessage = async (
@@ -3810,8 +3855,8 @@ export function AgentPage({
     action: "now" | "recall" | "remove",
   ) => {
     if (
-      mutation.current ||
       !sessionId ||
+      sessionOps.has(sessionId) ||
       !workspace ||
       isLegacySession(sessionId) ||
       stoppingRef.current[sessionId] ||
@@ -3856,10 +3901,8 @@ export function AgentPage({
         return;
       }
     }
-    mutation.current = true;
-    setQueueBusyId(requestId);
-    setBusy(`queue-${action}`);
-    setBusySessionId(id);
+    const finish = sessionOps.begin(id, { kind: `queue-${action}`, requestId });
+    if (!finish) return;
     setError(null);
     if (action === "now") followSubmittedChat();
     try {
@@ -3945,13 +3988,8 @@ export function AgentPage({
       if (mounted.current && selectedId.current === id)
         setError(agentErrorMessage(cause));
     } finally {
-      mutation.current = false;
-      if (mounted.current) {
-        setQueueBusyId(null);
-        setBusy(null);
-        setBusySessionId(null);
-        setRefresh((old) => old + 1);
-      }
+      finish();
+      if (mounted.current) setRefresh((old) => old + 1);
     }
   };
   const submitComposer = () => {
@@ -3968,9 +4006,8 @@ export function AgentPage({
       (sessionId ? composerDocumentsRef.current[sessionId] || [] : []);
     const text = normalizeAgentCommand(retry?.text.trim() ?? draft.trim());
     if (
-      mutation.current ||
-      (retryLoading && !retry) ||
       !sessionId ||
+      sessionOps.has(sessionId) ||
       isLegacySession(sessionId) ||
       !key ||
       (!text && !outgoingImages.length && !outgoingDocuments.length) ||
@@ -4009,18 +4046,14 @@ export function AgentPage({
     const sourceSnapshot = snapshot;
     if (activeStatus(sourceSnapshot.status)) return;
     if (!stillCurrent()) return;
-    if (mutation.current) {
-      setError("配置正在保存，尚未发送新消息，请稍后重试。");
-      return;
-    }
     // Historical plan sessions remain readable. A new user send deliberately
     // moves an idle session to build before recording or dispatching input.
     if (
       selectedSession?.coordination?.role !== "worker" &&
       selectedSession?.mode === "plan"
     ) {
-      mutation.current = true;
-      setBusy("config");
+      const finish = sessionOps.begin(id, { kind: "config" });
+      if (!finish) return;
       setError(null);
       try {
         const result = await agentApi.updateSession(id, { mode: "build" });
@@ -4033,8 +4066,7 @@ export function AgentPage({
           setError(agentErrorMessage(cause));
         return;
       } finally {
-        mutation.current = false;
-        if (mounted.current) setBusy(null);
+        finish();
       }
     }
     if (!stillCurrent()) return;
@@ -4071,9 +4103,12 @@ export function AgentPage({
       observed: previous?.observed || false,
       stopRequested: false,
     };
+    const finish = sessionOps.begin(id, { kind: "send" });
+    if (!finish) return;
     try {
       saveAgentSubmission(submission);
     } catch (cause) {
+      finish();
       setError(agentErrorMessage(cause));
       return;
     }
@@ -4095,9 +4130,6 @@ export function AgentPage({
     pendingRef.current = { ...pendingRef.current, [id]: queued };
     storePending(projectPath, id, queued);
     setPending(pendingRef.current);
-    mutation.current = true;
-    setBusy("send");
-    setBusySessionId(id);
     setError(null);
     if (outgoingImages.length)
       setSentImageAttachments((old) => ({
@@ -4201,11 +4233,7 @@ export function AgentPage({
         }
       }
       endAgentSubmission(requestId);
-      mutation.current = false;
-      if (mounted.current) {
-        setBusy(null);
-        setBusySessionId(null);
-      }
+      finish();
     }
   };
   const retryLastMessage = async () => {
@@ -4222,7 +4250,8 @@ export function AgentPage({
       .filter((part) => part.type === "text")
       .map((part) => (part.type === "text" ? part.text : ""))
       .join("");
-    setRetryLoading(true);
+    const finish = sessionOps.begin(sessionId, { kind: "retry" });
+    if (!finish) return;
     try {
       const [retryImages, retryDocuments] = previous
         ? await Promise.all([
@@ -4247,6 +4276,7 @@ export function AgentPage({
         lastAgentUserTurn(current.messages) !== message.id
       )
         return;
+      finish();
       await send({
         sourceMessageId: message.id,
         // A settled native receipt deduplicates the old message ID. Only an
@@ -4260,7 +4290,7 @@ export function AgentPage({
     } catch (cause) {
       toast.error(agentErrorMessage(cause));
     } finally {
-      if (mounted.current) setRetryLoading(false);
+      finish();
     }
   };
   const stop = async () => {
@@ -4313,7 +4343,7 @@ export function AgentPage({
     }
   };
   const refreshCatalog = async (propagateFailure = false) => {
-    if (mutation.current || working) {
+    if (mutation.current || working || sessionOps.operations.size) {
       if (propagateFailure)
         throw new Error("请等待当前任务或操作结束后重新载入。");
       return;
@@ -4365,6 +4395,7 @@ export function AgentPage({
       initializing ||
       !workspace ||
       working ||
+      sessionOps.operations.size > 0 ||
       busy ||
       catalogUpdate <= catalog.revision
     )
@@ -4384,6 +4415,7 @@ export function AgentPage({
     initializing,
     workspace?.path,
     working,
+    sessionOps.operations.size,
     busy,
     catalogUpdate,
     catalog.revision,
@@ -4430,13 +4462,12 @@ export function AgentPage({
     }
     if (
       isLegacySession(sessionId) ||
-      mutation.current ||
       pendingRef.current[sessionId]?.uncertain
     )
       return;
     const id = sessionId;
-    mutation.current = true;
-    setBusy("config");
+    const finish = sessionOps.begin(id, { kind: "config" });
+    if (!finish) return;
     setError(null);
     try {
       const result = await agentApi.updateSession(id, patch);
@@ -4462,8 +4493,7 @@ export function AgentPage({
       if (mounted.current && selectedId.current === id)
         setError(agentErrorMessage(cause));
     } finally {
-      mutation.current = false;
-      if (mounted.current) setBusy(null);
+      finish();
     }
   };
   const mutateSession = async (
@@ -4474,19 +4504,22 @@ export function AgentPage({
   ) => {
     if (isLegacySession(id))
       throw new Error("旧版会话只读，原数据保留，请新建本体会话继续");
-    if (mutation.current) throw new Error("请等待当前操作完成。");
-    mutation.current = true;
-    setBusy("metadata");
+    const finish = sessionOps.begin(id, { kind: "metadata" });
+    if (!finish) throw new Error("请等待当前会话操作完成。");
     try {
       const result = await operation();
       if (!mounted.current) return;
       if (result && result.id !== id)
         throw new Error("返回的会话与当前选择不一致，请重新读取。");
       if (remove || (result?.archived && !showArchived)) {
-        setSessions((old) => old.filter((item) => item.id !== id));
+        const exclude = (items: AgentSession[]) => items.filter((item) => item.id !== id);
+        setSessions(exclude);
+        if (workspace) setWorkspaceSessions((old) => old[workspace.path]
+          ? { ...old, [workspace.path]: exclude(old[workspace.path]) }
+          : old);
         if (selectedId.current === id)
           setSessionId(
-            sessions.find(
+            sessionsRef.current.find(
               (item) =>
                 item.id !== id && !item.archived && isWorkspaceTask(item),
             )?.id || null,
@@ -4515,8 +4548,7 @@ export function AgentPage({
         });
       }
     } finally {
-      mutation.current = false;
-      if (mounted.current) setBusy(null);
+      finish();
     }
   };
   const toggleArchive = async () => {
@@ -4573,6 +4605,50 @@ export function AgentPage({
   const toggleWorkspace = (path: string, expanded: boolean) => {
     setExpandedWorkspaces((old) => ({ ...old, [path]: !expanded }));
     if (!expanded && path !== workspace?.path) void loadWorkspaceSessions(path);
+  };
+  const importDeepSeekArchive = async (project: AgentProject) => {
+    if (mutation.current || project.standalone || project.remote) return;
+    mutation.current = true;
+    setBusy("archive-import");
+    let notice: ReturnType<typeof toast.loading> | undefined;
+    try {
+      const archivePath = await openFileDialog({
+        title: "导入 DeepSeek 会话 ZIP",
+        directory: false,
+        multiple: false,
+        filters: [{ name: "ZIP", extensions: ["zip"] }],
+      });
+      if (!archivePath || !mounted.current) return;
+      notice = toast.loading("正在导入 DeepSeek 会话…");
+      const { sessions, skippedCount, reused } =
+        await agentApi.importDeepSeekChatArchive(project.path, archivePath);
+      const result = reused
+        ? "此 ZIP 已导入"
+        : `已导入 ${sessions.length} 个 DeepSeek 会话`;
+      const skipped = skippedCount > 0 ? `，已跳过 ${skippedCount} 个` : "";
+      toast.success(`${result}${skipped}`, { id: notice });
+      if (!mounted.current) return;
+      try {
+        if (workspaceRef.current?.path === project.path) {
+          const items = await agentApi.listSessions(project.path, showArchived);
+          if (mounted.current && workspaceRef.current?.path === project.path) {
+            setSessions(items);
+            discoverSessionActivity(items);
+          }
+        } else if (expandedWorkspaces[project.path]) {
+          workspaceSessionLoads.current.delete(project.path);
+          await loadWorkspaceSessions(project.path);
+        }
+      } catch {
+        if (mounted.current)
+          toast.warning("会话列表刷新失败，请重新打开工作区。");
+      }
+    } catch (cause) {
+      toast.error(agentErrorMessage(cause), { id: notice });
+    } finally {
+      mutation.current = false;
+      if (mounted.current) setBusy(null);
+    }
   };
   const refreshSyncedSessions = async () => {
     const nextProjects = await agentApi.listProjects();
@@ -4649,11 +4725,11 @@ export function AgentPage({
     sessionId && pending[sessionId] && !pending[sessionId].uncertain,
   );
   const uncertainHere = Boolean(sessionId && pending[sessionId]?.uncertain);
-  const stoppingHere =
-    (busy === "stop" && busySessionId === sessionId) ||
-    Boolean(sessionId && stopping[sessionId]);
+  const stoppingHere = Boolean(sessionId && stopping[sessionId]);
   const showTaskProgress =
-    queuedHere || stoppingHere || runningHere || snapshot?.status === "error";
+    queuedHere || stoppingHere || runningHere ||
+    (snapshot?.status === "error" &&
+      (!snapshot.error?.trim() || !lastAgentUserTurn(snapshot.messages)));
   const taskSubagentRoot =
     usesNativeTranscript &&
     sessionId &&
@@ -4672,17 +4748,21 @@ export function AgentPage({
         : undefined,
     [taskSubagentRoot, nativeSession.events],
   );
-  const sendingHere = busy === "send" && busySessionId === sessionId;
-  const steeringHere = busy === "steer" && busySessionId === sessionId;
-  const enqueuingHere = busy === "enqueue" && busySessionId === sessionId;
+  const sendingHere = operation?.kind === "send";
+  const steeringHere = operation?.kind === "steer";
+  const enqueuingHere = operation?.kind === "enqueue";
+  const runPending = Boolean(queuedHere || runningHere || stoppingHere || sendingHere || steeringHere);
+  const footerFailure = snapshot?.status === "error" && snapshot.error?.trim() &&
+    !runPending && !uncertainHere && nativeTranscript
+    ? latestNativeFailure(nativeTranscript.events, lastAgentUserTurn(snapshot.messages), nativeMessageAliases)
+    : undefined;
   const queueMode = Boolean(
     runningHere || snapshot?.queuedMessages?.length || queueRecovery,
   );
-  const recallingHere = busy === "queue-recall" && busySessionId === sessionId;
+  const recallingHere = operation?.kind === "queue-recall";
   const baseSendDisabled =
     readOnlySession ||
-    retryLoading ||
-    Boolean(busy) ||
+    Boolean(operation) ||
     !snapshot ||
     (queuedHere && !runningHere) ||
     stoppingHere;
@@ -4693,6 +4773,22 @@ export function AgentPage({
     baseSendDisabled ||
     (!readCurrentDraft(key).trim() && !hasComposerAttachments);
   const submittingHere = sendingHere || steeringHere || enqueuingHere;
+  const catalogRefreshDisabled = Boolean(busy) || working || sessionOps.operations.size > 0;
+  const waitLabel = stoppingHere
+    ? "正在确认停止，草稿会保留"
+    : snapshotLoading
+      ? "正在读取会话，可以先写草稿"
+      : operation?.kind === "config"
+        ? "正在保存对话设置，可以继续输入"
+        : queuedHere || sendingHere
+          ? "正在确认发送，可以切换对话"
+          : operation
+            ? "正在更新会话，可以切换对话"
+            : snapshot?.status === "running" && snapshot.modelPhase === "waiting"
+              ? "模型尚未返回内容，可继续输入或排队发送"
+              : busy === "catalog"
+                ? "正在刷新模型目录"
+                : null;
   const sessionQuery = sessionSearch.trim().toLocaleLowerCase();
   const visibleWorkspaceSessions = useMemo(
     () =>
@@ -4916,6 +5012,7 @@ export function AgentPage({
   const marketNavActive = isActive && activeTool === "market";
   const automationNavActive = isActive && operationsOpen;
   const secretaryNavActive =
+    isActive &&
     !marketNavActive &&
     !automationNavActive &&
     Boolean(secretarySessionId && workspace?.standalone);
@@ -5190,7 +5287,7 @@ export function AgentPage({
                   aria-label={`${expanded ? "收起" : "展开"} ${accessibleName} 的任务`}
                   aria-expanded={expanded}
                   aria-controls={taskListId}
-                  disabled={initializing || Boolean(busy)}
+                  disabled={initializing}
                   onClick={() => toggleWorkspace(project.path, expanded)}
                 >
                   <ChevronRight aria-hidden="true" />
@@ -5230,6 +5327,11 @@ export function AgentPage({
                     isCurrentWorkspace
                       ? () => navigateWorkspace(() => void createSession())
                       : undefined
+                  }
+                  onImportDeepSeekArchive={
+                    project.standalone || project.remote
+                      ? undefined
+                      : () => void importDeepSeekArchive(project)
                   }
                   secretaries={
                     isCurrentWorkspace ? projectSecretaries : undefined
@@ -5303,7 +5405,7 @@ export function AgentPage({
                             onDialogOpenChange={onSidebarDialogOpenChange}
                             session={session}
                             disabled={
-                              Boolean(busy) || isLegacySession(session.id)
+                              Boolean(busy) || sessionOps.operations.has(session.id) || isLegacySession(session.id)
                             }
                             active={
                               activeStatus(statuses[session.id]) ||
@@ -5633,6 +5735,13 @@ export function AgentPage({
                 projectPath={workspace.path}
                 projections={nativeSession.read?.projections}
                 catalogEventSeq={catalogEventSeq}
+                events={nativeSession.events}
+                backgroundJobs={
+                  snapshot?.session.id === sessionId
+                    ? snapshot.backgroundJobs
+                    : undefined
+                }
+                statuses={statuses}
                 showProgress={showTaskProgress}
                 progressId={taskProgressId}
                 onJumpToProgress={() => {
@@ -5796,7 +5905,7 @@ export function AgentPage({
                     value={modelId}
                     onOpenChannels={onOpenChannels}
                     onRefresh={() => void refreshCatalog()}
-                    refreshDisabled={Boolean(busy) || working}
+                    refreshDisabled={catalogRefreshDisabled}
                     excludedSources={catalog.excludedSources}
                     onSelect={(id) => {
                       setModelId(id);
@@ -5869,6 +5978,19 @@ export function AgentPage({
                   旧版会话只读，原数据保留，请新建本体会话继续
                 </p>
               )}
+              {usesNativeTranscript &&
+                sessionId &&
+                nativeSession.sessionId === sessionId &&
+                selectedSession?.id === sessionId &&
+                !workspace?.remote &&
+                !readOnlySession && (
+                  <AgentWorkspaceNotice
+                    projections={nativeSession.read?.projections}
+                    events={nativeSession.events}
+                    disabled={Boolean(busy) || runningHere || stoppingHere}
+                    onChoose={() => navigateWorkspace(() => void openProject())}
+                  />
+                )}
               {sessionId && compatibilityHistories.has(sessionId) && (
                 <p role="status" className="wb-notice">
                   此会话包含旧格式历史，已保留原有显示。
@@ -5891,23 +6013,33 @@ export function AgentPage({
                   />
                 </div>
               )}
-              {usesNativeTranscript && nativeSession.error && (
-                <div role="alert" className="wb-notice">
-                  <Notice
-                    tone="danger"
-                    title={nativeSession.error}
-                    actions={
-                      <Button
-                        variant="quiet"
-                        size="compact"
-                        onClick={() => void nativeSession.refresh()}
-                      >
-                        重新连接
-                      </Button>
-                    }
-                  />
-                </div>
-              )}
+              {usesNativeTranscript &&
+                (nativeSession.error || showSavedHistory) && (
+                  <div
+                    role={showSavedHistory ? "status" : "alert"}
+                    className="wb-notice"
+                  >
+                    <Notice
+                      tone={showSavedHistory ? "neutral" : "danger"}
+                      title={
+                        showSavedHistory
+                          ? "已显示本机保存的会话消息"
+                          : nativeSession.error
+                      }
+                      actions={
+                        <Button
+                          variant="quiet"
+                          size="compact"
+                          onClick={() => void nativeSession.refresh()}
+                        >
+                          {showSavedHistory ? "重试读取完整记录" : "重新连接"}
+                        </Button>
+                      }
+                    >
+                      {showSavedHistory && nativeSession.error}
+                    </Notice>
+                  </div>
+                )}
               {snapshot?.streamGap && activeStatus(snapshot.status) && (
                 <p role="status" className="wb-notice">
                   正在恢复连接，已有内容会保留。
@@ -5941,9 +6073,9 @@ export function AgentPage({
                       active={isActive}
                       loading={
                         usesNativeTranscript
-                          ? nativeSession.loading &&
-                            !nativeSession.ready &&
-                            !transcriptMessages.length
+                          ? !hasChatContent &&
+                            (snapshotLoading ||
+                              (nativeSession.loading && !nativeSession.ready))
                           : snapshotLoading
                       }
                       loadingLabel={t("common.loading")}
@@ -5956,6 +6088,7 @@ export function AgentPage({
                       onEvict={forgetTranscriptPosition}
                       messages={transcriptMessages}
                       native={nativeTranscript}
+                      footerFailureSeq={footerFailure?.seq}
                       messageAliases={nativeMessageAliases}
                       userIdentity={userIdentity}
                       sessionId={sessionId}
@@ -6117,21 +6250,15 @@ export function AgentPage({
                       <AgentRunError
                         messages={snapshot.messages}
                         status={snapshot.status}
-                        error={snapshot.error}
-                        pending={Boolean(
-                          queuedHere ||
-                            runningHere ||
-                            stoppingHere ||
-                            sendingHere ||
-                            steeringHere,
-                        )}
+                        error={footerFailure?.message ?? snapshot.error}
+                        pending={runPending}
                         currentTurnId={
                           uncertainRetrySource ??
                           (sessionId
                             ? pending[sessionId]?.requestId
                             : undefined)
                         }
-                        onRetry={readOnlySession ? undefined : retryLastMessage}
+                        onRetry={readOnlySession || (operation && !retryLoading) ? undefined : retryLastMessage}
                         retrying={retryLoading || sendingHere}
                       />
                     )}
@@ -6191,7 +6318,7 @@ export function AgentPage({
                         question.sessionId === sessionId &&
                         Boolean(question.planReview),
                     )}
-                    disabled={Boolean(busy) || stoppingHere || uncertainHere}
+                    disabled={Boolean(operation) || stoppingHere || uncertainHere}
                     onEditGoal={() => {
                       if (!key) return;
                       const draft = readCurrentDraft(key);
@@ -6211,6 +6338,22 @@ export function AgentPage({
                   />
                 )}
               <div className="wb-composer-area">
+                {waitLabel && isActive && !activeTool && (
+                  <AgentWaitNotice
+                    key={identity + waitLabel}
+                    label={waitLabel}
+                    onRefresh={snapshotLoading || queuedHere || stoppingHere || snapshot?.modelPhase === "waiting"
+                      ? () => setRefresh((old) => old + 1)
+                      : undefined}
+                  />
+                )}
+                {uncertainHere && !stoppingHere && !readOnlySession && (
+                  <div className="wb-queue-recovery" role="status">
+                    <span>上次发送尚未确认，已保留草稿。</span>
+                    <button type="button" onClick={() => setRefresh((old) => old + 1)}>刷新状态</button>
+                    <button type="button" onClick={() => void stop()}>停止本次发送</button>
+                  </div>
+                )}
                 {snapshot &&
                   snapshot.session.id === sessionId &&
                   !readOnlySession &&
@@ -6235,7 +6378,7 @@ export function AgentPage({
                     </span>
                     <button
                       type="button"
-                      disabled={Boolean(busy) || readOnlySession}
+                      disabled={Boolean(operation) || readOnlySession}
                       onClick={() =>
                         void manageQueuedMessage(
                           queueRecall.requestId,
@@ -6252,13 +6395,13 @@ export function AgentPage({
                   paused={snapshot?.queuePaused}
                   canSteer={canSteerQueuedMessage}
                   busyId={
-                    busy === "queue-now" && busySessionId === sessionId
-                      ? queueBusyId
+                    operation?.kind === "queue-now"
+                      ? operation.requestId
                       : null
                   }
                   disabled={
                     readOnlySession ||
-                    Boolean(busy) ||
+                    Boolean(operation) ||
                     stoppingHere ||
                     uncertainHere
                   }
@@ -6397,14 +6540,14 @@ export function AgentPage({
                         models={catalog.models}
                         disabled={
                           configurationReadOnly ||
-                          Boolean(busy) ||
+                          Boolean(operation) ||
                           !snapshot ||
                           uncertainHere
                         }
                         value={displayedModelId}
                         onOpenChannels={onOpenChannels}
                         onRefresh={() => void refreshCatalog()}
-                        refreshDisabled={Boolean(busy) || working}
+                        refreshDisabled={catalogRefreshDisabled}
                         excludedSources={catalog.excludedSources}
                         notice={
                           catalogUpdate > catalog.revision
@@ -6451,7 +6594,7 @@ export function AgentPage({
                           contextValue={selectedSession?.contextLimit}
                           disabled={
                             configurationReadOnly ||
-                            Boolean(busy) ||
+                            Boolean(operation) ||
                             !snapshot ||
                             uncertainHere ||
                             !displayedModel
@@ -6471,7 +6614,7 @@ export function AgentPage({
                           }
                           disabled={
                             configurationReadOnly ||
-                            Boolean(busy) ||
+                            Boolean(operation) ||
                             !snapshot ||
                             uncertainHere ||
                             !displayedModel
@@ -6491,7 +6634,7 @@ export function AgentPage({
                           disabled={
                             readOnlySession ||
                             workerPermissionLocked ||
-                            Boolean(busy) ||
+                            Boolean(operation) ||
                             !snapshot ||
                             uncertainHere
                           }
@@ -6706,7 +6849,9 @@ export function AgentPage({
                   {...props}
                   path={target.path}
                   line={target.line}
-                  onNavigate={(path) => navigatePreview(owner, path)}
+                  onNavigate={(path, line) =>
+                    navigatePreview(owner, path, line)
+                  }
                 />
               )}
             </div>
@@ -6776,7 +6921,13 @@ export function AgentPage({
                 style={{ gridColumn: column, gridRow: 2 }}
               >
                 {tab === "files" ? (
-                  <AgentProjectFilesPanel {...props} onOpenFile={openPreview} />
+                  <AgentProjectFilesPanel
+                    {...props}
+                    onOpenFile={openPreview}
+                    onChooseFile={
+                      workspace.remote ? undefined : choosePreviewFile
+                    }
+                  />
                 ) : (
                   <Suspense
                     fallback={<p className="wb-dock-guide">正在加载终端…</p>}

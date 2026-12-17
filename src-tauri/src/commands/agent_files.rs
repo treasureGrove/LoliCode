@@ -11,6 +11,7 @@ use tauri_plugin_opener::OpenerExt;
 
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_TEXT_BYTES: usize = 2 * 1024 * 1024;
+const MAX_HTML_DEPENDENCY_BYTES: u64 = 4 * 1024 * 1024;
 
 /// Open a selected agent project directory in the system file manager.
 #[tauri::command]
@@ -81,6 +82,46 @@ pub(crate) fn resolve(project: &Path, value: &str) -> Result<(PathBuf, PathBuf),
     Ok((root, path))
 }
 
+fn local_candidate(project: &Path, value: &str) -> Result<PathBuf, String> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) || value.contains("://") {
+        return Err("请选择有效的文件或文件夹路径".into());
+    }
+    if value == "~" || value.starts_with("~/") || (cfg!(windows) && value.starts_with(r"~\")) {
+        let home = dirs::home_dir().ok_or("无法定位用户目录")?;
+        return Ok(if value == "~" {
+            home
+        } else {
+            home.join(value[2..].trim_start_matches(['/', '\\']))
+        });
+    }
+    let path = Path::new(value);
+    Ok(if path.is_absolute() {
+        path.to_owned()
+    } else {
+        project.join(path)
+    })
+}
+
+pub(crate) fn resolve_local_path(project: &Path, value: &str) -> Result<PathBuf, String> {
+    local_candidate(project, value)?
+        .canonicalize()
+        .map_err(|_| "文件不存在或无法访问；已删除的文件可从差异中查看".into())
+}
+
+pub(crate) fn compatible_path(path: &Path) -> String {
+    let name = path.to_string_lossy();
+    #[cfg(windows)]
+    {
+        if let Some(tail) = name.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{tail}");
+        }
+        if let Some(tail) = name.strip_prefix(r"\\?\") {
+            return tail.to_owned();
+        }
+    }
+    name.into_owned()
+}
+
 // Verify the opened handle too, so replacing a symlink between resolution and
 // opening cannot cause a preview to return bytes from outside the project.
 #[cfg(windows)]
@@ -127,9 +168,25 @@ fn opened_path(file: &File) -> Result<PathBuf, String> {
 
 pub(crate) fn read_preview(project: &Path, value: &str) -> Result<AgentFilePreview, String> {
     let (root, path) = resolve(project, value)?;
-    let (relative, bytes, size) = read_checked_file(&root, &path)?;
+    let (relative, bytes, size) = read_checked_file(&root, &path, MAX_BYTES)?;
     preview_bytes(
         &relative.to_string_lossy().replace('\\', "/"),
+        bytes,
+        size,
+        false,
+    )
+}
+
+fn read_local_preview(project: &Path, value: &str) -> Result<AgentFilePreview, String> {
+    let path = resolve_local_path(project, value)?;
+    let (bytes, size) = read_file_at(&path, MAX_BYTES)?;
+    let display = project
+        .canonicalize()
+        .ok()
+        .and_then(|root| path.strip_prefix(root).ok().map(Path::to_owned))
+        .unwrap_or(path);
+    preview_bytes(
+        &compatible_path(&display).replace('\\', "/"),
         bytes,
         size,
         false,
@@ -144,34 +201,54 @@ pub(crate) fn read_canonical_scoped_file(
     if root != resolved_root {
         return Err("文件读取范围已变化，请重新选择".into());
     }
-    read_checked_file(root, &path)
+    read_checked_file(root, &path, MAX_BYTES)
 }
 
-fn read_checked_file(root: &Path, path: &Path) -> Result<(PathBuf, Vec<u8>, u64), String> {
-    let mut file = File::open(path).map_err(|_| "文件无法读取")?;
-    if !opened_path(&file)?.starts_with(root) {
-        return Err("文件读取范围已变化，请重新选择".into());
-    }
-    let metadata = file.metadata().map_err(|_| "无法读取文件信息")?;
-    if !metadata.is_file() {
-        return Err("请选择文件；文件夹可以在文件管理器中打开".into());
-    }
-    if metadata.len() > MAX_BYTES {
-        return Err("预览最大支持 10 MB，请打开文件或所在文件夹查看".into());
-    }
-    let mut bytes = Vec::with_capacity(metadata.len() as usize);
-    (&mut file)
-        .take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "文件读取失败")?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err("文件超过预览大小限制".into());
-    }
+fn read_checked_file(
+    root: &Path,
+    path: &Path,
+    max_bytes: u64,
+) -> Result<(PathBuf, Vec<u8>, u64), String> {
     let relative = path
         .strip_prefix(root)
         .map_err(|_| "文件读取范围已变化，请重新选择")?
         .to_owned();
-    Ok((relative, bytes, metadata.len()))
+    let (bytes, size) = read_file_at(path, max_bytes)?;
+    Ok((relative, bytes, size))
+}
+
+fn open_canonical_file(path: &Path) -> Result<File, String> {
+    if !path.is_file() {
+        return Err("请选择普通文件".into());
+    }
+    let file = File::open(path).map_err(|_| "文件无法读取")?;
+    if opened_path(&file)? != path {
+        return Err("文件路径在读取时已变化，请重新选择".into());
+    }
+    Ok(file)
+}
+
+fn read_file_at(path: &Path, max_bytes: u64) -> Result<(Vec<u8>, u64), String> {
+    let mut file = open_canonical_file(path)?;
+    let metadata = file.metadata().map_err(|_| "无法读取文件信息")?;
+    if !metadata.is_file() {
+        return Err("请选择文件；文件夹可以在文件管理器中打开".into());
+    }
+    if metadata.len() > max_bytes {
+        return Err(format!(
+            "预览最大支持 {} MB，请打开文件或所在文件夹查看",
+            max_bytes / (1024 * 1024)
+        ));
+    }
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    (&mut file)
+        .take(max_bytes + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "文件读取失败")?;
+    if bytes.len() as u64 > max_bytes {
+        return Err("文件超过预览大小限制".into());
+    }
+    Ok((bytes, metadata.len()))
 }
 
 pub(crate) fn preview_bytes(
@@ -249,9 +326,101 @@ pub async fn preview_agent_file(
         let size = bytes.len() as u64;
         return preview_bytes(&path, bytes, size, true);
     }
-    tokio::task::spawn_blocking(move || read_preview(Path::new(&project), &path))
+    tokio::task::spawn_blocking(move || read_local_preview(Path::new(&project), &path))
         .await
         .map_err(|_| "文件预览未完成，请重试".to_string())?
+}
+
+fn read_html_dependency(project: &Path, base_file: &str, path: &str) -> Result<String, String> {
+    let invalid_path = "HTML 依赖须为预览范围内的相对 JS 或 CSS 路径";
+    let relative = Path::new(path);
+    let extension = |path: &Path| path.extension().map(|ext| ext.to_ascii_lowercase());
+    let requested_ext = extension(relative);
+    if path.starts_with('/')
+        || path.contains(['\\', ':'])
+        || path.chars().any(char::is_control)
+        || !requested_ext
+            .as_deref()
+            .is_some_and(|ext| ext == "js" || ext == "css")
+    {
+        return Err(invalid_path.into());
+    }
+    let base = resolve_local_path(project, base_file)?;
+    if !base.is_file()
+        || !extension(&base)
+            .as_deref()
+            .is_some_and(|ext| ext == "html" || ext == "htm")
+    {
+        return Err("请选择要运行的 HTML 文件".into());
+    }
+    let parent = base.parent().ok_or(invalid_path)?;
+    let root = project
+        .canonicalize()
+        .ok()
+        .filter(|root| base.starts_with(root))
+        .unwrap_or_else(|| parent.to_owned());
+    let target = parent
+        .join(relative)
+        .canonicalize()
+        .map_err(|_| format!("无法读取 HTML 依赖：{path}"))?;
+    if !target.starts_with(&root) || extension(&target) != requested_ext {
+        return Err(invalid_path.into());
+    }
+    let (_, bytes, _) = read_checked_file(&root, &target, MAX_HTML_DEPENDENCY_BYTES)?;
+    String::from_utf8(bytes)
+        .map(|text| text.trim_start_matches('\u{feff}').to_owned())
+        .map_err(|_| format!("HTML 依赖不是 UTF-8 文件：{path}"))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub(crate) async fn read_agent_html_dependency(
+    app: AppHandle,
+    session_id: String,
+    base_file: String,
+    path: String,
+) -> Result<String, String> {
+    let root = super::agent_dispatch::session_file_root(&app, &session_id).await?;
+    let remote = app
+        .state::<crate::services::inprocess_agent::InprocessAgentState>()
+        .remote_projects(&app.state::<crate::store::AppState>())
+        .await;
+    if remote.owns(Path::new(&root)) {
+        return Err("远程文件使用静态 HTML 预览".into());
+    }
+    tokio::task::spawn_blocking(move || read_html_dependency(Path::new(&root), &base_file, &path))
+        .await
+        .map_err(|_| "HTML 依赖读取未完成，请重试".to_owned())?
+}
+
+pub(crate) fn html_preview_frame_response(
+    request: tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<&'static [u8]> {
+    use tauri::http::{header, Method, Response, StatusCode};
+
+    if request.method() != Method::GET || request.uri().path() != "/document" {
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(&[][..])
+            .expect("valid empty response");
+    }
+    // A document created directly from the renderer's blob: URL would inherit
+    // its CSP. Only this separate, opaque frame can execute the document scripts.
+    Response::builder()
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::REFERRER_POLICY, "no-referrer")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            concat!(
+                "sandbox allow-scripts; default-src 'none'; ",
+                "script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https:; ",
+                "style-src 'unsafe-inline' blob: https:; img-src data: blob: https:; ",
+                "font-src data: blob: https:; media-src data: blob: https:; ",
+                "worker-src blob:; connect-src https:; form-action 'none'"
+            ),
+        )
+        .body(&include_bytes!("agent_html_preview.html")[..])
+        .expect("valid HTML preview frame response")
 }
 
 const MAX_DIRECTORY_ENTRIES: usize = 2_000;
@@ -518,14 +687,8 @@ fn text_editor(path: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let name = path.to_string_lossy();
-        let compatible = if let Some(tail) = name.strip_prefix(r"\\?\UNC\") {
-            format!(r"\\{tail}")
-        } else {
-            name.strip_prefix(r"\\?\").unwrap_or(&name).to_string()
-        };
         std::process::Command::new("notepad.exe")
-            .arg(compatible)
+            .arg(compatible_path(path))
             .creation_flags(0x08000000)
             .spawn()
             .map_err(|_| "无法打开文本编辑器，请打开所在文件夹选择编辑器")?;
@@ -576,8 +739,13 @@ pub async fn open_agent_path(
                 .into(),
         );
     }
-    let (root, target) = resolve_action(Path::new(&project), &path, &action)?;
-    if action == "directory" || target.is_dir() {
+    let reveal_directory = action == "directory";
+    let target = tokio::task::spawn_blocking(move || {
+        resolve_action(Path::new(&project), &path, reveal_directory)
+    })
+    .await
+    .map_err(|_| "无法解析文件路径")??;
+    if reveal_directory || target.is_dir() {
         let directory = if target.is_dir() {
             target.as_path()
         } else {
@@ -585,18 +753,18 @@ pub async fn open_agent_path(
         };
         return app
             .opener()
-            .open_path(directory.to_string_lossy().to_string(), None::<String>)
+            .open_path(directory.to_string_lossy().into_owned(), None::<String>)
             .map_err(|_| "无法打开文件夹".into());
     }
     let external_viewer = tokio::task::spawn_blocking({
         let target = target.clone();
-        move || safe_viewer(&root, &target)
+        move || safe_viewer(&target)
     })
     .await
     .map_err(|_| "无法验证文件类型")??;
     if external_viewer {
         app.opener()
-            .open_path(target.to_string_lossy().to_string(), None::<String>)
+            .open_path(target.to_string_lossy().into_owned(), None::<String>)
             .map_err(|_| "无法打开文件".into())
     } else {
         // Source scripts go to a text editor; never run a shell/file association.
@@ -604,33 +772,27 @@ pub async fn open_agent_path(
     }
 }
 
-fn resolve_action(project: &Path, value: &str, action: &str) -> Result<(PathBuf, PathBuf), String> {
-    match resolve(project, value) {
-        Ok(resolved) => Ok(resolved),
-        Err(error)
-            if action == "directory"
-                && !value.trim().is_empty()
-                && !value.contains(['\0', '\n', '\r']) =>
-        {
-            // Deleted generated files still have an existing parent to reveal.
-            let candidate = Path::new(value);
-            let candidate = if candidate.is_absolute() {
-                candidate.to_owned()
-            } else {
-                project.join(candidate)
+fn resolve_action(project: &Path, value: &str, reveal_directory: bool) -> Result<PathBuf, String> {
+    let candidate = local_candidate(project, value)?;
+    candidate
+        .canonicalize()
+        .or_else(|error| {
+            // Deleted files can still be revealed via their existing parent.
+            let Some(parent) = candidate.parent().filter(|_| reveal_directory) else {
+                return Err(error);
             };
-            let parent = candidate.parent().ok_or(error)?;
-            resolve(project, &parent.to_string_lossy())
-        }
-        Err(error) => Err(error),
-    }
+            let parent = parent.canonicalize()?;
+            if parent.is_dir() {
+                Ok(parent)
+            } else {
+                Err(error)
+            }
+        })
+        .map_err(|_| "文件或文件夹不存在或无法访问".into())
 }
 
-fn safe_viewer(root: &Path, path: &Path) -> Result<bool, String> {
-    let mut file = File::open(path).map_err(|_| "无法读取文件类型")?;
-    if !opened_path(&file)?.starts_with(root) {
-        return Err("文件读取范围已变化".into());
-    }
+fn safe_viewer(path: &Path) -> Result<bool, String> {
+    let mut file = open_canonical_file(path)?;
     if !file.metadata().map_err(|_| "无法读取文件信息")?.is_file() {
         return Err("请选择普通文件".into());
     }
@@ -649,6 +811,11 @@ fn safe_viewer(root: &Path, path: &Path) -> Result<bool, String> {
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "avif" | "svg"
     );
     if image_ext && super::agent_images::image_media_type(&bytes).is_some() {
+        return Ok(true);
+    }
+    if (ext == "pdf" && bytes.starts_with(b"%PDF-"))
+        || (matches!(ext.as_str(), "docx" | "xlsx" | "pptx") && bytes.starts_with(b"PK\x03\x04"))
+    {
         return Ok(true);
     }
     // Never let an executable or renamed source script reach its OS association.
@@ -672,6 +839,38 @@ fn safe_viewer(root: &Path, path: &Path) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interactive_html_dependencies_are_complete_utf8_and_project_scoped() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("project");
+        std::fs::create_dir_all(project.join("page")).unwrap();
+        std::fs::write(project.join("page/index.html"), "<canvas></canvas>").unwrap();
+        std::fs::write(project.join("Q 版.js"), "\u{feff}let title = '海螺';").unwrap();
+        std::fs::write(dir.path().join("private.js"), "outside project").unwrap();
+        std::fs::write(project.join("bad.js"), [0xff]).unwrap();
+        File::create(project.join("large.css"))
+            .unwrap()
+            .set_len(MAX_HTML_DEPENDENCY_BYTES + 1)
+            .unwrap();
+        assert_eq!(
+            read_html_dependency(&project, "page/index.html", "../Q 版.js").unwrap(),
+            "let title = '海螺';"
+        );
+        for path in [
+            "../../private.js",
+            "../bad.js",
+            "../large.css",
+            "C:script.js",
+            "/Q 版.js",
+        ] {
+            assert!(
+                read_html_dependency(&project, "page/index.html", path).is_err(),
+                "{path}"
+            );
+        }
+    }
+
     #[test]
     fn remote_previews_require_decodable_rasters_and_preserve_text_without_numbering() {
         let bad_png = b"\x89PNG\r\n\x1a\ntruncated".to_vec();
@@ -737,11 +936,50 @@ mod tests {
         assert!(read_preview(&project, "large.html").is_err());
         assert!(resolve(&project, "https://example.test/private").is_err());
         assert!(resolve(&project, "").is_err());
-        assert!(resolve_action(&project, "deleted.txt", "directory")
-            .unwrap()
-            .1
-            .is_dir());
-        assert!(resolve_action(&project, "../outside-deleted.txt", "directory").is_err());
+        assert_eq!(
+            resolve_action(&project, "deleted.txt", true).unwrap(),
+            project.canonicalize().unwrap()
+        );
+        assert!(read_workspace_directory(&project, "..").is_err());
+    }
+
+    #[test]
+    fn local_preview_and_open_resolve_files_outside_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("project");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir(&project).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        let file = outside.join("说明.txt");
+        std::fs::write(&file, "外部文档").unwrap();
+        for value in [file.to_str().unwrap(), "../outside/说明.txt"] {
+            let preview = read_local_preview(&project, value).unwrap();
+            assert_eq!(preview.content.as_deref(), Some("外部文档"));
+            assert_eq!(preview.name, "说明.txt");
+            assert!(Path::new(&preview.path).is_absolute());
+            assert_eq!(
+                resolve_action(&project, value, false).unwrap(),
+                file.canonicalize().unwrap()
+            );
+        }
+        assert_eq!(
+            resolve_action(&project, "../outside/deleted.txt", true).unwrap(),
+            outside.canonicalize().unwrap()
+        );
+        assert!(resolve_action(&project, "https://example.test/", true).is_err());
+        assert!(read_preview(&project, "../outside/说明.txt").is_err());
+        assert!(read_workspace_directory(&project, outside.to_str().unwrap()).is_err());
+
+        let html = outside.join("index.html");
+        std::fs::write(&html, "<canvas></canvas>").unwrap();
+        std::fs::write(outside.join("style.css"), "body {}").unwrap();
+        std::fs::write(dir.path().join("other.css"), "body {}").unwrap();
+        let preview = read_local_preview(&project, html.to_str().unwrap()).unwrap();
+        assert_eq!(
+            read_html_dependency(&project, &preview.path, "style.css").unwrap(),
+            "body {}"
+        );
+        assert!(read_html_dependency(&project, &preview.path, "../other.css").is_err());
     }
     #[test]
     fn long_text_truncates_only_at_valid_utf8_boundaries_and_html_is_not_truncated() {
@@ -754,19 +992,21 @@ mod tests {
         std::fs::write(dir.path().join("long.html"), &text).unwrap();
         assert!(read_preview(dir.path(), "long.html").is_err());
         let root = dir.path().canonicalize().unwrap();
-        assert!(safe_viewer(&root, &dir.path().join("long.html")).unwrap());
+        assert!(safe_viewer(&root.join("long.html")).unwrap());
         std::fs::write(
             dir.path().join("source.js"),
             "console.log('do not execute')",
         )
         .unwrap();
-        assert!(!safe_viewer(&root, &dir.path().join("source.js")).unwrap());
+        assert!(!safe_viewer(&root.join("source.js")).unwrap());
         std::fs::write(
             dir.path().join("disguised.exe"),
             b"\x89PNG\r\n\x1a\nfixture",
         )
         .unwrap();
-        assert!(safe_viewer(&root, &dir.path().join("disguised.exe")).is_err());
+        assert!(safe_viewer(&root.join("disguised.exe")).is_err());
+        std::fs::write(root.join("report.pdf"), b"%PDF-1.7").unwrap();
+        assert!(safe_viewer(&root.join("report.pdf")).unwrap());
     }
     #[test]
     fn project_junction_or_symlink_cannot_preview_external_content() {
@@ -789,5 +1029,12 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(&outside, project.join("escape")).unwrap();
         assert!(read_preview(&project, "escape/private.txt").is_err());
+        assert_eq!(
+            read_local_preview(&project, "escape/private.txt")
+                .unwrap()
+                .content
+                .as_deref(),
+            Some("secret")
+        );
     }
 }

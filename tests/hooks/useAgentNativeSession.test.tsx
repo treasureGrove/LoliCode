@@ -1215,6 +1215,48 @@ it("keeps a cold false result as static history without polling or prompting", a
   expect(agentApi.stopSessionNative).not.toHaveBeenCalled();
 });
 
+it("retries an interrupted history read before reporting a failure", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(agentApi.readSessionNative)
+      .mockRejectedValueOnce("会话记录读取失败，请重试")
+      .mockResolvedValueOnce(response([event(0)]));
+    const { result } = renderHook(() => useAgentNativeSession("lc:first"));
+    await act(async () => {});
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(result.current.events).toEqual([event(0)]);
+    expect(result.current.error).toBeNull();
+    expect(agentApi.readSessionNative).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("recovers committed records when the live carrier closes mid-turn", async () => {
+  vi.mocked(agentApi.readSessionNative)
+    .mockResolvedValueOnce(response([event(0)]))
+    .mockResolvedValueOnce(response([event(0), event(1), event(2)]));
+  const subscriptions = liveSubscriptions();
+  const { result } = renderHook(() => useAgentNativeSession("lc:first"));
+  await act(async () => {});
+  act(() => {
+    subscriptions[0].send(snapshot("lc:first", [event(0)]));
+    subscriptions[0].send({ type: "event", event: event(1) });
+    subscriptions[0].error("原生会话实时连接已结束，请手动重新连接");
+  });
+  expect(result.current.events.map(({ seq }) => seq)).toEqual([0, 1]);
+  expect(result.current.error).toBeNull();
+  await act(async () => {});
+  expect(result.current.events.map(({ seq }) => seq)).toEqual([0, 1, 2]);
+  expect(subscriptions).toHaveLength(2);
+  await act(async () => subscriptions[1].error("Harness 进程已断开"));
+  expect(result.current.realtime).toBe("failed");
+  expect(result.current.events.map(({ seq }) => seq)).toEqual([0, 1, 2]);
+  expect(agentApi.readSessionNative).toHaveBeenCalledTimes(2);
+});
+
 it("rejects a snapshot for another session before replacing the existing history", async () => {
   vi.mocked(agentApi.readSessionNative).mockResolvedValue(
     response([event(0)], false, 0),

@@ -140,9 +140,16 @@ export async function verifySessionExport(fixture, { check, configureFixtureChan
       "The root export mixed in another conversation's history");
 
     const childMarkdown = await readMarkdown(saved.workerId);
-    check(typeof childMarkdown === "string" && childMarkdown.includes(config.workerPrompt) &&
+    // rc.1 exports human messages and completed replies. A delegated prompt
+    // belongs in the native transcript as an Agent relay, not as a human turn.
+    check(typeof childMarkdown === "string" && !childMarkdown.includes(config.workerPrompt) &&
       childMarkdown.includes(config.workerAnswer) && !childMarkdown.includes(oldestAnswer),
-    "Native child export did not retain its own prompt and reply");
+    "Native child export lost its reply or misattributed an Agent relay");
+    const child = await invoke("read_agent_session_native", { sessionId: saved.workerId, maxMessages: 8 });
+    check(child.page.records.some(({ event }) => event.type === "user/message" &&
+      event.data.source?.kind === "agent-message" &&
+      event.data.content.some((part) => part.type === "text" && part.text.includes(config.workerPrompt))),
+    "The original delegated prompt is missing from the native worker transcript");
     verifySource(childMarkdown, saved.workerId);
     check(reads().length === 1, "The direct child export should not be recorded as a menu action");
 

@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-14T18:04:10.244Z",
+  "version": "0.3.0-rc.2",
+  "tag": "dsh-v0.3.0-rc.2",
+  "commit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+  "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2",
+  "publishedAt": "2026-12-14T08:36:36Z",
+  "compareFrom": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+  "comparison": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.1...dsh-v0.3.0-rc.2",
+    "ahead": 68,
+    "behind": 0,
+    "scope": "RC.1 to RC.2 release notes, pinned package sources, SDK and desktop behavior. GitHub file list capped at 300. No claims about master-only changes."
+  },
+  "superagentReference": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+  "eligible": true,
+  "adopted": true,
+  "fullParity": false,
+  "promotionStatus": "local-dev-candidate",
+  "officialArtifactIntegrityVerified": true,
+  "npm": {
+    "registry": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.3.0-rc.2",
+    "integrity": "sha512-BJ0uIr5IzKTt3ngON6wwzl1SNTTmU4PMFmPO3lpaxOGgfk7Mrk765Xie+Wptmm7lK9wWVs004+iVaTmuPkAM/A==",
+    "importerRegistry": "https://registry.npmjs.org/@deepseek-ai%2fdsh-deepseek-chat-import/0.3.0-rc.2",
+    "importerIntegrity": "sha512-aoqM/a68nhvwLcFzuT08fvltSuHK58CJ5Ot2HCI4dRQVfSWb68R5549vXi34wYAHCemTwBFes5lXkxdD616OTg==",
+    "node": "^24.22.3 || >=26.13.1",
+    "metadataOnly": false,
+    "verifiedInstalledOfficialArchives": 389
+  },
+  "capabilities": [
+    {
+      "capability": "Computer Use 内置开关",
+      "status": "host-wired-windows-verified",
+      "entry": [
+        "src-tauri/src/services/harness_plugins.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_prepare.rs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "src/features/agent/HarnessPluginDetails.tsx",
+        "src/features/agent/AgentDeepSeekMarketplacePanel.tsx",
+        "src/features/agent/AgentExtensionsPanel.tsx"
+      ],
+      "acceptance": "隔离的 Windows 桌面执行 --cua-settings，确认默认关闭、启用、重启、关闭、再次重启。运行 host-operations.test.mjs 的 Computer Use 用例核对模型工具列表、审批拒绝、完整权限下的无操作调用、计划及子任务。仅限主动启用的本地交互，远程、自动化和仅工作区权限不加载该插件。",
+      "source": "@deepseek-ai/dsh-web-app/cua.patch.yml + @deepseek-ai/dsh-cua",
+      "limits": "未操控真实应用，未实测 macOS。应用访问仍需上游授权。"
+    },
+    {
+      "capability": "npm 分发的 Computer Use 辅助程序签名",
+      "status": "inherited-verified-win-x64",
+      "entry": [
+        "scripts/build/prepare-lolicode-harness-runtime.mjs",
+        "packages/lolicode-harness-runtime/package-lock.json"
+      ],
+      "acceptance": "在 Windows 对内置运行时及安装目录的辅助程序运行 Get-AuthenticodeSignature 和 Get-FileHash。签名状态均为 Valid，文件 SHA-256 一致。",
+      "source": "@deepseek-ai/dsh-cua-windows/native/bin/win-x64/dsh-cua-windows.exe",
+      "signer": "Hangzhou DeepSeek Artificial Intelligence Co., Ltd.",
+      "sha256": "88ec116ee1d9a4d8690d9acc09cd06139d38810412daafa489598313398836c1"
+    },
+    {
+      "capability": "旧 profile 的 agents 配置兼容",
+      "source": "fa95a067ea9f485d84d287ad4ca09f4b22da0fe5",
+      "status": "inherited-sdk-verified",
+      "entry": [
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/tests/host-operations.test.mjs"
+      ],
+      "acceptance": "运行 legacy agent-loop 和 root and worker histories 用例。非空旧 agents 告警一次，空数组无告警。rc.1 主会话和子任务冷读不改文件，均能恢复续聊。未据此关闭 #26。"
+    },
+    {
+      "capability": "会话面板折叠状态",
+      "source": "93d10e07da45aa366e126eaae601288d63c67aec",
+      "status": "host-equivalent-tested",
+      "entry": [
+        "src/features/agent/AgentTaskActivities.tsx",
+        "src/features/agent/AgentTaskProgress.tsx",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "运行 AgentTaskProgress.test.tsx 和 AgentPage.test.tsx。单组展开不连带其他组，切换会话不串状态，保留子代理打开、任务跳转和停止入口。对当前已加载的原生任务事件分组。"
+    },
+    {
+      "capability": "cua-mcp 官方配置模板",
+      "status": "host-wired-stdio-verified",
+      "entry": [
+        "src-tauri/src/services/harness_plugins.rs",
+        "src/features/agent/HarnessPluginDetails.tsx",
+        "packages/lolicode-harness-runtime/tests/host-operations.test.mjs"
+      ],
+      "acceptance": "--cua-settings 验证独立工作目录、workspace-write、elicit 与导出按钮。AgentDeepSeekMarketplacePanel.test.tsx 模拟复制及失败重试。SDK 实测 stdio 初始化和三项工具枚举。未启动外部客户端。",
+      "source": "@deepseek-ai/dsh-cua-mcp / dsh --profile cua-mcp"
+    }
+  ],
+  "productSync": {
+    "performed": true,
+    "changedFiles": [
+      "THIRD_PARTY_NOTICES.md",
+      "packages/lolicode-harness-runtime/README.md",
+      "packages/lolicode-harness-runtime/package-lock.json",
+      "packages/lolicode-harness-runtime/package.json",
+      "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+      "packages/lolicode-harness-runtime/tests/host-operations.test.mjs",
+      "scripts/build/prepare-lolicode-harness-runtime.mjs",
+      "scripts/tests/harness-desktop-acceptance.mjs",
+      "scripts/tests/harness-desktop-renderer.mjs",
+      "scripts/tests/harness-desktop-warm.mjs",
+      "scripts/tests/harness-desktop-warm.test.mjs",
+      "src-tauri/src/services/harness_desktop.rs",
+      "src-tauri/src/services/harness_plugins.rs",
+      "src-tauri/src/services/harness_prepare.rs",
+      "src/app/shell/unified-sidebar.css",
+      "src/components/motion/useWorkspaceEntryMotion.ts",
+      "src/features/agent/AgentDeepSeekMarketplacePanel.tsx",
+      "src/features/agent/AgentExtensionsPanel.tsx",
+      "src/features/agent/AgentNativeTranscript.tsx",
+      "src/features/agent/AgentPage.tsx",
+      "src/features/agent/AgentTaskProgress.tsx",
+      "src/features/agent/lolicode-workbench.css",
+      "src/types/agent.ts",
+      "tests/components/AgentDeepSeekMarketplacePanel.test.tsx",
+      "tests/components/AgentExtensionsPanel.test.tsx",
+      "tests/components/AgentNativeTranscript.test.tsx",
+      "tests/components/AgentPage.test.tsx",
+      "tests/components/AgentTaskProgress.test.tsx",
+      "src/features/agent/AgentTaskActivities.tsx",
+      "src/features/agent/HarnessPluginDetails.tsx"
+    ],
+    "branch": "dev",
+    "at": "2026-12-15T04:26:38.864Z",
+    "version": "0.3.0-rc.2",
+    "upstreamCommit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+    "head": "712a8a058d596b205f7c93f8c7d3d7f3213f5b38",
+    "sourceFingerprint": "27ede7ba8523ae56d337f8952745b9eadb14c088fb09ce4e4a25f136dd933d56",
+    "manifest": "D:/lc-rc2-1215/sync-plan.json"
+  },
+  "manualDevelopmentIteration": {
+    "checkedAt": "2026-12-15T04:21:42.6801261Z",
+    "completedAt": "2026-12-15T04:26:38.864Z",
+    "branch": "dev",
+    "head": "712a8a058d596b205f7c93f8c7d3d7f3213f5b38",
+    "priorVersion": "0.3.0-rc.1",
+    "version": "0.3.0-rc.2",
+    "upstreamCommit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+    "superagentHead": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+    "sourceFingerprint": "27ede7ba8523ae56d337f8952745b9eadb14c088fb09ce4e4a25f136dd933d56",
+    "node": "24.22.3",
+    "developmentBuild": "DEV-20261215-121722",
+    "tests": {
+      "sdk": 66,
+      "sdk-dev": 66,
+      "contracts": 71,
+      "rust": 78,
+      "vitest": 1385,
+      "typecheck": true,
+      "windows": [
+        "full",
+        "cua-settings",
+        "product-zip",
+        "ordinary-subagents",
+        "background-jobs",
+        "native-modes",
+        "dock-tools",
+        "model-refusal",
+        "session-export",
+        "reasoning-translation",
+        "permissions",
+        "switching",
+        "output-links",
+        "compact",
+        "titles",
+        "warm-session"
+      ],
+      "desktopPhases": 32,
+      "switching": {
+        "sessionSwitches": 15,
+        "modeSwitches": 16,
+        "checks": 25
+      },
+      "provider": "Isolated loopback model and synthetic data. No real app control or clipboard writes."
+    },
+    "evidenceDirectory": "D:/lc-rc2-1215/",
+    "scope": "Manual local Windows development update. Existing edits preserved. No push, release or changes to scheduled builds.",
+    "fullParity": false
+  },
+  "manualFollowUp": {
+    "observedOn": "2026-12-15",
+    "cuaMcp": "独立 stdio 服务已返回 API 文档，执行绑定类型检查并重置成功。服务提示此主机只提供部分文件沙箱隔离，未测试真实应用控制。",
+    "evidence": "D:/lc-rc2-1215/cua-check-VjoTIr/protocol-result.json",
+    "onDemandPluginGap": "官方 Codex 子智能体仍为 0.2.2-rc.5，已安装详情只列出旧版。dsh_marketplace.rs 区分目标和已安装版本，AgentDeepSeekMarketplacePanel.tsx 的按需卡片缺少升级操作。待手动验证升级后能否保留启用状态并正常委派。",
+    "source": "https://github.com/deepseek-ai/deepseek-harness/blob/3c8592f5417a5cb74e52832ac656260f3a3b58ee/packages/subagent/subagent-codex/package.json"
+  },
+  "additionalChecks": [
+    "--compact 原生压缩回执及续聊，不重复显示发送气泡。",
+    "--warm-session 按进程身份和请求记录确认取消后旧进程退出，允许新的空闲预热进程。",
+    "--switching 验证侧边栏状态、同名工作区路径后缀、历史等待态与首帧绘制。"
+  ]
+}

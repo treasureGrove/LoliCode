@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import {
   appendFile,
   mkdir,
@@ -17,10 +17,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { finished } from "node:stream/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer as createViteServer } from "vite";
 import { readFixtureSdkProcesses, readFixtureSdkProcessesAsync } from "./harness-desktop-processes.mjs";
 import { warmRequestPrompt } from "./harness-desktop-warm.mjs";
@@ -45,6 +46,7 @@ const titlesOnly = process.argv.includes("--titles");
 const warmSessionOnly = process.argv.includes("--warm-session");
 const ordinarySubagentsOnly = process.argv.includes("--ordinary-subagents");
 const reasoningTranslationOnly = process.argv.includes("--reasoning-translation");
+const cuaSettingsOnly = process.argv.includes("--cua-settings");
 const modelRefusalOnly = process.argv.includes("--model-refusal");
 const modelRefusal = {
   prompt: "HARNESS_DESKTOP_MESSAGES_REFUSAL",
@@ -547,6 +549,7 @@ const modelServer = createServer(async (request, response) => {
       return;
     }
     assert.equal(request.method, "POST", `Unexpected fixture model request ${request.method} ${request.url}`);
+    assert.ok(!cuaSettingsOnly, "Changing Computer Use settings must not call a model");
     assert.equal(request.url, modelRefusalOnly ? "/v1/messages" : "/v1/chat/completions");
     assert.equal(request.headers.authorization, `Bearer ${fixtureKey}`);
     const body = JSON.parse(await readBody(request));
@@ -813,13 +816,14 @@ const modelServer = createServer(async (request, response) => {
     }
     if (compactOnly) {
       assert.ok(!userMessages.includes('"/compact"'), "The model received the command as ordinary user text");
-      if (userMessages.includes("Do NOT mention this summarization request")) {
-        assert.ok(userMessages.includes(compact.original));
+      const last = body.messages.at(-1);
+      if (last?.role === "user" && JSON.stringify(last.content).includes("CONTEXT CHECKPOINT COMPACTION")) {
+        assert.ok(allMessages.includes(compact.original));
         observed.nativeCompactionSummary = true;
         reply(response, { content: compact.summary }, "stop");
       } else if (userMessages.includes(compact.followup)) {
         assert.ok(allMessages.includes("<compacted-summary>") && allMessages.includes(compact.summary));
-        assert.ok(!userMessages.includes(compact.original));
+        assert.ok(!allMessages.includes(compact.original));
         observed.nativeCompactionResume = true;
         reply(response, { content: compact.answer }, "stop");
       } else {
@@ -1394,6 +1398,87 @@ async function sessionExportJournal() {
   ]));
 }
 
+async function seedSavedReasoningTranslations(sessionId) {
+  assert.match(sessionId, /^lc:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u);
+  assert.deepEqual(readFixtureSdkProcesses(profile), [], "The previous desktop still owns the Session");
+  const sdkId = sessionId.slice(3);
+  const root = path.join(profile, "agent", "harness-desktop", sdkId, "home", "sessions");
+  const bundled = path.join(path.dirname(executable), "agent", "harness-runtime");
+  const runtime = existsSync(path.join(bundled, "runtime-manifest.json"))
+    ? bundled : path.join(repository, "src-tauri", "resources", "agent", "harness-runtime");
+  const resolveRuntime = createRequire(path.join(runtime, "package.json"));
+  const modules = await Promise.all([
+    "@deepseek-ai/cordis",
+    "@deepseek-ai/dsh-session-store",
+    "@deepseek-ai/dsh-session-data-persisted",
+    "@deepseek-ai/dsh-session-persistence-jsonl",
+    "@deepseek-ai/dsh-experimental-translator",
+  ].map((specifier) => import(pathToFileURL(resolveRuntime.resolve(specifier)).href)));
+  const [{ Context }, { default: SessionStore }, { default: SessionData }, persistence, { default: Translator }] = modules;
+  const saved = {
+    sessionId,
+    first: "隔離驗收歷史快取：這是從既有會話精確讀回的第一段繁體譯文。",
+    second: "隔離驗收歷史快取：這是從既有會話精確讀回的第二段繁體譯文。",
+  };
+  const translations = new Map([
+    [reasoningTranslation.first, saved.first],
+    [reasoningTranslation.second, saved.second],
+  ]);
+  const context = new Context();
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  let journal, data, detach;
+  try {
+    await context.plugin(SessionStore).await();
+    await context.plugin(persistence, { root, compression: "zstd" }).await();
+    await context.plugin(SessionData).await();
+    // The persisted SessionData service owns restoration and journal repair.
+    data = await context.sessionData.open(sdkId, { mode: "write" });
+    const restored = context.sessions.prepare(data, { mode: "restore" });
+    assert.ok(restored.seq > 2, "The fixture must seed its actual Session journal");
+    await data.flush();
+    detach = context.sessions.enter(restored);
+    context.sessions.announce(restored);
+    journal = (await context.sessionPersistence.stat(sdkId)).location.path;
+    assert.ok(path.relative(root, journal).split(path.sep).length === 3);
+
+    // Keep the exact public recipe identity for the app's cold reader. The only
+    // allowed seed responses come from these synthetic fragments, without HTTP.
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), "https://translate.googleapis.com/translate_a/single");
+      assert.equal(init.method, "POST");
+      assert.equal(init.credentials, "omit");
+      const form = new URLSearchParams(init.body);
+      assert.equal(form.get("tl"), "zh-TW");
+      const fragment = form.get("q");
+      assert.ok(translations.has(fragment));
+      requests.push(fragment);
+      return Response.json([[[translations.get(fragment), fragment]], null, "en"]);
+    };
+    await context.plugin(Translator, Translator.Config({})).await();
+    const { translator } = context;
+    for (const [fragment, expected] of translations) {
+      const request = translator.resolve({ sessionId: sdkId, text: fragment, targetLanguage: "zh-TW", provider: "google" });
+      assert.equal(await translator.translate(request), expected);
+    }
+    assert.deepEqual(requests, [...translations.keys()]);
+  } catch (error) {
+    if (error instanceof SuppressedError) {
+      console.error("Fixture translation write and disposal failed", error.suppressed, error.error);
+    }
+    throw error;
+  } finally {
+    globalThis.fetch = originalFetch;
+    try {
+      detach?.();
+      await data?.close();
+    } finally {
+      await context.fiber.dispose();
+    }
+  }
+  return { saved, journal, bytes: await readFile(journal) };
+}
+
 const vitePlugin = {
   name: "lolicode-harness-desktop-acceptance",
   enforce: "pre",
@@ -1426,7 +1511,7 @@ const vitePlugin = {
         "      activeAttempt: node.closest('[data-native-attempt]')?.getAttribute('data-native-attempt'),",
         "      committedEvent: node.closest('[data-native-event-seq]')?.getAttribute('data-native-event-seq'),",
         "    }));",
-        '    const request = { text: args?.text, provider: args?.provider, targetLanguage: args?.targetLanguage, id: args?.requestId, tree, translation: undefined as string | undefined, status: "pending", cancelRequested: false, cancelAccepted: false };',
+        '    const request = { text: args?.text, provider: args?.provider, targetLanguage: args?.targetLanguage, id: args?.requestId, sessionId: args?.sessionId, tree, translation: undefined as string | undefined, status: "pending", cancelRequested: false, cancelAccepted: false };',
         "    (globalThis.__fixtureReasoningTranslationRequests ??= []).push(request);",
         "    const task = nativeInvoke<T>(command, args, options);",
         '    void task.then((result) => { request.translation = String(result); request.status = "completed"; }, (error) => {',
@@ -1451,10 +1536,12 @@ const vitePlugin = {
     if (!sessionExportOnly) return;
     if (!file.endsWith("/src/lib/clipboard.ts") && !file.endsWith("/src/lib/api/agent.ts"))
       return;
-    const nativeImport = 'import { invoke } from "@tauri-apps/api/core";';
+    const nativeImport = file.endsWith("/src/lib/api/agent.ts")
+      ? 'import { Channel, invoke } from "@tauri-apps/api/core";'
+      : 'import { invoke } from "@tauri-apps/api/core";';
     assert.ok(source.includes(nativeImport), "Cannot safely observe the session export IPC");
     return source.replace(nativeImport, [
-      'import { invoke as nativeInvoke } from "@tauri-apps/api/core";',
+      nativeImport.replace("invoke }", "invoke as nativeInvoke }"),
       "function invoke(command: string, args?: Record<string, unknown>, options?: Parameters<typeof nativeInvoke>[2]) {",
       '  if (command === "copy_text_to_clipboard") {',
       "    (globalThis.__fixtureSessionExportClipboard ??= []).push(args?.text);",
@@ -1467,7 +1554,10 @@ const vitePlugin = {
       "}",
     ].join("\n"));
   },
-  transformIndexHtml() {
+  transformIndexHtml(_html, context) {
+    // The hidden assistance worker shares index.html but has no Agent UI.
+    const page = new URL(context.originalUrl ?? context.path, "http://127.0.0.1");
+    if (page.searchParams.get("remoteAssistanceHost") === "1") return [];
     return [
       ...(switchingReducedMotion ? [{
         tag: "script",
@@ -1917,7 +2007,7 @@ try {
     }),
   );
   console.log(`Isolated desktop acceptance reports: ${reportPath}`);
-  if (!ordinarySubagentsOnly && !permissionsOnly && !outputLinksOnly && !compactOnly && !backgroundJobsOnly && !dockToolsOnly && !nativeModesOnly && !switchingOnly && !sessionExportOnly && !titlesOnly && !warmSessionOnly && !reasoningTranslationOnly && !modelRefusalOnly) {
+  if (!cuaSettingsOnly && !ordinarySubagentsOnly && !permissionsOnly && !outputLinksOnly && !compactOnly && !backgroundJobsOnly && !dockToolsOnly && !nativeModesOnly && !switchingOnly && !sessionExportOnly && !titlesOnly && !warmSessionOnly && !reasoningTranslationOnly && !modelRefusalOnly) {
     const first = await launch(env, "initial");
     assert.equal(first.sendScrollFollow, true);
     assert.ok(observed.image && observed.approved && observed.rejected);
@@ -1956,7 +2046,21 @@ try {
     await assert.rejects(readFile(path.join(project, "manual-worker.txt")), { code: "ENOENT" });
     for (const [file, contents] of legacyFiles) assert.equal(await readFile(file, "utf8"), contents);
   }
-  if (modelRefusalOnly) {
+  if (cuaSettingsOnly) {
+    for (const [phase, initial, final] of [
+      ["cua-settings", false, true],
+      ["cua-settings-enabled", true, false],
+      ["cua-settings-disabled", false, false],
+    ]) {
+      const result = await launch(env, phase);
+      assert.equal(result.initial, initial);
+      assert.equal(result.final, final);
+      assert.equal(result.toggled, initial !== final);
+      assert.ok(result.hidden);
+      const settings = JSON.parse(await readFile(path.join(profile, "agent", "harness-plugins.json"), "utf8"));
+      assert.equal(settings.enabled.includes("cua"), final);
+    }
+  } else if (modelRefusalOnly) {
     const result = await launch(env, "model-refusal");
     assert.ok(result.refusalReported && result.partialAttemptRetained &&
       result.refusalUsageRetained && result.sameSessionRecovered);
@@ -1970,6 +2074,13 @@ try {
       result.sharedPendingTranslationProof?.nativeRequests === 1 &&
       result.sharedPendingTranslationProof?.translatedBlocks === 2);
     assert.equal(reasoningConversationTurns, 2);
+    const history = await seedSavedReasoningTranslations(result.sessionId);
+    fixture.reasoningTranslation.saved = history.saved;
+    const restarted = await launch(env, "reasoning-translation-restart");
+    assert.equal(restarted.sessionId, result.sessionId);
+    assert.equal(restarted.savedReasoningTranslation, true);
+    assert.deepEqual(await readFile(history.journal), history.bytes, "Cold translation read modified the journal");
+    assert.equal(reasoningConversationTurns, 2, "Reopening saved translations started another model turn");
   } else if (ordinarySubagentsOnly) {
     const result = await launch(env, "ordinary-subagents");
     assert.ok(result.ordinarySubagents?.active && result.ordinarySubagents?.completed &&

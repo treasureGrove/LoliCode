@@ -8,6 +8,7 @@ pub async fn translate_agent_reasoning(
     target_language: String,
     request_id: String,
     provider: Option<String>,
+    session_id: Option<String>,
 ) -> Result<String, String> {
     if window.label() != "main" {
         return Err("思考内容翻译只在应用主窗口可用".into());
@@ -18,6 +19,7 @@ pub async fn translate_agent_reasoning(
         target_language,
         &request_id,
         provider,
+        session_id,
     )
     .await
 }

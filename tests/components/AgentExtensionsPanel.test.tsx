@@ -250,6 +250,28 @@ describe("AgentExtensionsPanel", () => {
       screen.getByRole("button", { name: "保存待接入配置" }),
     ).toBeInTheDocument();
   });
+  it("shows the Computer Use opt-in without offering an unavailable MCP launch", async () => {
+    vi.mocked(agentApi.getHarnessPlugins).mockResolvedValue({
+      bundles: [
+        {
+          id: "cua",
+          name: "@deepseek-ai/dsh-cua",
+          version: "0.3.0-rc.2",
+          description: "Computer Use",
+          enabled: false,
+        },
+      ],
+      pendingReload: false,
+    });
+    render(<PanelHarness />);
+    await flush();
+    fireEvent.click(screen.getByRole("tab", { name: "插件" }));
+    expect(
+      screen.getByRole("checkbox", { name: "启用插件 电脑操作" }),
+    ).not.toBeChecked();
+    expect(screen.queryByText("复制 MCP 配置")).not.toBeInTheDocument();
+  });
+
   it("uses the Harness receipt to show saved enablement and pending activation", async () => {
     const native: AgentHarnessPluginCatalog = {
       bundles: [

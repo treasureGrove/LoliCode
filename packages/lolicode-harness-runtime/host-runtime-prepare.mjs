@@ -1,10 +1,11 @@
+import { Context } from "@deepseek-ai/cordis";
 import { prepareNativeSession } from "./host-session-native.mjs";
 
 const preparations = new WeakMap();
 
 /** Prepare observation and adapter code without creating an Agent or a call. */
 export async function prepareRuntime(ctx) {
-  const host = ctx.root;
+  const host = ctx[Context.root];
   let ready = preparations.get(host);
   if (!ready) {
     ready = Promise.all([

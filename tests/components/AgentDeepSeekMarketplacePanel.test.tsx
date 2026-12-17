@@ -9,11 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentDeepSeekMarketplacePanel } from "@/features/agent/AgentDeepSeekMarketplacePanel";
 import { settingsApi } from "@/lib/api";
 import { agentApi } from "@/lib/api/agent";
+import { copyText } from "@/lib/clipboard";
 import type {
   DshMarketDetail,
   DshMarketOverview,
   DshMarketPage,
 } from "@/types/agent";
+
+vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn() }));
 
 vi.mock("@/lib/api/agent", () => ({
   agentApi: {
@@ -386,6 +389,48 @@ describe("AgentDeepSeekMarketplacePanel", () => {
         acceptIncompatible: true,
       }),
     );
+  });
+
+  it("copies the independent Computer Use MCP config without enabling the plugin", async () => {
+    const mcpConfig = {
+      mcpServers: {
+        dsh_cua: {
+          command: "node",
+          args: ["bin.js", "--profile", "cua-mcp"],
+          env: { DSH_CUA_CONSENT: "elicit" },
+        },
+      },
+    };
+    vi.mocked(agentApi.getDshMarketplaceOverview).mockResolvedValue({
+      ...baseOverview,
+      harnessBundles: [
+        {
+          id: "cua",
+          name: "@deepseek-ai/dsh-cua",
+          version: "0.3.0-rc.2",
+          description: "Computer Use",
+          enabled: false,
+          mcpConfig,
+        },
+      ],
+    });
+    render(<AgentDeepSeekMarketplacePanel open onClose={vi.fn()} />);
+    await flush();
+    const button = screen.getByRole("button", { name: "复制 MCP 配置" });
+    vi.mocked(copyText).mockRejectedValueOnce(new Error("clipboard denied"));
+    fireEvent.click(button);
+    await flush();
+    expect(screen.getByText("复制失败，请重试")).toBeInTheDocument();
+    fireEvent.click(button);
+    await flush();
+    expect(copyText).toHaveBeenLastCalledWith(
+      JSON.stringify(mcpConfig, null, 2),
+    );
+    expect(screen.getByText("已复制")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "启用内置扩展 电脑操作" }),
+    ).not.toBeChecked();
+    expect(agentApi.setHarnessPluginEnabled).not.toHaveBeenCalled();
   });
 
   it("toggles built-in Harness bundles and installs on-demand official bundles", async () => {

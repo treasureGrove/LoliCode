@@ -83,6 +83,17 @@ beforeEach(() => {
 });
 
 describe("unified workspace navigation", () => {
+  it("keeps the Agent directory for remote desktop with a custom favorite", async () => {
+    const values = props({
+      view: "remote-desktop",
+      favoriteFeaturePage: "rankings",
+    });
+    mount(values);
+    expect(screen.getByRole("button", { name: "自动化" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "榜单" }));
+    expect(values.onSelectPage).toHaveBeenCalledWith("rankings");
+  });
+
   it("shows Agent and character chat tabs with accessible destination names", () => {
     const values = props({ view: "agent" });
     mount(values);

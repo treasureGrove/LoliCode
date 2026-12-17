@@ -69,6 +69,7 @@ vi.mock("@/lib/api/agent", () => ({
     openProject: vi.fn(),
     openStandalone: vi.fn(),
     listSessions: vi.fn(),
+    importDeepSeekChatArchive: vi.fn(),
     listProjects: vi.fn(),
     setProjectMetadata: vi.fn(),
     renameProject: vi.fn(),
@@ -341,6 +342,7 @@ beforeEach(() => {
   vi.mocked(agentApi.listSessions)
     .mockReset()
     .mockResolvedValue([structuredClone(session)]);
+  vi.mocked(agentApi.importDeepSeekChatArchive).mockReset();
   vi.mocked(agentApi.listProjects)
     .mockReset()
     .mockResolvedValue([
@@ -510,10 +512,11 @@ afterEach(async () => {
 });
 
 describe("AgentPage", () => {
+  const nativeOwner = "11111111-1111-4111-8111-111111111111";
   function openNativeFixture(events: SessionWireEvent[] = []) {
     const nativeSession = {
       ...session,
-      id: "lc:11111111-1111-4111-8111-111111111111",
+      id: `lc:${nativeOwner}`,
     };
     snapshot.session = nativeSession;
     vi.mocked(agentApi.listSessions).mockResolvedValue([nativeSession]);
@@ -548,6 +551,33 @@ describe("AgentPage", () => {
     });
     return nativeSession;
   }
+
+  it("exposes loaded native jobs in task progress without losing the existing stop control", async () => {
+    openNativeFixture([
+      {
+        type: "job/registered",
+        seq: 0,
+        time: 1,
+        data: {
+          owner: nativeOwner,
+          jobId: "build",
+          kind: "shell",
+          label: "Building sample project",
+          startedAt: 1,
+        },
+      },
+    ]);
+    snapshot.backgroundJobs = 1;
+    render(<AgentPage initialProjectPath={project} />);
+    await flush();
+    expect(screen.getByRole("button", { name: "停止后台作业" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "任务进度" }));
+    const dialog = within(screen.getByRole("dialog", { name: "会话活动" }));
+    expect(dialog.getByText("Building sample project")).toBeVisible();
+    expect(dialog.getByText("运行中")).toBeVisible();
+    expect(agentApi.readSessionNative).toHaveBeenCalledTimes(1);
+    expect(agentApi.interruptSession).not.toHaveBeenCalled();
+  });
 
   it("prepares a selected native host in the background without sending a message", async () => {
     const current = openNativeFixture();
@@ -621,6 +651,7 @@ describe("AgentPage", () => {
       expect(agentApi.prepareSession).not.toHaveBeenCalled();
       await act(async () => finishHistory(history));
       expect(screen.getByText("先显示本地历史")).toBeVisible();
+      expect(document.querySelector("[data-conversation-loading]")).toBeNull();
       if (order === "after")
         await act(async () => finishControls(structuredClone(snapshot)));
       await flush();
@@ -929,7 +960,7 @@ describe("AgentPage", () => {
     ).toBeVisible();
   });
 
-  it("keeps native read failures visible instead of silently displaying the old converted transcript", async () => {
+  it("keeps the saved history visible while retrying a failed native read", async () => {
     openNativeFixture();
     vi.mocked(agentApi.readSessionNative).mockRejectedValue(
       "读取测试失败，请重试",
@@ -941,13 +972,93 @@ describe("AgentPage", () => {
     await flush();
     await tick(80);
     expect(screen.getByText("读取测试失败，请重试")).toBeVisible();
-    expect(screen.getByRole("button", { name: "重新连接" })).toBeEnabled();
+    expect(screen.getByText("已显示本机保存的会话消息")).toBeVisible();
     expect(
-      screen.queryByText("旧转换内容不应作为默认聊天来源"),
-    ).not.toBeInTheDocument();
+      screen.getByText("旧转换内容不应作为默认聊天来源"),
+    ).toBeVisible();
     expect(
       screen.queryByText("此会话包含旧格式历史，已保留原有显示。"),
     ).not.toBeInTheDocument();
+    vi.mocked(agentApi.readSessionNative).mockReturnValue(
+      new Promise(() => {}),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "重试读取完整记录" }));
+    await flush();
+    expect(screen.getByText("旧转换内容不应作为默认聊天来源")).toBeVisible();
+  });
+
+  it("keeps the loading surface until the saved snapshot arrives when the native journal is empty", async () => {
+    openNativeFixture();
+    let finishSnapshot!: (snapshot: AgentSnapshot) => void;
+    vi.mocked(agentApi.getSession).mockReturnValue(
+      new Promise((resolve) => {
+        finishSnapshot = resolve;
+      }),
+    );
+    const { container } = render(<AgentPage initialProjectPath={project} />);
+    await flush();
+    await tick(80);
+    const loading = () => container.querySelector("[data-conversation-loading]");
+    expect(agentApi.readSessionNative).toHaveBeenCalledOnce();
+    expect(loading()).toBeVisible();
+    expect(container.querySelector("[data-agent-transcript-session]:not([hidden])")).toBeNull();
+    await act(async () => finishSnapshot(structuredClone(snapshot)));
+    await flush();
+    expect(loading()).toBeNull();
+    expect(screen.getByText("旧转换内容不应作为默认聊天来源")).toBeVisible();
+  });
+
+  it("shows saved messages when a cold session has no native journal", async () => {
+    openNativeFixture();
+    vi.mocked(agentApi.readSessionNative).mockRejectedValue(
+      "会话尚未形成原生 Harness 日志",
+    );
+    render(<AgentPage initialProjectPath={project} />);
+    await flush();
+    await tick(80);
+    expect(screen.getByText("旧转换内容不应作为默认聊天来源")).toBeVisible();
+    expect(screen.getByText("已显示本机保存的会话消息")).toBeVisible();
+  });
+
+  it("replaces the local /compact echo with its native command receipt exactly once", async () => {
+    const seed: SessionWireEvent = {
+      seq: 0,
+      time: 1,
+      type: "user/message",
+      surfaceOp: "append",
+      data: { id: "seed", source: { kind: "user" }, content: [{ type: "text", text: "Seed" }] },
+    };
+    const current = openNativeFixture([seed]);
+    vi.mocked(agentApi.queryCommand).mockResolvedValue({ status: "accepted" });
+    render(<AgentPage initialProjectPath={project} />);
+    await flush();
+    await tick(80);
+    fill("/compact");
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await flush();
+    expect(screen.getByText("/compact", { selector: "p" })).toBeVisible();
+    const id = vi.mocked(agentApi.sendMessage).mock.calls[0][2];
+    const text = "Compacted 4 history items (~3385 tokens).";
+    openNativeFixture([
+      seed,
+      {
+        seq: 1, time: 2, type: "command/run",
+        data: { commandId: "cmd-1", name: "compact", source: { kind: "user" } },
+      },
+      {
+        seq: 2, time: 3, type: "command/done",
+        data: { commandId: "cmd-1", kind: "success", text },
+      },
+    ]);
+    snapshot.messages.push(
+      { id, role: "user", createdAt: 2, parts: [{ type: "text", text: "/compact" }] },
+      { id: "harness-compact:cmd-1", role: "assistant", createdAt: 3, parts: [{ type: "text", text }] },
+    );
+    act(() =>
+      emitTauriEvent("agent-session-update", { type: "changed", sessionId: current.id }),
+    );
+    await tick(160);
+    expect(screen.getByText("/compact").closest("[data-native-event-seq]")).toHaveTextContent(text);
   });
 
   it("shows a local send immediately while native history is opening and hands it off by receipt identity", async () => {
@@ -2919,6 +3030,43 @@ describe("AgentPage", () => {
     }
   });
 
+  it("opens a local file selected outside the project from the directory sidebar", async () => {
+    const path = "D:/external folder/notes.txt";
+    vi.mocked(openFileDialog).mockResolvedValue(path);
+    const list = vi.spyOn(agentFilesApi, "listDirectory").mockResolvedValue({
+      entries: [],
+      truncated: false,
+    });
+    const preview = vi.spyOn(agentFilesApi, "preview").mockResolvedValue({
+      path,
+      name: "notes.txt",
+      kind: "text",
+      content: "Outside the project",
+      mimeType: "text/plain",
+      sizeBytes: 19,
+      truncated: false,
+    });
+    try {
+      render(<AgentPage />);
+      await flush();
+      fireEvent.click(screen.getByRole("button", { name: "预览项目文件" }));
+      fireEvent.keyDown(screen.getByRole("button", { name: "右栏工具" }), {
+        key: "Enter",
+      });
+      fireEvent.click(screen.getByRole("menuitem", { name: "项目目录" }));
+      fireEvent.click(screen.getByRole("button", { name: "打开本机文件" }));
+      await flush();
+      expect(openFileDialog).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultPath: project }),
+      );
+      expect(preview).toHaveBeenLastCalledWith(session.id, path);
+      expect(screen.getByLabelText("预览文件路径")).toHaveValue(path);
+    } finally {
+      list.mockRestore();
+      preview.mockRestore();
+    }
+  });
+
   it("keeps a separate right preview and folded state for each conversation", async () => {
     const other = {
       ...session,
@@ -3947,6 +4095,115 @@ describe("AgentPage", () => {
     expect(agentApi.createSession).not.toHaveBeenCalled();
     expect(agentApi.updateSession).not.toHaveBeenCalled();
     expect(agentApi.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("imports a DeepSeek archive into the chosen workspace without changing the current session", async () => {
+    const archivePath = "D:/fixture/DeepSeek chats.zip";
+    const imported = { ...session, id: "lc:imported", title: "导入的会话" };
+    vi.mocked(openFileDialog).mockResolvedValue(archivePath);
+    vi.mocked(agentApi.listSessions).mockResolvedValueOnce([session]);
+    vi.mocked(agentApi.listSessions).mockResolvedValue([session, imported]);
+    let finish!: (
+      result: Awaited<ReturnType<typeof agentApi.importDeepSeekChatArchive>>,
+    ) => void;
+    vi.mocked(agentApi.importDeepSeekChatArchive).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const loading = vi.spyOn(toast, "loading").mockReturnValue(1);
+    const success = vi.spyOn(toast, "success").mockReturnValue(1);
+    try {
+      render(<AgentPage />);
+      await flush();
+      fill("保留导入前的草稿");
+
+      const menu = screen.getByRole("button", { name: "管理项目：project" });
+      fireEvent.keyDown(menu, { key: "Enter" });
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: "导入 DeepSeek 会话 ZIP" }),
+      );
+      await flush();
+      expect(openFileDialog).toHaveBeenCalledWith({
+        title: "导入 DeepSeek 会话 ZIP",
+        directory: false,
+        multiple: false,
+        filters: [{ name: "ZIP", extensions: ["zip"] }],
+      });
+      expect(agentApi.importDeepSeekChatArchive).toHaveBeenCalledWith(
+        project,
+        archivePath,
+      );
+      expect(loading).toHaveBeenCalledWith("正在导入 DeepSeek 会话…");
+      expect(menu).toBeDisabled();
+
+      act(() =>
+        finish({ sessions: [imported], skippedCount: 2, reused: false }),
+      );
+      await flush();
+      expect(agentApi.listSessions).toHaveBeenCalledWith(project, false);
+      expect(success).toHaveBeenCalledWith(
+        "已导入 1 个 DeepSeek 会话，已跳过 2 个",
+        { id: 1 },
+      );
+      expect(
+        screen.getByRole("button", { name: imported.title }),
+      ).toHaveAttribute("aria-pressed", "false");
+      expect(
+        screen.getByRole("button", { name: session.title }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByLabelText("发送给 Agent 的消息")).toHaveValue(
+        "保留导入前的草稿",
+      );
+      expect(menu).toBeEnabled();
+      expect(agentApi.openProject).not.toHaveBeenCalled();
+      expect(agentApi.createSession).not.toHaveBeenCalled();
+      expect(agentApi.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      loading.mockRestore();
+      success.mockRestore();
+    }
+  });
+
+  it("leaves a cancelled ZIP selection alone and permits retry after an import error", async () => {
+    const error = vi.spyOn(toast, "error").mockReturnValue(9);
+    const loading = vi.spyOn(toast, "loading").mockReturnValue(9);
+    const success = vi.spyOn(toast, "success").mockReturnValue(9);
+    try {
+      render(<AgentPage />);
+      await flush();
+      const menu = screen.getByRole("button", { name: "管理项目：project" });
+      const chooseArchive = async () => {
+        fireEvent.keyDown(menu, { key: "Enter" });
+        fireEvent.click(
+          screen.getByRole("menuitem", { name: "导入 DeepSeek 会话 ZIP" }),
+        );
+        await flush();
+      };
+      await chooseArchive();
+      expect(agentApi.importDeepSeekChatArchive).not.toHaveBeenCalled();
+      expect(loading).not.toHaveBeenCalled();
+      expect(menu).toBeEnabled();
+
+      vi.mocked(openFileDialog).mockResolvedValue("D:/fixture/archive.zip");
+      vi.mocked(agentApi.importDeepSeekChatArchive)
+        .mockRejectedValueOnce(new Error("无法读取选择的 ZIP"))
+        .mockResolvedValueOnce({
+          sessions: [session],
+          skippedCount: 0,
+          reused: true,
+        });
+      await chooseArchive();
+      expect(error).toHaveBeenCalledWith("无法读取选择的 ZIP", { id: 9 });
+      expect(menu).toBeEnabled();
+      await chooseArchive();
+      expect(success).toHaveBeenCalledWith("此 ZIP 已导入", { id: 9 });
+    } finally {
+      error.mockRestore();
+      loading.mockRestore();
+      success.mockRestore();
+    }
   });
 
   it("releases previews of a removed project and retains the other project's dock", async () => {
@@ -6632,6 +6889,74 @@ describe("AgentPage", () => {
     expect(agentApi.getCatalog).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a slow send local to its conversation and preserves edits across late acknowledgements", async () => {
+    const second = { ...session, id: "s2", title: "另一条对话" };
+    vi.mocked(agentApi.listSessions).mockResolvedValue([session, second]);
+    vi.mocked(agentApi.getSession).mockImplementation(async (id) => ({
+      ...emptySnapshot(), session: id === second.id ? second : session,
+    }));
+    const finish: Array<() => void> = [];
+    vi.mocked(agentApi.sendMessage).mockImplementation(() => new Promise<void>((resolve) => finish.push(resolve)));
+    render(<AgentPage />);
+    await flush();
+    fill("第一条");
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await tick(2100);
+    expect(screen.getByText("正在确认发送，可以切换对话")).toBeVisible();
+    expect(sessionCreationButton()).toBeEnabled();
+    await expectFolderEnabled();
+    fill("第一条后续草稿");
+    fireEvent.click(screen.getByRole("button", { name: /^另一条对话/ }));
+    await flush();
+    expect(screen.getByRole("button", { name: "模型" })).toBeEnabled();
+    expect(screen.queryByText("正在确认发送，可以切换对话")).toBeNull();
+    fill("第二条");
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    fill("第二条后续草稿");
+    await act(async () => finish[0]());
+    expect(screen.getByRole("button", { name: "停止" })).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText("发送给 Agent 的消息").closest("form")!);
+    expect(vi.mocked(agentApi.sendMessage).mock.calls.map(([id, text]) => [id, text])).toEqual([[session.id,"第一条"],[second.id,"第二条"]]);
+    await act(async () => finish[1]());
+    expect(screen.getByLabelText("发送给 Agent 的消息")).toHaveValue("第二条后续草稿");
+    fireEvent.click(screen.getByRole("button", { name: /^修复测试/ }));
+    await flush();
+    expect(screen.getByLabelText("发送给 Agent 的消息")).toHaveValue("第一条后续草稿");
+  });
+
+  it("lets the user refresh a stalled controls read without resending or losing the draft", async () => {
+    let finish!: (value: AgentSnapshot) => void;
+    vi.mocked(agentApi.getSession).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    render(<AgentPage />);
+    await flush();
+    fill("草稿");
+    await tick(5100);
+    expect(screen.getByText("5 秒")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "刷新状态" }));
+    await flush();
+    await act(async () => finish({ ...emptySnapshot(), status: "running" }));
+    expect(screen.queryByText("正在读取会话，可以先写草稿")).toBeNull();
+    expect(screen.getByLabelText("发送给 Agent 的消息")).toHaveValue("草稿");
+    expect(screen.getByRole("button", { name: "发送" })).toBeEnabled();
+    expect(agentApi.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("shows a single actionable failure for an older filtered native turn", async () => {
+    openNativeFixture([
+      { seq: 0, time: 1, type: "user/message", surfaceOp: "append", data: { id: "user-native", role: "user", source: {kind: "user"}, content: [{type: "text", text: "你好呀"}] } },
+      { seq: 1, time: 2, type: "turn/end", data: {turn: 1, reason: {kind: "error", error: {code: "PI_AI_ERROR", message: "Provider finish_reason: content_filter"}}} },
+    ]);
+    snapshot.status = "error";
+    snapshot.error = "本轮运行失败（PI_AI_ERROR）";
+    snapshot.messages = [{ id: "user-native", role: "user", createdAt: 1, parts: [{ type: "text", text: "你好呀" }] }];
+    render(<AgentPage initialProjectPath={project} />);
+    await flush();
+    await tick(80);
+    expect(screen.getAllByText(/content_filter/)).toHaveLength(1);
+    expect(screen.queryByText(/PI_AI_ERROR|执行遇到问题/)).toBeNull();
+    expect(screen.getByRole("button", { name: "重试" })).toBeEnabled();
+  });
+
   it("keeps an acknowledged input pending while the backend snapshot is still idle", async () => {
     let acknowledge!: () => void;
     vi.mocked(agentApi.sendMessage).mockReturnValueOnce(
@@ -7140,7 +7465,7 @@ describe("AgentPage", () => {
 
     expect(screen.getByText(reason)).toBeVisible();
     expect(screen.getByText("本轮运行失败")).toBeVisible();
-    expect(screen.getByText("执行遇到问题")).toBeInTheDocument();
+    expect(screen.queryByText("执行遇到问题")).not.toBeInTheDocument();
     expect(screen.queryByText("正在准备任务…")).not.toBeInTheDocument();
     expect(readAgentSubmission(project, session.id)).toBeNull();
     fill("保留给用户手动继续的草稿");

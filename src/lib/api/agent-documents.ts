@@ -14,6 +14,7 @@ export interface DocumentSection {
 export interface AgentDocument {
   path: string;
   name: string;
+  localOnly?: boolean;
   kind: "docx" | "xlsx" | "pptx" | "pdf";
   bytes: number;
   revision: string;

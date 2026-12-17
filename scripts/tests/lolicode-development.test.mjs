@@ -330,6 +330,17 @@ test("development launch preserves foreign installations and safely recovers an 
   assert.equal(existsSync(fixture.lockPath), false);
 });
 
+test("desktop builds keep the launching Node ahead of an older system install", () => {
+  const oldNode = path.resolve("other-node");
+  const env = buildEnvironment("development", { Path: oldNode });
+  assert.equal(
+    env.Path.split(path.delimiter)[0],
+    path.dirname(process.execPath),
+  );
+  assert.equal(env.Path.split(path.delimiter).at(-1), oldNode);
+  assert.equal(env.LOLICODE_DEV_NODE_PATH, process.execPath);
+});
+
 test("development builds isolate output and do not consume release signing credentials", () => {
   const env = buildEnvironment("development", {
     PATH: process.env.PATH || process.env.Path,

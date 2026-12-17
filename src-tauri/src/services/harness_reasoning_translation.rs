@@ -1,4 +1,4 @@
-use super::harness_paths::HarnessPaths;
+use super::{harness_paths::HarnessPaths, inprocess_agent::InprocessAgentState};
 use serde_json::json;
 use std::{
     collections::{HashMap, VecDeque},
@@ -6,7 +6,7 @@ use std::{
     sync::{LazyLock, Mutex},
     time::{Duration, Instant},
 };
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
@@ -85,6 +85,7 @@ pub(crate) async fn translate(
     target_language: String,
     request_id: &str,
     provider: Option<String>,
+    session_id: Option<String>,
 ) -> Result<String, String> {
     let id = Uuid::parse_str(request_id).map_err(|_| "无效的翻译请求编号")?;
     let provider = provider.as_deref().unwrap_or("bing");
@@ -103,7 +104,7 @@ pub(crate) async fn translate(
     tokio::select! {
         biased;
         _ = cancelled => Err(CANCELLED.into()),
-        result = tokio::time::timeout(Duration::from_secs(18), invoke_translator(app, text, target_language, provider)) => {
+        result = tokio::time::timeout(Duration::from_secs(18), invoke_translator(app, text, target_language, provider, session_id)) => {
             result.map_err(|_| "思考内容翻译超时，请重试")?
         }
     }
@@ -114,15 +115,28 @@ async fn invoke_translator(
     text: String,
     target_language: String,
     provider: &str,
+    session_id: Option<String>,
 ) -> Result<String, String> {
     let _permit = SLOTS.acquire().await.map_err(|_| FAILED)?;
     let paths = HarnessPaths::resolve(app)?;
-    let payload = serde_json::to_vec(&json!({
+    let mut payload = json!({
         "text": text,
         "targetLanguage": target_language,
         "provider": provider,
-    }))
-    .map_err(|_| FAILED)?;
+    });
+    if let Some(id) = session_id {
+        let carrier = app.state::<InprocessAgentState>();
+        carrier.ensure_started(app).await?;
+        if let Some((id, directory)) = carrier
+            .harness
+            .reasoning_translation_history(app, &carrier, &id)
+            .await?
+        {
+            payload["sessionId"] = json!(id);
+            payload["sessionsDirectory"] = json!(directory.to_str().ok_or(FAILED)?);
+        }
+    }
+    let payload = serde_json::to_vec(&payload).map_err(|_| FAILED)?;
     let mut command = Command::new(&paths.node);
     command
         .arg(paths.package.join("host-reasoning-translation.mjs"))

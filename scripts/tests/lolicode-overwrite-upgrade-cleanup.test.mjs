@@ -268,6 +268,9 @@ test(
   () => {
     const program = String.raw`
 $ErrorActionPreference = 'Stop'
+# Preload Utility before defining mock functions so auto-loading ConvertFrom-Json
+# cannot overwrite the mocked Get-FileHash function in Windows PowerShell 5.1.
+Import-Module Microsoft.PowerShell.Utility
 $tokens = $null; $parseErrors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($env:LOLICODE_CLEANUP_SCRIPT, [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
@@ -443,6 +446,9 @@ test(
   () => {
     const program = String.raw`
 $ErrorActionPreference = 'Stop'
+# Preload Utility before defining mock functions so auto-loading ConvertFrom-Json
+# cannot overwrite the mocked Get-FileHash function in Windows PowerShell 5.1.
+Import-Module Microsoft.PowerShell.Utility
 $tokens = $null; $parseErrors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($env:LOLICODE_CLEANUP_SCRIPT, [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors | Out-String) }

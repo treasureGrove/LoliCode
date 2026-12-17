@@ -1,11 +1,20 @@
 import path from "node:path";
+import { legacyDirectoryProjection } from "./host-legacy-directory.mjs";
+import { constants } from "node:fs";
+import { lstat, mkdir, open, readdir, realpath, writeFile } from "node:fs/promises";
+import { Context } from "@deepseek-ai/cordis";
 import { TYPERT_REMOTE } from "@deepseek-ai/dsh-api-session-controller/remote";
-import { logMissing, logUnreadable, sessionMarkdownError } from "./host-session-markdown.mjs";
+import { logCold, logMissing, logUnreadable, sessionMarkdownError } from "./host-session-markdown.mjs";
 
 export const nativeTooLarge = "LOLICODE_SESSION_NATIVE_TOO_LARGE";
-const nativeChildNotOwned = "LOLICODE_SESSION_NATIVE_CHILD_NOT_OWNED";
+export const nativeChildNotOwned = "LOLICODE_SESSION_NATIVE_CHILD_NOT_OWNED";
 const maximumBytes = 8 * 1024 * 1024;
 const maximumPendingOutput = 16 * 1024 * 1024;
+const maximumImageBytes = 4 * 1024 * 1024;
+const maximumImagePixels = 4 * 1024 * 1024;
+const maximumImageDimension = 8192;
+const nativeImageUnavailable = "LOLICODE_SESSION_NATIVE_IMAGE_UNAVAILABLE";
+const validId = /^[A-Za-z0-9_-]{1,128}$/;
 const readers = new WeakMap();
 function nativeReaderScope() {}
 
@@ -30,6 +39,7 @@ async function installReader(ctx) {
   await scope.await();
   const owner = scope.ctx;
   try {
+    await owner.plugin(legacyDirectoryProjection).await();
     // These are the real upstream services, activated only on the first native
     // read. Connection is carrier-neutral: no Web Server or HTTP port is added.
     for (const [name, service] of [
@@ -58,15 +68,16 @@ async function installReader(ctx) {
 }
 
 async function readerPeer(ctx) {
-  let ready = readers.get(ctx.root);
+  const host = ctx[Context.root];
+  let ready = readers.get(host);
   if (!ready) {
-    ready = installReader(ctx.root);
-    readers.set(ctx.root, ready);
+    ready = installReader(host);
+    readers.set(host, ready);
   }
   try {
     return await ready;
   } catch (error) {
-    if (readers.get(ctx.root) === ready) readers.delete(ctx.root);
+    if (readers.get(host) === ready) readers.delete(host);
     throw error;
   }
 }
@@ -91,6 +102,8 @@ export function notifyNativeSessionFrame(transport, output, subscriptionId, fram
 export function nativeSessionError(error) {
   if (error?.message === nativeTooLarge) return nativeTooLarge;
   if (error?.message === nativeChildNotOwned) return nativeChildNotOwned;
+  if (error?.message === logCold || error?.code === "gateway/cancelled" ||
+      error?.name === "TimeoutError" || error?.name === "AbortError") return logCold;
   if (error?.code === "session/not-found" || error?.code === "subagent/not-found") return logMissing;
   return sessionMarkdownError(error);
 }
@@ -100,7 +113,7 @@ export function findLocalCatalogChild(entries, id) {
 }
 
 async function nativeSessionAccess(ctx, sessionId, parentId) {
-  const host = ctx.root;
+  const host = ctx[Context.root];
   const peer = await readerPeer(host);
   if (parentId !== undefined) {
     // The desktop supplied a verified root's private store. Authorize this
@@ -162,7 +175,6 @@ export async function followNativeSession(ctx, sessionId, request, signal) {
 }
 
 async function readColdNative(sessions, sessionId, request, suppliedHome, parentId) {
-  const validId = /^[A-Za-z0-9_-]{1,128}$/;
   if (!path.isAbsolute(sessions ?? "") || !validId.test(sessionId ?? "") ||
       (parentId !== undefined && (!validId.test(parentId) || parentId === sessionId))) {
     throw new Error(logUnreadable);
@@ -197,14 +209,146 @@ async function readColdNative(sessions, sessionId, request, suppliedHome, parent
   }
 }
 
-if (import.meta.main) {
+function samePath(left, right) {
+  const a = path.resolve(left);
+  const b = path.resolve(right);
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+async function ownedDirectory(directory) {
+  const info = await lstat(directory);
+  if (!info.isDirectory() || !samePath(await realpath(directory), directory)) {
+    throw new Error(nativeImageUnavailable);
+  }
+}
+
+async function verifyImageJournal(sessions, sessionId) {
+  // The pinned backend locates an ID across direct project directories. Verify
+  // the paths it can read without duplicating its project key or format logic.
+  for (const project of await readdir(sessions, { withFileTypes: true })) {
+    if (!project.isDirectory()) continue;
+    const projectDirectory = path.join(sessions, project.name);
+    // The SDK probes legacy flat files with open(). Reject this obsolete
+    // layout before it can follow a link or open a special file.
+    for (const suffix of [".jsonl", ".jsonl.zstd"]) {
+      try {
+        await lstat(path.join(projectDirectory, sessionId + suffix));
+        throw new Error(nativeImageUnavailable);
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+    }
+    const directory = path.join(projectDirectory, sessionId);
+    try {
+      await ownedDirectory(directory);
+    } catch (error) {
+      if (error?.code === "ENOENT") continue;
+      throw error;
+    }
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      if (!/^session(?:\.v[1-9]\d*)?\.jsonl(?:\.zstd)?$/u.test(entry.name)) continue;
+      const journal = path.join(directory, entry.name);
+      if (!entry.isFile() || (await lstat(journal)).nlink !== 1 || !samePath(await realpath(journal), journal)) {
+        throw new Error(nativeImageUnavailable);
+      }
+    }
+  }
+}
+
+async function copyImageForValidation(source, target, bytes, signal) {
+  const before = await lstat(source, { bigint: true });
+  if (!before.isFile() || before.nlink !== 1n || before.size !== BigInt(bytes) ||
+      !samePath(await realpath(source), source)) throw new Error(nativeImageUnavailable);
+  // The SDK reads an entire image object by path. Take a bounded snapshot from
+  // a verified file handle, then let the official reader verify hash, media
+  // type and dimensions in a disposable attachment store.
+  const contents = Buffer.alloc(bytes + 1);
+  const file = await open(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
-    const [, , sessions, sessionId, request = "{}", home, parentId] = process.argv;
+    const actual = await file.stat({ bigint: true });
+    if (!actual.isFile() || actual.nlink !== 1n || actual.size !== before.size ||
+        actual.dev !== before.dev || actual.ino !== before.ino) throw new Error(nativeImageUnavailable);
+    let offset = 0;
+    while (offset < contents.length) {
+      signal.throwIfAborted();
+      const { bytesRead } = await file.read(contents, offset, contents.length - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    if (offset !== bytes) throw new Error(nativeImageUnavailable);
+  } finally {
+    await file.close();
+  }
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, contents.subarray(0, bytes), { flag: "wx", mode: 0o600, signal });
+}
+
+async function readColdNativeImage(sessions, sessionId, request, scratchHome, project) {
+  const sequence = Number(request?.eventSeq);
+  if (!request || Object.keys(request).length !== 2 ||
+      typeof request.eventSeq !== "string" || !/^(0|[1-9][0-9]{0,15})$/u.test(request.eventSeq) ||
+      !Number.isSafeInteger(sequence) || !Number.isSafeInteger(request.blockIndex) || request.blockIndex < 0 ||
+      !validId.test(sessionId ?? "") ||
+      ![sessions, scratchHome, project].every((directory) => typeof directory === "string" && path.isAbsolute(directory)) ||
+      path.basename(sessions) !== "sessions") throw new Error(nativeImageUnavailable);
+
+  const ownerHome = path.dirname(sessions);
+  if (samePath(ownerHome, scratchHome)) throw new Error(nativeImageUnavailable);
+  await Promise.all([ownerHome, sessions, scratchHome].map(ownedDirectory));
+  const signal = AbortSignal.timeout(10_000);
+  await verifyImageJournal(sessions, sessionId);
+  const [{ Context }, persistence, { default: Attachments }] = await Promise.all([
+    import("@deepseek-ai/cordis"),
+    import("@deepseek-ai/dsh-session-persistence-jsonl"),
+    import("@deepseek-ai/dsh-attachment-local"),
+  ]);
+  const ctx = new Context();
+  try {
+    await ctx.plugin(persistence, { root: sessions }).await();
+    await ctx.plugin(Attachments, { dshHome: scratchHome }).await();
+    await using journal = await ctx.sessionPersistence.open(sessionId, "read", { signal });
+    const { header } = journal;
+    if (header.id !== sessionId || header.origin === "subagent" || header.parentSession !== undefined ||
+        typeof header.cwd !== "string" || !path.isAbsolute(header.cwd) || !samePath(header.cwd, project)) {
+      throw new Error(nativeImageUnavailable);
+    }
+    const { events: [event] } = await journal.read(sequence, 1, { signal });
+    const block = Array.isArray(event?.data?.content) ? event.data.content[request.blockIndex] : undefined;
+    if (event?.seq !== sequence || event.type !== "user/message" || event.data.role !== "user" || block?.type !== "image") {
+      throw new Error(nativeImageUnavailable);
+    }
+    const ref = block.attachment;
+    const digest = typeof ref?.attachmentId === "string" && /^sha256:([a-f0-9]{64})$/u.exec(ref.attachmentId)?.[1];
+    if (!digest || !["image/png", "image/jpeg", "image/webp"].includes(ref.mediaType) ||
+        !Number.isSafeInteger(ref.bytes) || ref.bytes <= 0 || ref.bytes > maximumImageBytes ||
+        ![ref.width, ref.height].every(side => Number.isSafeInteger(side) && side > 0 && side <= maximumImageDimension) ||
+        ref.width * ref.height > maximumImagePixels) {
+      throw new Error(nativeImageUnavailable);
+    }
+    const object = path.join("attachments", "v1", "objects", digest.slice(0, 2), digest);
+    const target = ctx.attachments.imageHostPath(ref);
+    if (!samePath(target, path.join(scratchHome, object))) throw new Error(nativeImageUnavailable);
+    await copyImageForValidation(path.join(ownerHome, object), target, ref.bytes, signal);
+    const image = await ctx.attachments.readImage(ref, signal);
+    return { mediaType: image.ref.mediaType, data: Buffer.from(image.data).toString("base64") };
+  } finally {
+    await ctx.fiber.dispose();
+  }
+}
+
+if (import.meta.main) {
+  const imageMode = process.argv[2] === "--read-session-native-image";
+  try {
+    const [sessions, sessionId, request = "{}", home, parentId] = process.argv.slice(imageMode ? 3 : 2);
     if (Buffer.byteLength(request, "utf8") > 1024) throw new Error(logUnreadable);
-    process.stdout.write(JSON.stringify(await readColdNative(sessions, sessionId, JSON.parse(request), home, parentId)));
+    const parsed = JSON.parse(request);
+    const result = imageMode
+      ? await readColdNativeImage(sessions, sessionId, parsed, home, parentId)
+      : await readColdNative(sessions, sessionId, parsed, home, parentId);
+    process.stdout.write(JSON.stringify(result));
   } catch (error) {
-    const message = nativeSessionError(error);
+    const message = imageMode ? nativeImageUnavailable : nativeSessionError(error);
     process.stderr.write(`${message}\n`);
-    process.exitCode = message === logMissing ? 2 : message === nativeTooLarge ? 3 : message === nativeChildNotOwned ? 4 : 1;
+    process.exitCode = message === logMissing ? 2 : message === nativeTooLarge ? 3 : message === nativeChildNotOwned ? 4 : message === logCold ? 5 : 1;
   }
 }

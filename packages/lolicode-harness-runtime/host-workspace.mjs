@@ -41,12 +41,17 @@ export function requireToolReview(ctx, shouldReview = () => true) {
   });
 }
 
-export function configureWorkspace(ctx, agent, options) {
+export function configureWorkspace(ctx, agent, options, alreadyConfigured) {
   const { policy, skills, memory } = options;
   if (!workspacePolicies.includes(policy) ||
       !Array.isArray(skills) || skills.length > 64 ||
       typeof memory !== "string" || memory.length > 5000) {
     throw new Error("Invalid LoliCode workspace options");
+  }
+  // A policy update can reuse the root. Its memory and skills belong to the
+  // original admission and a new configuration requires a fresh host.
+  if (alreadyConfigured && (skills.length || memory.trim())) {
+    throw new Error("LoliCode workspace already registered");
   }
 
   // Reapply the host-selected preset after resume. A previous automation with

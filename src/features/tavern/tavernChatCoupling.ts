@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import type { Source } from "@/features/chat-demo/services/chat/view";
+import { toMdAst } from "@/features/chat-demo/services/markdown/parse";
 import { useSettings as useChatDemoSettings } from "@/features/chat-demo/services/settings";
 import {
   stopReadAloud as stopChatDemoReadAloud,
@@ -48,6 +49,32 @@ const THINK_BLOCK_RE = /^<think>([\s\S]*?)(?:<\/think>\s*|$)/i;
 
 const RICH_MARKDOWN_RE =
   /```|`[^`\n]+`|\$\$|\$[^\s$][^$\n]*\$|^#{1,6}\s+|^\s*[-*+]\s+|^\s*\d+\.\s+|^>\s+|\|[^\n]+\||\*\*[^*\n]+\*\*|\[[^\]]+\]\([^)]+\)|\[citation:\d+\]/m;
+
+const ACTION_LINE_RE = /^\*([^\s*][^*\r\n]*)\*[ \t]*$/mu;
+
+export function tavernActionMarkdown(content: string): string | undefined {
+  if (!ACTION_LINE_RE.test(content)) return;
+
+  // Work from Markdown paragraph boundaries so a similar line in a code block,
+  // list, or equation keeps its original meaning.
+  const ast = toMdAst(content, { sources: undefined, disableLink: false });
+  let display = "";
+  let offset = 0;
+  for (const node of ast.children) {
+    if (node.type !== "paragraph") continue;
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start === undefined || end === undefined) continue;
+    const line = content.slice(start, end);
+    const match = ACTION_LINE_RE.exec(line);
+    if (match?.[0] !== line) continue;
+    const action = match[1].trimEnd();
+    if (!action || action.endsWith("\\")) continue;
+    display += `${content.slice(offset, start)}*${action}*`;
+    offset = end;
+  }
+  return offset ? display + content.slice(offset) : undefined;
+}
 
 function encodeBase64Utf8(json: string): string {
   try {

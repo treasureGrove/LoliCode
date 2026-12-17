@@ -18,7 +18,8 @@ const pathKey = (file) =>
   process.platform === "win32"
     ? path.resolve(file).toLowerCase()
     : path.resolve(file);
-const nativeInputs = [
+// Desktop launch and native cache reuse must agree on every native input.
+export const developmentNativeInputs = Object.freeze([
   "src-tauri",
   "crates",
   "packages",
@@ -26,6 +27,7 @@ const nativeInputs = [
   "scripts/build",
   "scripts/dev",
   "third-party/zcode",
+  ".node-version",
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
@@ -33,7 +35,7 @@ const nativeInputs = [
   "rust-toolchain.toml",
   "LICENSE",
   "THIRD_PARTY_NOTICES.md",
-];
+]);
 
 /** Native/resources identity excludes renderer source and Git-only identity changes. */
 export function developmentNativeFingerprint(
@@ -49,7 +51,7 @@ export function developmentNativeFingerprint(
       "--exclude-standard",
       "-z",
       "--",
-      ...nativeInputs,
+      ...developmentNativeInputs,
     ],
     {
       cwd: repository,
@@ -151,6 +153,9 @@ export const isDevelopmentCriticalFile = (file) =>
   !file.includes("/") ||
   /^agent\/harness-runtime\/[^/]+$/.test(file) ||
   /^agent\/harness-runtime\/node_modules\/@deepseek-ai\/dsh\/(package.json|lib\/bin.js)$/.test(
+    file,
+  ) ||
+  /^agent\/harness-runtime\/node_modules\/@deepseek-ai\/dsh-deepseek-chat-import\/(package\.json|lib\/index\.js)$/.test(
     file,
   ) ||
   file === "agent/extensions/manifest.json";

@@ -125,6 +125,7 @@ function reasoningFragments(text: string, streaming: boolean): Fragment[] {
 export interface AgentReasoningTranslationCache {
   provider: AgentReasoningTranslationProvider;
   language: string;
+  sessionId?: string;
   fragments: Map<string, string>;
 }
 
@@ -139,10 +140,10 @@ interface SharedReasoningTranslations {
   pending: Map<string, PendingTranslation>;
 }
 
-export type AgentReasoningSessionTranslations = Map<
-  string,
-  SharedReasoningTranslations
->;
+export interface AgentReasoningSessionTranslations {
+  sessionId?: string;
+  byLanguage: Map<string, SharedReasoningTranslations>;
+}
 
 export const AgentReasoningSessionCache = createContext<
   AgentReasoningSessionTranslations | undefined
@@ -166,6 +167,7 @@ function acquireTranslation(
     cache.language,
     id,
     cache.provider,
+    cache.sessionId,
   );
   const request = { id, result, subscribers: 1 };
   pending.set(text, request);
@@ -189,6 +191,7 @@ function acquireTranslation(
 interface TranslationView {
   provider: AgentReasoningTranslationProvider;
   language: string;
+  sessionId?: string;
   source: string;
   text: string;
   translated: boolean;
@@ -223,6 +226,7 @@ function reasoningTranslation(
     publish({
       provider: cache.provider,
       language: cache.language,
+      sessionId: cache.sessionId,
       source,
       text,
       translated,
@@ -323,6 +327,7 @@ export function AgentReasoningTranslation({
   );
   const active = useContext(ViewActivityContext);
   const sessionCache = useContext(AgentReasoningSessionCache);
+  const sessionId = sessionCache?.sessionId;
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const localeLanguage =
     locale === "zh-TW"
@@ -340,14 +345,15 @@ export function AgentReasoningTranslation({
     if (!enabled || !active) return;
     if (
       cache.current?.provider !== provider ||
-      cache.current.language !== language
+      cache.current.language !== language ||
+      cache.current.sessionId !== sessionId
     )
-      cache.current = { provider, language, fragments: new Map() };
+      cache.current = { provider, language, sessionId, fragments: new Map() };
     const cacheKey = `${provider}:${language}`;
-    let shared = sessionCache?.get(cacheKey);
+    let shared = sessionCache?.byLanguage.get(cacheKey);
     if (sessionCache && !shared) {
       shared = { fragments: new Map(), pending: new Map() };
-      sessionCache.set(cacheKey, shared);
+      sessionCache.byLanguage.set(cacheKey, shared);
     }
     const controller = reasoningTranslation(cache.current, shared, setView);
     translation.current = controller;
@@ -355,7 +361,7 @@ export function AgentReasoningTranslation({
       controller.dispose();
       translation.current = undefined;
     };
-  }, [active, cache, enabled, language, provider, sessionCache]);
+  }, [active, cache, enabled, language, provider, sessionCache, sessionId]);
 
   useEffect(() => {
     translation.current?.update(text, streaming);
@@ -365,6 +371,7 @@ export function AgentReasoningTranslation({
     enabled &&
     view?.provider === provider &&
     view.language === language &&
+    view.sessionId === sessionId &&
     view.source === text
       ? view
       : undefined;

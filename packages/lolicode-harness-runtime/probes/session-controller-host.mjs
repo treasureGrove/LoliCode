@@ -1,8 +1,9 @@
 // Test-only IPC access to real official Host services. Never loaded by production.
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
+import { Session } from "@deepseek-ai/dsh-session-store";
 
 export const name = "lolicode-session-controller-probe";
-export const inject = ["sessionController", "sessionProjections", "sessionQuery", "sessionPersistence", "sessions", "agents"];
+export const inject = ["sessionController", "sessionProjections", "sessionQuery", "sessionPersistence", "sessionData", "sessions", "agents"];
 
 export function apply(ctx) {
   if (!process.send || !process.env.LOLICODE_SESSION_REUSE_PROBE) {
@@ -13,27 +14,40 @@ export function apply(ctx) {
 
   async function operation(method) {
     if (method === "seed") {
-      const session = ctx.sessions.create(sessionId, { meta: { cwd: process.cwd() } });
-      for (const turn of [1, 2, 3]) {
-        session.append("turn/start", { turn });
-        session.append("user/message", createUserMessage({
-          content: [{ type: "text", text: `Fixture turn ${turn}` }],
-          source: { kind: "user", rpcId: `fixture-${turn}` },
-        }), { surfaceOp: "append" });
-        session.append("step/start", { turn, step: 1 });
-        session.append("step/end", { turn, step: 1 });
-        session.append("turn/end", { turn, reason: { kind: turn === 3 ? "max-tokens" : "completed" } });
-      }
-      // A bare Session has no Agent persistence owner. Explicitly write this
-      // fixture through the real backend, then release the single-writer lease.
-      const stored = await ctx.sessionPersistence.create(session.header);
+      const seed = await ctx.sessionData.create(sessionId, { cwd: process.cwd() });
       try {
-        // Include events from real domain plugins too, e.g. the fallback title.
-        const { events } = await ctx.sessionQuery.readSession(sessionId);
-        await stored.append(events);
-        await stored.flush();
+        const session = Session.fromData(seed, { mode: "create" });
+        for (const turn of [1, 2, 3]) {
+          session.append("turn/start", { turn });
+          session.append("user/message", createUserMessage({
+            content: [{ type: "text", text: `Fixture turn ${turn}` }],
+            source: { kind: "user", rpcId: `fixture-${turn}` },
+          }), { surfaceOp: "append" });
+          session.append("step/start", { turn, step: 1 });
+          session.append("step/end", { turn, step: 1 });
+          session.append("turn/end", { turn, reason: { kind: turn === 3 ? "max-tokens" : "completed" } });
+        }
+        session.append("session/end-seed", {});
+        await seed.flush();
       } finally {
-        await stored.close();
+        await seed.close();
+      }
+      const data = await ctx.sessionData.open(sessionId, { mode: "write" });
+      let detach;
+      try {
+        const session = ctx.sessions.prepare(data, { mode: "restore" });
+        detach = ctx.sessions.enter(session);
+        ctx.sessions.announce(session);
+        // Keep the real session hot until shutdown, before the next process
+        // reopens the identical journal without creating an Agent.
+        ctx.effect(() => async () => {
+          detach();
+          await data.close();
+        });
+      } catch (error) {
+        detach?.();
+        await data.close();
+        throw error;
       }
       return { sessionId, path: (await ctx.sessionPersistence.stat(sessionId)).location.path };
     }

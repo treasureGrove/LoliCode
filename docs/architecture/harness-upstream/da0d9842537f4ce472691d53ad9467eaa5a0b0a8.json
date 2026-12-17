@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-05T17:58:12.746Z",
+  "version": "0.2.3-alpha.4",
+  "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+  "tag": "dsh-v0.2.3-alpha.4",
+  "publishedAt": "2026-12-05T14:16:33Z",
+  "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+  "npm": {
+    "version": "0.2.3-alpha.4",
+    "bytes": 2614231,
+    "integrity": "sha512-3kGUvztI16kWRm0ThLscWnwH5fPRJeN2I0Ajue+hiTBZPNttctUuW64nP3NpHPELADD8OZG86e6qiyBvKkoIlA==",
+    "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.3-alpha.4.tgz"
+  },
+  "officialArtifactIntegrityVerified": true,
+  "eligible": false,
+  "adopted": false,
+  "currentStableOrRc": {
+    "version": "0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb"
+  },
+  "compareFrom": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "comparison": "https://github.com/deepseek-ai/deepseek-harness/compare/841f76d3c51966375ebed9b25512ebce4ac02079...da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+  "officialReleaseNotesSha256": "c99fc7c969ee53dcacbd7e80cebbe6d4da11977ba81cdc5c4efc14c55f4f7e93",
+  "releaseNoteGroups": {
+    "newFeatures": 2,
+    "improvements": 12,
+    "fixes": 26,
+    "chores": 22
+  },
+  "sourceComparison": {
+    "ahead": 737,
+    "behind": 0,
+    "treeComparison": {
+      "changed": 4034,
+      "added": 780,
+      "removed": 40,
+      "modified": 3214
+    },
+    "apiCompareFileListCapped": true
+  },
+  "superagentReference": {
+    "commit": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+    "changed": false,
+    "repository": "https://github.com/deepseek-ai/dsh-superagent-prototype"
+  },
+  "sourceEvidence": "D:/lc-audit-20261206-evidence/alpha-4-audit.json",
+  "capabilities": [
+    {
+      "capability": "Remote SSH execution environment and tool environment declarations",
+      "classification": "host-and-sdk",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/f4a6cb39",
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4"
+      ],
+      "entry": [
+        "src-tauri/src/services/remote_projects.rs",
+        "src-tauri/src/services/remote_agent_tools.rs",
+        "packages/lolicode-harness-runtime/host-remote.mjs"
+      ],
+      "acceptance": "Test local versus remote execution selection and remote working directory, permissions, file paths and tool results using a user-owned disposable remote workspace and synthetic content.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Interrupted session auto-resume and ownership",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/f09e292d",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/experimental/session-auto-resume",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/session-auto-resume.e2e.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_prepare.rs"
+      ],
+      "acceptance": "Restore an interrupted synthetic prompt by one explicit action or the upstream opted-in workflow. Check the original route, permission decisions, no extra model dispatch, and persistent receipt after another restart.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "SessionData, projections and the downstream plugin API migration",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/89643486",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-data-persisted/src/index.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/sdk/client/src/client.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/sdk/server/src/query-activity.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/core/session-data/src/data.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/core/session-store/src/preparation.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/api/session-controller/src/index.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session-query/session-query/src/observation.ts"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-session-native.mjs",
+        "src-tauri/src/services/harness_sessions.rs"
+      ],
+      "acceptance": "Verify legacy and current journal opens, durable event cursors across a restart, detached reads, metadata feedback, and every desktop module that initializes sessions.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Model retry and child settlement diagnostics",
+      "classification": "sdk-on-eligible-version",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/47c176fa",
+        "https://github.com/deepseek-ai/deepseek-harness/commit/8204d48a",
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_events.rs",
+        "src-tauri/src/proxy/channel_gateway.rs"
+      ],
+      "acceptance": "Drive fake Messages and Gemini responses including malformed tool arguments and HTTP rate limits. Verify retry bounds, eventual terminal result, child failure detail, and the parent remaining active.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Session-log envelope provider policy",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-log-deepseek",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-log-deepseek/src/custom-endpoints.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-log-deepseek/src/environment.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-telemetry-otel/src/batch.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml"
+      ],
+      "acceptance": "Use only synthetic local channels. Inspect actual request extension keys before provider egress. Validate deny-by-default destinations, preserve ordinary model messages, and cover separate telemetry overrides.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "ZIP import turn chronology and side-session forks",
+      "classification": "host-and-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/c9d3878f",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/experimental/deepseek-chat-import/src/importer.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_chat_import.rs",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Import two synthetic conversations, continue one and verify monotonic display order for all native events. Independently branch from a supported session point and reopen the branch without merging its state.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "PTC lifecycle, working directory scope and tool transcript",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/experimental"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Run a benign synthetic local program and simulate cancellation and an asynchronous failure. Verify environment reconstructs after workspace switch and the UI presents nested calls when that contract becomes eligible.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "History loading, bulk archive, work pulse and UI responsiveness",
+      "classification": "host-and-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/complex-history.perf.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/chat-long-interactions.e2e.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/seeded-history.e2e.ts"
+      ],
+      "entry": [
+        "src/features/agent/AgentProjectMenu.tsx",
+        "src/features/agent/AgentPage.tsx",
+        "src/hooks/useAgentNativeSession.ts",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Measure long native transcript, history images, retry-heavy messages and sidebar switching. Verify bulk archive respects one workspace and preserves records. Compare collapsed ongoing-work indicators with active tasks.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Directory link routing, right dock and Web reconnection",
+      "classification": "host-and-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/f64005f8",
+        "https://github.com/deepseek-ai/deepseek-harness/commit/557e6d85",
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/sidebar-right.e2e.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/markdown-file-links.e2e.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client/connection/src/client/connection.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client/ui-sidebar-documentpreview/src/client/directory-handoff.ts"
+      ],
+      "entry": [
+        "src/features/agent/agentPreviewDock.ts",
+        "src-tauri/src/services/harness_preview.rs",
+        "src/features/agent/AgentToolPanel.tsx"
+      ],
+      "acceptance": "Open a workspace directory from a message, restart the dock and select its restored tab, and verify independent closure. Exercise Web client reconnection separately from the local desktop transport.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "MCP/Plugin details, Cordis dispatch, HMR and loader changes",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/commit/87fda086",
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client/ui-plugin-market/src/client/PluginDetailSection.tsx",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web/tests/plugin-manager.e2e.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_plugins.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Recheck opted-in plugin startup and enablement, user-authorized loopback MCP health and result rendering, registered listeners after plugin unload, and sync and async exception reporting.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Markdown math and quote/copy interaction",
+      "classification": "host-and-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client"
+      ],
+      "entry": [
+        "src/features/chat-demo/services/markdown/parse.ts",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Render literal currency, closed and unclosed math fences, multiline selection quotes, recommended answers, and body-only clipboard content.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Desktop config cache, release channels and native Office",
+      "classification": "platform-or-service",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/desktop",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/boot/remote-config/src/cache.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/boot/remote-config/src/controller.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/desktop/src/update-channel.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/desktop/src/update-settings.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/renderer_updates.rs",
+        "src/features/agent/agentPreviewDock.ts"
+      ],
+      "acceptance": "Measure offline startup with a previously fetched public configuration, then verify cache refresh and signed update channel separation. Exercise Office frame synchronization only on a platform with the supported native handler.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "IM, LiveShare, iPhone input and Computer Use",
+      "classification": "platform-or-service",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/experimental",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/web"
+      ],
+      "entry": [
+        "src/features/channels/ChannelCenterPanel.tsx",
+        "src/features/agent/AgentToolPanel.tsx"
+      ],
+      "acceptance": "Verify each public capability on a supported platform and with the required service access. Keep existing local desktop browser controls distinct from upstream OS helpers and IM bindings.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Forge workflows and SDK tooling changes",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/core"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_plugins.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Review narrow-view diffs and requested-change history against supported public APIs. Revalidate plugin runtime and build contracts before importing a compiler or dependency change.",
+      "status": "excluded-alpha-not-adopted"
+    }
+  ],
+  "stockPinnedPrivacyAudit": {
+    "status": "verified-stock-sdk-loopback",
+    "upstreamChange": {
+      "capability": "Session-log envelope provider policy",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+        "https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-log-deepseek",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-log-deepseek/src/custom-endpoints.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-log-deepseek/src/environment.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-telemetry-otel/src/batch.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml"
+      ],
+      "acceptance": "Use only synthetic local channels. Inspect actual request extension keys before provider egress. Validate deny-by-default destinations, preserve ordinary model messages, and cover separate telemetry overrides.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    "evidence": "D:/lc-audit-20261206-evidence/privacy-loopback-sdk-final.log",
+    "replay": [
+      "D:/lc-audit-20261206-evidence/privacy-sdk-hook.mjs",
+      "D:/lc-audit-20261206-evidence/privacy-loopback-only.mjs"
+    ],
+    "results": {
+      "runtime": "0.2.2-rc.5",
+      "modelRequests": 2,
+      "bothTurnsObserved": true,
+      "resumedContextRetained": true,
+      "receiptEvents": 0,
+      "extensionKeys": 0,
+      "observedSocketConnects": 2,
+      "observedChildProcesses": 2,
+      "otherSocketConnects": 0,
+      "route": "bundled SDK -> synthetic lolicode-gateway/pi-ai loopback endpoint",
+      "limitation": "No Rust/Tauri lease, provider protocol translation, or arbitrary plugin executable tested."
+    },
+    "limitation": "Fresh bundled SDK and synthetic pi-ai configured loopback provider. Not a coverage claim about the Rust lease, external protocol translation, or other plugins."
+  }
+}

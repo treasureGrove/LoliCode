@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-11-28T17:55:47.967Z",
+  "version": "0.2.3-alpha.3",
+  "commit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+  "tag": "dsh-v0.2.3-alpha.3",
+  "publishedAt": "2026-11-28T12:36:49Z",
+  "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+  "npm": {
+    "integrity": "sha512-oyhEaAD52NzCU+rCW8yTTKnMh8K1OaG0y6CEf3pY9HWslwwlnCnDkstk2WmeIi51ByTZOoROQdUBrV4VRcAttg==",
+    "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.3-alpha.3.tgz",
+    "version": "0.2.3-alpha.3"
+  },
+  "officialArtifactIntegrityVerified": true,
+  "eligible": false,
+  "adopted": false,
+  "sourceEvidence": "D:/lc-audit-20261129/src-tauri/target/night-acceptance/upstream-alpha3.json",
+  "compareFrom": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "officialReleaseNotesSha256": "4103353b3b82914ee18ec9b691d4e204d314f73686304e3457f1d88f5e99eded",
+  "capabilities": [
+    {
+      "capability": "Pre-step inbox claim recovery",
+      "classification": "sdk-on-eligible-version",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/commit/da3ba0f2458e80ffc9f5d216160f0be06bfa6f5f",
+      "entry": "Receipt admission and completion in src-tauri/src/services/harness_desktop.rs",
+      "acceptance": "Seed an admitted prompt and inject a pre-step failure. Verify crash/restart or retry re-delivers at most once and the original prompt owns its final receipt.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Subagent send, model and images",
+      "classification": "host-and-ui",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "entry": "src/features/agent/AgentTaskProgress.tsx; current direct-child transcript view",
+      "acceptance": "Select an owned running child, change its model, send a synthetic image and stop it without changing its parent.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "MCP connector settings and HTTP recovery",
+      "classification": "host-and-ui",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "entry": "src-tauri/src/services/harness_desktop.rs; existing SDK tool routing",
+      "acceptance": "Create a synthetic MCP connector, check permission/result UI, expire the loopback session and confirm the next allowed tool recovers.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Cloud voice input and reply playback",
+      "classification": "platform-or-service",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "entry": "Current voice bundle and application settings",
+      "acceptance": "Use the supported cloud service from an isolated Windows session and verify recording, transcription, playback and cancellation.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Native Office preview and IM",
+      "classification": "platform-or-service",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "entry": "Current document dock and channels are separate product surfaces",
+      "acceptance": "Verify preview, rendering and slideshow in a supported Office environment. Separately verify an authorized private IM task through reply delivery.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "JSONL current generation and experimental SQLite idle archive",
+      "classification": "sdk-and-host",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "entry": "packages/lolicode-harness-runtime/host-session-native.mjs; existing scoped home",
+      "acceptance": "Restore v4 and legacy logs, compare synthetic pre-archive and restored data, then verify an authorized cold reopen.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "SDK tool registration and client contract changes",
+      "classification": "pending-audit",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/compare/4b399c39a6d1479cd84ca591b4d7c88e24d38a96...841f76d3c51966375ebed9b25512ebce4ac02079",
+      "entry": "packages/lolicode-harness-runtime/host-operations.mjs; packaged SDK",
+      "acceptance": "Compare effective registration for MCP, PTC, native tools and inspection. Verify permission, request and result compatibility at each host entry.",
+      "status": "excluded-alpha-not-adopted"
+    },
+    {
+      "capability": "Workspace tree, worktree review and transcript UX",
+      "classification": "host-and-ui",
+      "source": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "entry": "Right rail workspace files, worktree configuration and native transcript",
+      "acceptance": "Exercise linked directory read scope, workspace write policy for Git, and open a model retry from the timeline.",
+      "status": "excluded-alpha-not-adopted"
+    }
+  ],
+  "superagentHead": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4"
+}

@@ -3,6 +3,7 @@
 use super::{
     harness_events::{HarnessEvents, PreviewSource},
     harness_snapshot::{is_live_message, HarnessSnapshotProjection},
+    harness_workspace::authorized_directory,
 };
 use lolicode_agent::{
     AgentPart, AgentSecretaryExecutionMode, AgentSecretaryReport, AgentSecretaryState,
@@ -47,6 +48,8 @@ struct Worker {
     task: AgentSecretaryTask,
     snapshot: AgentSnapshot,
     directory: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    directory_position: Option<DirectoryPosition>,
     #[serde(default = "started_by_default")]
     started: bool,
     #[serde(default)]
@@ -55,6 +58,15 @@ struct Worker {
     active_workspace_policy: Option<&'static str>,
     #[serde(skip)]
     projection: HarnessSnapshotProjection,
+}
+
+// Positions are exclusive, like Session.seq. A host projection supersedes
+// every legacy model-selected cwd, even when old records are replayed later.
+#[derive(Clone, Copy, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "camelCase")]
+enum DirectoryPosition {
+    Legacy(u64),
+    Host(u64),
 }
 
 fn started_by_default() -> bool {
@@ -604,10 +616,14 @@ impl HarnessSecretary {
                 if uuid.to_string() != sdk_child || sdk_child == sdk_root {
                     return;
                 }
-                let parent_scope = self
-                    .workers
-                    .get(sdk_parent)
-                    .map(|worker| (worker.task.project_path.clone(), worker.permission_mode()));
+                let parent_scope = self.workers.get(sdk_parent).map(|worker| {
+                    // A nested worker shares its parent's checkout, not
+                    // the primary project behind an independent worktree.
+                    (
+                        worker.authorized_root().to_string_lossy().into_owned(),
+                        worker.permission_mode(),
+                    )
+                });
                 let worker = self.workers.entry(sdk_child.into()).or_insert_with(|| {
                     let mut worker = Worker::new(parent, sdk_parent, uuid);
                     if let Some((path, permission)) = parent_scope {
@@ -620,19 +636,23 @@ impl HarnessSecretary {
                 if worker.sdk_parent.is_empty() && sdk_parent == sdk_root {
                     worker.sdk_parent = sdk_parent.into();
                 }
-                worker.started = true;
+                if worker.sdk_parent == sdk_parent {
+                    worker.started = true;
+                }
             }
             Some("lolicode/subagent.directory") => {
-                let (Some(sdk_child), Some(sdk_parent), Some(cwd)) = (
+                let (Some(sdk_child), Some(sdk_parent)) = (
                     params["childSessionId"].as_str(),
                     params["parentSessionId"].as_str(),
-                    params["cwd"].as_str(),
                 ) else {
                     return;
                 };
                 if let Some(worker) = self.workers.get_mut(sdk_child) {
                     if worker.sdk_parent == sdk_parent {
-                        worker.set_directory(cwd);
+                        worker.project_directory(
+                            params,
+                            params["nextSeq"].as_u64().map(DirectoryPosition::Host),
+                        );
                     }
                 }
             }
@@ -813,6 +833,7 @@ impl Worker {
                 plan: None,
             },
             directory: None,
+            directory_position: None,
             started: true,
             full_access_selected: parent.session.permission_mode == "full_access",
             active_workspace_policy: None,
@@ -832,8 +853,25 @@ impl Worker {
         }
     }
 
-    fn set_directory(&mut self, cwd: &str) {
-        self.directory = authorized_directory(self.authorized_root(), Path::new(cwd));
+    fn project_directory(&mut self, data: &Value, position: Option<DirectoryPosition>) {
+        if !self.started || self.sdk_parent.is_empty() {
+            return;
+        }
+        // Old unsequenced startup notifications can only seed an unversioned view.
+        if self.directory_position.is_some() && position <= self.directory_position {
+            return;
+        }
+        self.directory_position = position;
+        // dsh-working-directory keeps cwd local even when tools target host.cwd.
+        // Neither directory is a local execution receipt in that case. Also
+        // discard a stale local binding on malformed or out-of-scope moves.
+        self.directory = if data.get("host").is_some() {
+            None
+        } else {
+            data["cwd"]
+                .as_str()
+                .and_then(|cwd| authorized_directory(self.authorized_root(), Path::new(cwd)))
+        };
     }
 
     fn authorized_root(&self) -> &Path {
@@ -850,9 +888,16 @@ impl Worker {
         let data = &event["data"];
         match event["type"].as_str() {
             Some("subagent/descriptor") => self.set_title(&data["label"]),
-            Some("working-directory/change") => {
-                if let Some(cwd) = data["cwd"].as_str() {
-                    self.set_directory(cwd);
+            Some(kind @ ("working-directory/change" | "workspace-root/change"))
+                if notification["method"] == "session.event" =>
+            {
+                if let Some(next) = event["seq"].as_u64().and_then(|seq| seq.checked_add(1)) {
+                    let position = if kind == "workspace-root/change" {
+                        DirectoryPosition::Host(next)
+                    } else {
+                        DirectoryPosition::Legacy(next)
+                    };
+                    self.project_directory(data, Some(position));
                 }
             }
             Some("user/message") if self.task.instructions.is_empty() => {
@@ -998,15 +1043,6 @@ fn now() -> u64 {
     chrono::Utc::now().timestamp_millis() as u64
 }
 
-fn authorized_directory(root: &Path, requested: &Path) -> Option<PathBuf> {
-    if !requested.is_absolute() {
-        return None;
-    }
-    let root = root.canonicalize().ok()?;
-    let directory = requested.canonicalize().ok()?;
-    (directory.is_dir() && directory.starts_with(root)).then_some(directory)
-}
-
 fn text_blocks(blocks: &Value, limit: usize) -> Option<String> {
     let text = blocks
         .as_array()?
@@ -1075,6 +1111,212 @@ mod tests {
     ) {
         outcomes.apply(&notification).unwrap();
         secretary.apply(root, ROOT, &notification, outcomes);
+    }
+
+    #[test]
+    fn host_directory_survives_restart_and_cannot_be_replaced_by_stale_worker_history() {
+        let project = tempfile::tempdir().unwrap();
+        let moved = project.path().join("site");
+        std::fs::create_dir(&moved).unwrap();
+        let root = root_snapshot(project.path());
+        let mut secretary = HarnessSecretary::default();
+        let mut outcomes = HarnessEvents::new(ROOT);
+        let child = format!("lc:{CHILD}");
+        let edge = json!({"parentSessionId":ROOT, "childSessionId":CHILD});
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            note("subagent.started", edge.clone()),
+        );
+        let mode = secretary.child_queue_policy(&child).unwrap();
+        let local = json!({"cwd":project.path()});
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            event(CHILD, 1, "working-directory/change", local.clone()),
+        );
+        assert_eq!(
+            secretary.child_execution_root(&child),
+            Some(project.path().canonicalize().unwrap())
+        );
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            event(CHILD, 2, "workspace-root/change", json!({"cwd":moved})),
+        );
+        assert_eq!(
+            secretary.preview_source(CHILD).unwrap().working_directory,
+            moved.canonicalize().unwrap()
+        );
+
+        // Both cwd values look valid on this machine; neither belongs to a local tool call.
+        let host = json!({"id":"build-host", "cwd":moved});
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            event(
+                CHILD,
+                3,
+                "workspace-root/change",
+                json!({"cwd":project.path(), "host":host}),
+            ),
+        );
+        let mut restored: HarnessSecretary =
+            serde_json::from_value(serde_json::to_value(&secretary).unwrap()).unwrap();
+        let mut resumed = HarnessEvents::new(ROOT);
+        feed(
+            &mut restored,
+            &mut resumed,
+            &root,
+            note("subagent.started", edge),
+        );
+        for stale in [
+            note(
+                "lolicode/subagent.directory",
+                json!({"parentSessionId":ROOT,"childSessionId":CHILD,"cwd":moved}),
+            ),
+            note(
+                "lolicode/subagent.directory",
+                json!({"parentSessionId":ROOT,"childSessionId":CHILD,"cwd":moved,"nextSeq":3}),
+            ),
+            event(CHILD, 2, "workspace-root/change", local.clone()),
+            event(CHILD, 4, "working-directory/change", local.clone()),
+        ] {
+            feed(&mut restored, &mut resumed, &root, stale);
+            assert!(restored.child_execution_root(&child).is_none());
+            assert!(restored.preview_source(CHILD).is_none());
+        }
+        feed(
+            &mut restored,
+            &mut resumed,
+            &root,
+            event(CHILD, 5, "workspace-root/change", local),
+        );
+        assert_eq!(
+            restored.child_execution_root(&child),
+            Some(project.path().canonicalize().unwrap())
+        );
+        assert_eq!(restored.child_queue_policy(&child).unwrap(), mode);
+    }
+
+    #[test]
+    fn worker_startup_and_directory_moves_require_an_owned_local_directory() {
+        let project = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let root = root_snapshot(project.path());
+        let mut secretary = HarnessSecretary::default();
+        let mut outcomes = HarnessEvents::new(ROOT);
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            note(
+                "subagent.started",
+                json!({"parentSessionId":ROOT,"childSessionId":CHILD}),
+            ),
+        );
+        let startup = |parent: &str, next: u64| json!({"parentSessionId":parent,"childSessionId":CHILD,"cwd":project.path(),"nextSeq":next});
+        let mut remote = startup(ROOT, 2);
+        remote["host"] = json!({"id":"build-host","cwd":project.path()});
+        for params in [startup(ROOT, 1), remote, startup("unowned", 99)] {
+            feed(
+                &mut secretary,
+                &mut outcomes,
+                &root,
+                note("lolicode/subagent.directory", params),
+            );
+        }
+        assert!(secretary.preview_source(CHILD).is_none());
+        for (i, invalid) in [
+            json!({"cwd":outside.path()}),
+            json!({"cwd":"."}),
+            json!({}),
+            json!({"cwd":project.path(),"host":null}),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let next = (i as u64) * 2 + 3;
+            feed(
+                &mut secretary,
+                &mut outcomes,
+                &root,
+                note("lolicode/subagent.directory", startup(ROOT, next)),
+            );
+            assert!(secretary.preview_source(CHILD).is_some());
+            feed(
+                &mut secretary,
+                &mut outcomes,
+                &root,
+                event(CHILD, next, "workspace-root/change", invalid),
+            );
+            assert!(secretary.preview_source(CHILD).is_none());
+        }
+    }
+
+    #[test]
+    fn nested_worker_is_bound_to_the_delegated_worktree() {
+        const NESTED: &str = "cfcb6980-4efd-46af-b703-58a7e6a59e1f";
+        let project = tempfile::tempdir().unwrap();
+        let worktree = tempfile::tempdir().unwrap();
+        let root = root_snapshot(project.path());
+        let mut secretary = HarnessSecretary::default();
+        let mut outcomes = HarnessEvents::new(ROOT);
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            note(
+                "subagent.started",
+                json!({"parentSessionId":ROOT,"childSessionId":CHILD}),
+            ),
+        );
+        secretary.workers.get_mut(CHILD).unwrap().task.worktree =
+            Some(lolicode_agent::AgentSecretaryWorktree {
+                path: worktree.path().to_string_lossy().into_owned(),
+                branch: "fixture".into(),
+                base_revision: "base".into(),
+            });
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            note(
+                "subagent.started",
+                json!({"parentSessionId":CHILD,"childSessionId":NESTED}),
+            ),
+        );
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            event(
+                NESTED,
+                1,
+                "workspace-root/change",
+                json!({"cwd":project.path()}),
+            ),
+        );
+        assert!(secretary.preview_source(NESTED).is_none());
+        feed(
+            &mut secretary,
+            &mut outcomes,
+            &root,
+            event(
+                NESTED,
+                2,
+                "workspace-root/change",
+                json!({"cwd":worktree.path()}),
+            ),
+        );
+        assert_eq!(
+            secretary.preview_source(NESTED).unwrap().working_directory,
+            worktree.path().canonicalize().unwrap()
+        );
     }
 
     #[tokio::test]

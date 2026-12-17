@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Context } from "@deepseek-ai/cordis";
+import { imageOffloadProjection } from "@deepseek-ai/dsh-compaction-image-offload/projection";
 
 /**
  * A disposable, observation-only composition of the pinned official services.
@@ -11,9 +12,10 @@ import { Context } from "@deepseek-ai/cordis";
 export async function createNativeReaderContext(home, sessions) {
   if (!path.isAbsolute(home) || !path.isAbsolute(sessions)) throw new Error("Invalid native reader directories");
   const entries = [
-    ["@deepseek-ai/dsh-session"],
+    ["@deepseek-ai/dsh-session-store"],
     ["@deepseek-ai/dsh-session-projection"],
     ["@deepseek-ai/dsh-session-persistence-jsonl", { root: sessions }],
+    ["@deepseek-ai/dsh-session-data-persisted"],
     ["@deepseek-ai/dsh-session-query"],
     ["@deepseek-ai/dsh-storage"],
     ["@deepseek-ai/dsh-storage-json", { root: path.join(home, "storages") }],
@@ -29,9 +31,11 @@ export async function createNativeReaderContext(home, sessions) {
     ["@deepseek-ai/dsh-fs-local", { cwd: home }],
     ["@deepseek-ai/dsh-attachment-local", { dshHome: home }],
     ["@deepseek-ai/dsh-credentials-local", { dshHome: home, watch: false }],
-    ["@deepseek-ai/dsh-agent-loop", { agents: [] }],
+    ["@deepseek-ai/dsh-agent-loop"],
     ["@deepseek-ai/dsh-token-meter"],
     ["@deepseek-ai/dsh-goal"],
+    // Replay saved action-card state without registering any actionable kinds.
+    ["@deepseek-ai/dsh-action-cards"],
     // This required, deployment-owned prompt is never assembled by a reader;
     // the official plan projection depends only on persisted events.
     ["@deepseek-ai/dsh-plan-mode", { section: "Read-only native session observation; do not activate an Agent." }],
@@ -72,6 +76,9 @@ export async function createNativeReaderContext(home, sessions) {
   try {
     const fibers = entries.map(([, config], index) => ctx.plugin(modules[index].default ?? modules[index], config));
     for (const fiber of fibers) await fiber.await();
+    // Replay the saved image/offload decisions without mounting the Agent's
+    // request retry handlers.
+    ctx.sessions.registerMessageProjection(imageOffloadProjection);
     return ctx;
   } catch (error) {
     await ctx.fiber.dispose();

@@ -15,7 +15,7 @@ const projectionKeys = [
   "todos", "userQuestions", "tokenUsage", "contextPressure", "title", "goal", "plan",
   "modelSelection", "workingDirectory", "contextBreakdown", "inbox", "permissions",
   "subagentCatalog", "subagentTiming", "subagent", "sessionListMetadata", "imageLimits",
-  "sessionStats", "turnOutline", "agentTeam", "conversationContinuation",
+  "sessionStats", "turnOutline", "agentTeam", "conversationContinuation", "workingDirectoryHost", "actionCards", "lolicodeLegacyDirectory",
 ].sort();
 
 async function temporaryDirectory(t, prefix) {
@@ -30,17 +30,21 @@ async function temporaryDirectory(t, prefix) {
 }
 
 async function seed(sessions, cwd, id, compression, teamMode) {
-  const [{ Context }, session, projections, persistence, llm] = await Promise.all([
-    importRuntime("@deepseek-ai/cordis"), importRuntime("@deepseek-ai/dsh-session"),
+  const [{ Context }, store, dataPlugin, projections, persistence, llm, { imageOffloadProjection }] = await Promise.all([
+    importRuntime("@deepseek-ai/cordis"), importRuntime("@deepseek-ai/dsh-session-store"),
+    importRuntime("@deepseek-ai/dsh-session-data-persisted"),
     importRuntime("@deepseek-ai/dsh-session-projection"), importRuntime("@deepseek-ai/dsh-session-persistence-jsonl"),
     importRuntime("@deepseek-ai/dsh-llm"),
+    importRuntime("@deepseek-ai/dsh-compaction-image-offload/projection"),
   ]);
   const ctx = new Context();
+  let data;
   try {
-    for (const [plugin, config] of [[session], [projections], [persistence, { root: sessions, compression }]]) {
+    for (const [plugin, config] of [[store], [projections], [persistence, { root: sessions, compression }], [dataPlugin]]) {
       await ctx.plugin(plugin.default ?? plugin, config).await();
     }
-    const journal = ctx.sessions.create(id, { meta: { cwd } });
+    data = await ctx.sessionData.create(id, { cwd });
+    const journal = store.Session.fromData(data, { mode: "create", projections: [imageOffloadProjection] });
     const selection = { provider: "fixture-only", model: "unavailable", reasoningEffort: "high" };
     journal.append("permission/preset", { preset: "danger-full-access" });
     journal.append("sandbox/mode", { mode: "danger-full-access" });
@@ -55,19 +59,37 @@ async function seed(sessions, cwd, id, compression, teamMode) {
     });
     journal.append("session/title", { title: "Native reader fixture", messageSeqs: [], source: { kind: "user" } });
     journal.append("working-directory/change", { cwd: path.join(cwd, "recorded-workspace") });
+    if (teamMode === true) {
+      journal.append("workspace-root/change", { cwd, host: { id: "remote", cwd: "/remote/project" } });
+      journal.append("working-directory/change", { cwd: path.join(cwd, "ignored-after-selection") });
+    } else if (teamMode === false) {
+      journal.append("working-directory/change", { cwd: "../malformed" });
+    }
     journal.append("turn/start", { turn: 1 });
-    journal.append("user/message", llm.createUserMessage({ source: { kind: "user" }, content: [{ type: "text", text: "History fixture" }] }), { surfaceOp: "append" });
+    const content = [{ type: "text", text: "History fixture" }];
+    if (id === "compressed-fixture") {
+      content.push({ type: "image", attachment: {
+        attachmentId: `sha256:${"a".repeat(64)}`, mediaType: "image/png", bytes: 1, width: 1, height: 1,
+      } });
+    }
+    const user = journal.append("user/message", llm.createUserMessage({ source: { kind: "user" }, content }), { surfaceOp: "append" });
+    if (id === "compressed-fixture") {
+      journal.append("image/offload", { targets: [{ seq: user.seq, imageIndexes: [0] }] });
+    }
     journal.append("todo/write", { todos: [{ content: "Keep non-default state", status: "in_progress" }] });
     journal.append("step/start", { turn: 1, step: 1 });
     journal.append("request/header", { turn: 1, step: 1, reason: "initial", header: { config: selection } });
     journal.append("request/context", { provider: selection.provider, model: selection.model, contextWindow: 8192 });
+    const answer = "Preserved answer\n\n```action-card\n" + JSON.stringify({
+      action: "fixture", title: "Review the preserved card", brief: "Saved with this answer", details: {},
+    }) + "\n```";
     const stream = new llm.AssistantStreamAccumulator();
-    stream.push({ time: Date.now(), chunk: { type: "text-delta", index: 0, text: "Preserved answer" } });
+    stream.push({ time: Date.now(), chunk: { type: "text-delta", index: 0, text: answer } });
     const usage = { inputTokens: 17, outputTokens: 9, cacheReadTokens: 3, cacheWriteTokens: 2 };
     stream.push({ time: Date.now(), chunk: { type: "usage", usage } });
     journal.append("assistant/message", {
       turn: 1, step: 1, usage, stream: stream.snapshot(),
-      message: llm.createAssistantMessage({ source: selection, content: [{ type: "text", text: "Preserved answer" }] }),
+      message: llm.createAssistantMessage({ source: selection, content: [{ type: "text", text: answer }] }),
     }, { surfaceOp: "append" });
     journal.append("step/end", { turn: 1, step: 1 });
     journal.append("turn/end", { turn: 1, reason: { kind: "completed" } });
@@ -89,35 +111,36 @@ async function seed(sessions, cwd, id, compression, teamMode) {
       } });
       if (!teamMode) journal.append("team/mode", { enabled: false });
     }
-    const handle = await ctx.sessionPersistence.create(journal.header);
-    try { await handle.append(journal.snapshotEvents()); await handle.flush(); } finally { await handle.close(); }
+    await data.flush();
   } finally {
-    await ctx.fiber.dispose();
+    try { await data?.close(); } finally { await ctx.fiber.dispose(); }
   }
 }
 
 async function seedMismatchedChild(sessions, cwd) {
-  const [{ Context }, session, projections, persistence] = await Promise.all([
-    importRuntime("@deepseek-ai/cordis"), importRuntime("@deepseek-ai/dsh-session"),
+  const [{ Context }, store, dataPlugin, projections, persistence] = await Promise.all([
+    importRuntime("@deepseek-ai/cordis"), importRuntime("@deepseek-ai/dsh-session-store"),
+    importRuntime("@deepseek-ai/dsh-session-data-persisted"),
     importRuntime("@deepseek-ai/dsh-session-projection"), importRuntime("@deepseek-ai/dsh-session-persistence-jsonl"),
   ]);
   const ctx = new Context();
+  let parentData;
+  let childData;
   try {
-    for (const [plugin, config] of [[session], [projections], [persistence, { root: sessions }]]) {
+    for (const [plugin, config] of [[store], [projections], [persistence, { root: sessions }], [dataPlugin]]) {
       await ctx.plugin(plugin.default ?? plugin, config).await();
     }
-    const parent = ctx.sessions.create("descriptor-fixture-parent", { meta: { cwd } });
-    const child = ctx.sessions.create("descriptor-fixture-child", { meta: {
+    parentData = await ctx.sessionData.create("descriptor-fixture-parent", { cwd });
+    const parent = store.Session.fromData(parentData, { mode: "create" });
+    childData = await ctx.sessionData.create("descriptor-fixture-child", {
       cwd, origin: "subagent", parentSession: parent.id, delegationDepth: 1,
-    } });
+    });
+    const child = store.Session.fromData(childData, { mode: "create" });
     parent.append("subagent/catalog", { version: 1, childId: child.id, childCreatedAt: child.header.createdAt, mode: "one-shot" });
     child.append("subagent/descriptor", { version: 3, mode: "continuable", provider: "fixture", label: "Conflicting descriptor" });
-    for (const journal of [parent, child]) {
-      const handle = await ctx.sessionPersistence.create(journal.header);
-      try { await handle.append(journal.snapshotEvents()); await handle.flush(); } finally { await handle.close(); }
-    }
+    await Promise.all([parentData.flush(), childData.flush()]);
   } finally {
-    await ctx.fiber.dispose();
+    try { await Promise.all([parentData?.close(), childData?.close()]); } finally { await ctx.fiber.dispose(); }
   }
 }
 
@@ -178,14 +201,21 @@ async function guardedComparison(temporary) {
       const expected = await readNativeSession(full.ctx, id, { maxMessages: 200 });
       const actual = await readNativeSession(lean, id, { maxMessages: 200 });
       assert.deepEqual(actual, expected);
+      if (id === "compressed-fixture") {
+        assert.ok(actual.page.records.some(({ event }) => event.type === "image/offload"));
+      }
       assert.deepEqual(Object.keys(actual.projections.values).sort(), projectionKeys);
       const values = actual.projections.values;
       assert.equal(values.goal.goal.objective, "Preserve every official projection");
       assert.equal(values.plan.active, true);
+      assert.equal(values.workingDirectory, fullHome);
+      assert.deepEqual(values.workingDirectoryHost, teamMode === true ? { id: "remote", cwd: "/remote/project" } : null);
+      assert.equal(values.lolicodeLegacyDirectory, teamMode === undefined ? path.join(fullHome, "recorded-workspace") : null);
       assert.equal(values.permissions.currentValue, "danger-full-access");
       assert.equal(values.todos[0].status, "in_progress");
       assert.equal(values.modelSelection.next.model, "unavailable");
       assert.equal(values.tokenUsage.outputTokens, 9);
+      assert.deepEqual(Object.values(values.actionCards.proposals).map(({ title }) => title), ["Review the preserved card"]);
       assert.equal(values.contextPressure.contextWindow, 8192);
       assert.ok(values.contextBreakdown.messageTokens > 0);
       assert.equal(values.agentTeam.enabled, teamMode === true);

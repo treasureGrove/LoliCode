@@ -41,13 +41,16 @@ test("official Session Controller works beside the desktop SDK and reads hot/col
   const project = path.join(temporary, "project");
   await mkdir(home);
   await mkdir(project);
-  // The probe is test-only and is not shipped. Its one SDK import must still
+  // The probe is test-only and is not shipped. Its SDK imports must still
   // bind to the selected candidate instead of the checkout beside this test.
   const probe = path.join(temporary, "session-controller-host.mjs");
-  const probeSource = await readFile(new URL("../probes/session-controller-host.mjs", import.meta.url), "utf8");
-  const dependency = '"@deepseek-ai/dsh-llm"';
-  assert.equal(probeSource.split(dependency).length, 2);
-  await writeFile(probe, probeSource.replace(dependency, JSON.stringify(runtimeModuleUrl("@deepseek-ai/dsh-llm"))));
+  let probeSource = await readFile(new URL("../probes/session-controller-host.mjs", import.meta.url), "utf8");
+  for (const name of ["@deepseek-ai/dsh-llm", "@deepseek-ai/dsh-session-store"]) {
+    const dependency = JSON.stringify(name);
+    assert.equal(probeSource.split(dependency).length, 2);
+    probeSource = probeSource.replace(dependency, JSON.stringify(runtimeModuleUrl(name)));
+  }
+  await writeFile(probe, probeSource);
   const patch = path.join(temporary, "probe.json");
   await writeFile(patch, JSON.stringify([{
     id: "llm-pi-ai",

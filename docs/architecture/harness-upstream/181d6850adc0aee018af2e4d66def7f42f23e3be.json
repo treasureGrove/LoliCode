@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-16T18:00:51.9248953Z",
+  "version": "0.3.0-rc.3",
+  "tag": "dsh-v0.3.0-rc.3",
+  "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+  "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3",
+  "publishedAt": "2026-12-16T08:22:41Z",
+  "compareFrom": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+  "comparison": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.2...dsh-v0.3.0-rc.3",
+    "scope": "Release notes, npm metadata and local source only. No artifact downloads or desktop validation."
+  },
+  "superagentReference": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+  "eligible": true,
+  "adopted": true,
+  "fullParity": false,
+  "promotionStatus": "local-dev-candidate",
+  "officialArtifactIntegrityVerified": true,
+  "npm": {
+    "registry": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.3.0-rc.3",
+    "integrity": "sha512-ASBp5S7iLwPiXq4F2ieQm7dxuXJllid2BcKgxkI2kkOUBIZBXbXblhIBP44Oes+Uq/j5189J6/nIPgcXTNPxUA==",
+    "importerRegistry": "https://registry.npmjs.org/@deepseek-ai%2fdsh-deepseek-chat-import/0.3.0-rc.3",
+    "importerIntegrity": "sha512-Y7bXXYvqs6IrsxAKhA7IgorqMT6ORaNZDSfUVmT7RVDQkbhtTU9M2yBmu5Dyy+VFIdL2VyLIr84xhAYNc5najA==",
+    "node": "^24.22.3 || >=26.13.1",
+    "metadataOnly": false,
+    "cuaWindowsHelper": {
+      "path": "@deepseek-ai/dsh-cua-windows/native/bin/win-x64/dsh-cua-windows.exe",
+      "signer": "Hangzhou DeepSeek Artificial Intelligence Co., Ltd.",
+      "signatureStatus": "Valid",
+      "sha256": "5bddba2be3c1df7158ef1975656023b35af2614c3d037c4aea1960f6d2cd3088"
+    }
+  },
+  "capabilities": [
+    {
+      "capability": "电脑操作默认开启和首次使用引导",
+      "status": "host-policy-review",
+      "entry": [
+        "src-tauri/src/services/harness_plugins.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src/features/agent/HarnessPluginDetails.tsx",
+        "scripts/tests/harness-desktop-acceptance.mjs"
+      ],
+      "acceptance": "本地仍需显式开启。手动升级时核对新配置、旧配置显式关闭、重启和首次提示。复测完整权限、逐次确认、计划、远程和自动化的工具范围。"
+    },
+    {
+      "capability": "投屏虚拟指针与点击轨迹",
+      "status": "renderer-gap",
+      "entry": [
+        "src/features/agent/AgentPreviewPanel.tsx",
+        "packages/lolicode-harness-runtime/package-lock.json"
+      ],
+      "acceptance": "核实投屏帧与指针的接收入口。在不同缩放下移动、点击并调整预览尺寸，确认轨迹、落点和实际操作一致。"
+    },
+    {
+      "capability": "聊天模式启用插件后的工具范围",
+      "status": "runtime-regression-pending",
+      "entry": [
+        "packages/lolicode-harness-runtime/host-workspace.mjs",
+        "packages/lolicode-harness-runtime/tests/host-operations.test.mjs"
+      ],
+      "acceptance": "在聊天模式分别禁用和开启插件，对比模型收到的工具列表，排除未授权工具，再切回代理核实可用工具。"
+    },
+    {
+      "capability": "macOS 窗口截图排除指针和提示面板",
+      "status": "requires-macos",
+      "entry": [
+        "packages/lolicode-harness-runtime/package-lock.json"
+      ],
+      "acceptance": "在 macOS 上打开指针与提示面板后截取目标窗口，核对实际选中的窗口。"
+    },
+    {
+      "capability": "Windows 取消或失败后释放输入",
+      "status": "windows-validation-pending",
+      "entry": [
+        "packages/lolicode-harness-runtime/package-lock.json",
+        "src-tauri/src/services/harness_desktop.rs"
+      ],
+      "acceptance": "在测试窗口分别中断组合键和拖动，覆盖取消和失败，核对修饰键及鼠标按键全部释放。"
+    },
+    {
+      "capability": "Windows 临时窗口过滤和截图尺寸",
+      "status": "windows-validation-pending",
+      "entry": [
+        "packages/lolicode-harness-runtime/package-lock.json"
+      ],
+      "acceptance": "对比 UWP 正常窗口与临时窗口的可选性，在 100% 和 150% 缩放下核对实际帧尺寸与报告值。"
+    }
+  ],
+  "carriedGaps": [
+    "按需安装的 Codex 插件升级入口和 MCP 沙箱边界仍待核验，见 rc.2 清单 manualFollowUp。",
+    "操作卡片、审查、会话状态和自动化入口继续跟进。"
+  ]
+}

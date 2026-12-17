@@ -22,6 +22,7 @@ pub struct InprocessAgentState {
     lifecycle: Mutex<()>,
     pub(crate) harness: super::harness_desktop::HarnessDesktop,
     sessions: OnceCell<RwLock<SessionStore>>,
+    chat_import: Mutex<()>,
     app_state: OnceCell<AppState>,
     binding: RwLock<Option<AgentOpenProject>>,
     extensions: OnceCell<Arc<InprocessExtensionStore>>,
@@ -253,6 +254,12 @@ impl InprocessAgentState {
         self.sessions
             .get()
             .ok_or("Agent 尚未初始化，请重新打开项目".into())
+    }
+
+    pub(super) async fn imported_session_store(
+        &self,
+    ) -> Result<tokio::sync::RwLockWriteGuard<'_, SessionStore>, String> {
+        Ok(self.sessions()?.write().await)
     }
 
     async fn sync_skills(&self) -> Result<(), String> {
@@ -604,6 +611,56 @@ impl InprocessAgentState {
         }
         channel_center::agent_catalog(&state.db).map_err(|e| e.to_string())
     }
+
+    pub(crate) async fn import_deepseek_chat_archive(
+        &self,
+        app: &tauri::AppHandle,
+        project_path: String,
+        archive: std::path::PathBuf,
+    ) -> Result<super::harness_chat_import::ImportSummary, String> {
+        let _import = self.chat_import.lock().await;
+        let state = app.state::<AppState>();
+        crate::commands::agent_dispatch::check_project(app, &project_path)?;
+        let remote = self.remote_projects(&state).await;
+        if remote.owns(Path::new(&project_path)) {
+            return Err("请在本地项目中导入 DeepSeek 会话".into());
+        }
+        let project = tokio::task::spawn_blocking(move || {
+            super::agent_host::canonical_project(&project_path)
+        })
+        .await
+        .map_err(|_| "项目校验未完成")??;
+        let project_name = project.to_str().ok_or("无法读取项目目录名称")?;
+        crate::commands::agent_dispatch::check_project(app, project_name)?;
+        if remote.owns(&project) || super::agent_host::is_standalone_workspace(&project) {
+            return Err("请在已打开的本地项目中导入 DeepSeek 会话".into());
+        }
+        self.ensure_started(app).await?;
+        let catalog =
+            channel_center::agent_catalog(&state.db).map_err(|error| error.to_string())?;
+        let model = catalog.default_model.as_ref().and_then(|id| {
+            catalog
+                .models
+                .iter()
+                .find(|model| &model.id == id)
+                .map(|model| lolicode_agent::AgentModelRef {
+                    provider_id: model.provider_id.clone(),
+                    model_id: model.model_id.clone(),
+                })
+        });
+        let paths = super::harness_paths::HarnessPaths::resolve(app)?;
+        super::harness_chat_import::import_archive(
+            self,
+            app,
+            paths,
+            crate::config::get_app_config_dir(),
+            project,
+            archive,
+            model,
+        )
+        .await
+    }
+
     pub async fn workspace_path(&self) -> Option<String> {
         self.binding
             .read()

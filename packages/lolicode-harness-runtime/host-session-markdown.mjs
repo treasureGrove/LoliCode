@@ -56,7 +56,7 @@ async function readColdMarkdown(sessions, sessionId) {
     if (!sourcePath) throw new Error(logUnreadable);
     return formatBoundedSessionMarkdown(events, sourcePath);
   } finally {
-    await ctx.root.fiber.dispose();
+    await ctx.fiber.dispose();
   }
 }
 

@@ -28,6 +28,7 @@ type NativeSessionView = {
   realtime: RealtimeState;
   activeAttempt: SessionAssistantStreamAttempt | null;
   ready: boolean;
+  historyUnavailable: boolean;
 };
 type Subscription = { id: string; revision: number; opened: boolean };
 type NativeSessionOptions = {
@@ -57,12 +58,19 @@ const empty = (
   realtime: "history",
   activeAttempt: null,
   ready: false,
+  historyUnavailable: false,
 });
 const errorText = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause ?? "");
 const nativeLogMissing = (error: string) =>
   error.includes("LOLICODE_SESSION_LOG_MISSING") ||
   error.includes("会话尚未形成原生 Harness 日志");
+const readInterrupted = (error: string) =>
+  error === "LOLICODE_SESSION_LOG_COLD" ||
+  error === "会话记录读取失败，请重试" ||
+  error === "无法读取原生 Harness 会话，请重试";
+const followInterrupted = (error: string) =>
+  /实时连接已结束|进程已断开|实时记录积压/.test(error);
 const oversized = (cause: unknown) => {
   const text = errorText(cause);
   return (
@@ -191,8 +199,7 @@ export function nativeSessionReadError(cause: unknown): string {
   if (oversized(cause))
     return "会话中的单条记录过大，暂时无法完整显示。原始记录仍然保留。";
   if (nativeLogMissing(error)) return "这次会话还没有可读取的原生记录。";
-  if (error.includes("LOLICODE_SESSION_LOG_COLD"))
-    return "会话暂时不可读取，请稍后重试。";
+  if (readInterrupted(error)) return "会话暂时不可读取，请稍后重试。";
   return error.trim().slice(0, 500) || "会话读取失败，请重试。";
 }
 
@@ -286,16 +293,37 @@ export function useAgentNativeSession(
           publish({
             ...viewRef.current,
             ready: true,
+            historyUnavailable: true,
             realtime: "history",
             error: null,
           });
           return;
+        }
+        if (followInterrupted(errorText(cause))) {
+          const previous = viewRef.current;
+          const completed = active.opened && !hasOpenTurn(previous.events);
+          if (completed || !retriedClosedRead.current) {
+            if (!completed) {
+              retriedClosedRead.current = true;
+              scheduleOpeningRetry();
+            }
+            publish({
+              ...previous,
+              realtime: "history",
+              activeAttempt: null,
+              error: null,
+            });
+            return;
+          }
         }
         publish({
           ...viewRef.current,
           realtime: "failed",
           activeAttempt: null,
           error: nativeSessionReadError(cause),
+          historyUnavailable:
+            viewRef.current.historyUnavailable ||
+            (!active.opened && viewRef.current.read === null),
         });
       };
       let assistantRevision = 0;
@@ -447,6 +475,7 @@ export function useAgentNativeSession(
             realtime: "live",
             activeAttempt: attempt && !attempt.settled ? attempt.value : null,
             ready: true,
+            historyUnavailable: false,
             error: null,
           });
           return;
@@ -518,6 +547,8 @@ export function useAgentNativeSession(
             realtime: live && !completed ? "failed" : "history",
             activeAttempt: null,
             ready: live ? viewRef.current.ready : true,
+            historyUnavailable:
+              viewRef.current.historyUnavailable || (!live && allowEmpty),
             error:
               live && !completed
                 ? "实时连接已结束，已保留收到的记录。可重新连接。"
@@ -527,20 +558,6 @@ export function useAgentNativeSession(
         (cause) => {
           if (!current()) {
             void agentApi.stopSessionNative(active.id).catch(() => {});
-            return;
-          }
-          if (
-            active.opened &&
-            !hasOpenTurn(viewRef.current.events) &&
-            /实时连接已结束|进程已断开/.test(errorText(cause))
-          ) {
-            subscription.current = null;
-            publish({
-              ...viewRef.current,
-              realtime: "history",
-              activeAttempt: null,
-              error: null,
-            });
             return;
           }
           fail(cause);
@@ -571,6 +588,10 @@ export function useAgentNativeSession(
         return;
       if (!older) stop();
       const revision = older ? generation.current : ++generation.current;
+      const currentRead = () =>
+        selected.current.identity === scope &&
+        generation.current === revision &&
+        enabledRef.current;
       const historyCut = previous.historyCursor ?? previous.cursor;
       // Keep the previous successful window until a replacement succeeds.
       const basis = {
@@ -586,6 +607,7 @@ export function useAgentNativeSession(
       try {
         let read: AgentNativeSessionRead;
         let pageSize = 12;
+        let retriedRead = false;
         for (;;) {
           try {
             read = await agentApi.readSessionNative(id, {
@@ -600,22 +622,18 @@ export function useAgentNativeSession(
             });
             break;
           } catch (cause) {
-            if (
-              selected.current.identity !== scope ||
-              generation.current !== revision ||
-              !enabledRef.current
-            )
-              return;
+            if (!currentRead()) return;
+            if (!older && !retriedRead && readInterrupted(errorText(cause))) {
+              retriedRead = true;
+              await new Promise((resolve) => window.setTimeout(resolve, 250));
+              if (!currentRead()) return;
+              continue;
+            }
             if (!oversized(cause) || pageSize === 1) throw cause;
             pageSize = Math.max(1, Math.floor(pageSize / 2));
           }
         }
-        if (
-          selected.current.identity !== scope ||
-          generation.current !== revision ||
-          !enabledRef.current
-        )
-          return;
+        if (!currentRead()) return;
         if (older && read.page.cursor !== historyCut)
           throw new Error("历史读取位置发生变化，请刷新会话后重试。");
         const current = older ? viewRef.current : basis;
@@ -653,17 +671,13 @@ export function useAgentNativeSession(
           hasMore: hasMore && read.page.cursor >= 0 && events.length > 0,
           loading: false,
           ready: true,
+          historyUnavailable: older ? current.historyUnavailable : false,
           error: null,
           realtime: older ? current.realtime : "connecting",
         });
         if (!older) watch(id, scope, rootId, revision, pageSize);
       } catch (cause) {
-        if (
-          selected.current.identity !== scope ||
-          generation.current !== revision ||
-          !enabledRef.current
-        )
-          return;
+        if (!currentRead()) return;
         if (!older && nativeLogMissing(errorText(cause))) {
           publish({
             ...basis,
@@ -682,6 +696,7 @@ export function useAgentNativeSession(
           loading: false,
           error: nativeSessionReadError(cause),
           realtime: older ? current.realtime : "failed",
+          historyUnavailable: !older || current.historyUnavailable,
         });
       }
     },

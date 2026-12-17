@@ -43,6 +43,94 @@ async function requestReport(data) {
 const invoke = (command, args = {}) =>
   window.__TAURI_INTERNALS__.invoke(command, args);
 
+async function verifyComputerUseSettings(fixture) {
+  const first = fixture.phase === "cua-settings";
+  const expected = fixture.phase === "cua-settings-enabled";
+  const toggle = first || expected;
+  const key = endpoint.pathname + ":cua-settings";
+  if (first && !sessionStorage.getItem(key)) {
+    await configureFixtureChannel(fixture);
+    await invoke("open_agent_project", { path: fixture.project });
+    const catalog = await invoke("get_agent_catalog");
+    const session = await invoke("create_agent_session", {
+      projectPath: fixture.project,
+      title: "电脑操作插件验收",
+      mode: "build",
+      modelId: catalog.defaultModel ?? catalog.models[0].id,
+    });
+    localStorage.setItem("cc-switch-last-view", "agent");
+    localStorage.setItem(
+      "lolicode.agent.last-selection.v1",
+      JSON.stringify({
+        projectPath: session.projectPath,
+        sessionId: session.id,
+      }),
+    );
+    sessionStorage.setItem(key, session.id);
+    return { reload: true };
+  }
+  await waitFor(() => document.querySelector("#agent-message"), "the agent workspace", 30_000);
+  const read = async () => {
+    const { bundles } = await invoke("get_agent_harness_plugins");
+    const entries = bundles.filter((entry) => entry.id === "cua");
+    check(
+      entries.length === 1 && entries[0].name === "@deepseek-ai/dsh-cua",
+      "Expected one built-in computer use plugin",
+    );
+    const entry = entries[0];
+    check(entry.version === fixture.harnessVersion, "Unexpected computer use plugin version");
+    const mcp = entry.mcpConfig?.mcpServers?.dsh_cua;
+    check(
+      mcp && windowsPath(mcp.command).endsWith("/harness-runtime/node.exe"),
+      "MCP launch command must use the embedded Node",
+    );
+    check(
+      mcp.args?.length === 3 &&
+        windowsPath(mcp.args[0]).endsWith("/node_modules/@deepseek-ai/dsh/lib/bin.js") &&
+        mcp.args[1] === "--profile" &&
+        mcp.args[2] === "cua-mcp",
+      "MCP command must select only the isolated profile",
+    );
+    check(
+      mcp.env?.DSH_CUA_CONSENT === "elicit" &&
+        mcp.env.DSH_TELEMETRY_DISABLED === "1" &&
+        windowsPath(mcp.env.DSH_HOME) === windowsPath(fixture.profile + "/agent/cua-mcp") &&
+        windowsPath(mcp.env.DSH_CUA_WORKSPACE) ===
+          windowsPath(fixture.profile + "/agent/cua-mcp/workspace") &&
+        mcp.env.DSH_PERMISSION_MODE === "workspace-write" &&
+        Object.keys(mcp.env).length === 5,
+      "MCP settings must use an isolated home and workspace, restricted rights, explicit consent and no channel keys",
+    );
+    return entry.enabled;
+  };
+  check((await read()) === expected, "Unexpected native computer use state before toggle");
+  const open = await waitFor(
+    () => document.querySelector(".wb-nav-marketplace"),
+    "plugin marketplace button",
+    25_000,
+  );
+  if (open.getAttribute("aria-pressed") !== "true") open.click();
+  const selector = 'input[aria-label="启用内置扩展 电脑操作"]';
+  const match = (value) => {
+    const input = document.querySelector(selector);
+    return input && !input.disabled && input.checked === value && input;
+  };
+  const input = await waitFor(() => match(expected), "the correct initial computer use switch", 30_000);
+  const copy = [...input.closest("article").querySelectorAll("button")].find((button) =>
+    button.textContent.includes("复制 MCP 配置"),
+  );
+  check(copy && !copy.disabled, "Missing computer use MCP config export action");
+  if (toggle) {
+    input.click();
+    await waitFor(
+      async () => match(!expected) && (await read()) === !expected,
+      "native and renderer state after toggle",
+      30_000,
+    );
+  }
+  return { initial: expected, final: await read(), toggled: toggle };
+}
+
 async function verifyModelRefusal(fixture) {
   const proof = fixture.modelRefusal;
   const key = `${endpoint.pathname}:model-refusal`;
@@ -352,6 +440,37 @@ async function verifyReasoningTranslation(fixture) {
   };
 }
 
+async function verifySavedReasoningTranslation(fixture) {
+  const proof = fixture.reasoningTranslation;
+  const { sessionId, first, second } = proof.saved;
+  const disclosure = await waitFor(() => {
+    const pane = [...document.querySelectorAll("[data-agent-transcript-session]")]
+      .find((entry) => !entry.hidden && entry.dataset.agentTranscriptSession === sessionId);
+    return pane?.querySelector("[data-native-event-seq] details.wb-reasoning");
+  }, "cold root conversation and saved reasoning block");
+  const requests = () => globalThis.__fixtureReasoningTranslationRequests ?? [];
+  check(!disclosure.open && requests().length === 0,
+    "A restored collapsed transcript must not request translation");
+  disclosure.querySelector("summary").click();
+  const text = await waitFor(() => {
+    const translated = disclosure.querySelector('[lang="zh-TW"]')?.textContent;
+    return translated?.includes(first) && translated.includes(second) && translated;
+  }, "both saved reasoning translations after a Windows app restart", 25_000);
+  check(!text.includes(proof.first) && !text.includes(proof.second),
+    "The cold transcript must render the stored translations");
+  check(requests().length === 2 && requests().every((request) =>
+    request.sessionId === sessionId && request.provider === "google" &&
+    request.targetLanguage === "zh-TW" && request.status === "completed"),
+  "The reopened block must request the exact root, service and target language");
+  const rejection = await invoke("translate_agent_reasoning", {
+    sessionId: `lc:${crypto.randomUUID()}`, text: proof.first,
+    targetLanguage: "zh-TW", provider: "google", requestId: crypto.randomUUID(),
+  }).then(() => "", String);
+  check(rejection === "找不到此会话",
+    "An unknown root must be rejected before anonymous translation: " + rejection);
+  return { sessionId, savedReasoningTranslation: true, rejectedForeign: true };
+}
+
 async function verifyOrdinarySubagents(fixture) {
   const proof = fixture.ordinarySubagents;
   const resumed = fixture.phase === "ordinary-subagents-restart";
@@ -401,6 +520,7 @@ async function verifyOrdinarySubagents(fixture) {
   if (resumed) {
     const view = await clickProgress();
     await waitFor(() => view.textContent.includes(proof.childAnswer), "the child transcript after cold restart");
+    await waitFor(() => view.textContent.includes(proof.childPrompt), "the child prompt after cold restart");
     return { sessionId: existing.root, coldOrdinarySubagent: true };
   }
 
@@ -922,8 +1042,16 @@ async function verifyNativeCompaction(fixture) {
   check(command, "The compaction request did not appear in the transcript");
   const receipt = await invoke("query_agent_command", { sessionId, requestId: command.id });
   check(receipt.status === "accepted", "The command did not retain its durable request receipt");
-  await waitFor(() => document.querySelector(".wb-chat")?.textContent.includes("Compacted "),
-    "the native compact result in the real desktop transcript");
+  const completion = result.messages.find((message) => message.id.startsWith("harness-compact:"));
+  const summary = completion?.parts.find((part) => /^Compacted [1-9]/.test(part.text ?? ""))?.text;
+  check(summary, "The native compact completion did not retain the SDK result");
+  await waitFor(() => {
+    const chat = document.querySelector(".wb-chat");
+    return chat?.textContent.split("/compact").length === 2 &&
+      [...chat.querySelectorAll("[data-native-event-seq]")].some(
+        (node) => node.textContent.includes(summary),
+      );
+  }, "the native compact result in the real desktop transcript");
   await send(command.id, "/compact");
   check((await read()).messages.filter(({ id }) => id === command.id).length === 1,
     "Replaying the accepted compact command duplicated the transcript");
@@ -1779,8 +1907,10 @@ async function run(fixture) {
   const tray = await invoke("plugin:tray|get_by_id", { id: "lolicode" }).catch(() => null);
   if (tray !== null)
     await invoke("plugin:tray|set_visible", { rid: tray, visible: false }).catch(() => {});
+  if (fixture.phase.startsWith("cua-settings")) return verifyComputerUseSettings(fixture);
   if (fixture.phase === "model-refusal") return verifyModelRefusal(fixture);
   if (fixture.phase === "reasoning-translation") return verifyReasoningTranslation(fixture);
+  if (fixture.phase === "reasoning-translation-restart") return verifySavedReasoningTranslation(fixture);
   if (fixture.phase === "ordinary-subagents" || fixture.phase === "ordinary-subagents-restart")
     return verifyOrdinarySubagents(fixture);
   if (fixture.phase === "output-links") return verifyOutputLinks(fixture);

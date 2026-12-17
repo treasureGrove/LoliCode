@@ -1,19 +1,27 @@
 # LoliCode Harness runtime
 
 This directory pins the official `@deepseek-ai/dsh` npm distribution to
-`0.2.2-rc.5`, whose upstream release tag resolves to
-`9c2670d3bce5275e0d1610272958121af87787bb`. The lock records the artifact
+`0.3.0-rc.3`, whose upstream release tag resolves to
+`181d6850adc0aee018af2e4d66def7f42f23e3be`. The lock records the artifact
 integrity and the complete npm dependency closure. This package is independent
 of the desktop app's pnpm workspace.
 
-The root also pins `zod` to `4.6.6`, matching the official rc.5 Harness
-packages. This lets npm share one compatible copy instead of installing a
+Computer Use is opt-in. On supported local desktops the host loads the
+official `dsh-web-app/cua.patch.yml` for interactive sessions with full or
+review permissions. Harness retains its own per-application consent.
+The separate `cua-mcp` launch configuration is for external MCP clients.
+It uses a dedicated home and workspace with explicit consent. Copying the
+configuration neither starts a server nor enables the desktop plugin.
+
+The host explicitly installs the official `@deepseek-ai/dsh-deepseek-chat-import`
+plugin at the same release because the CLI no longer installs that tool.
+The root also pins `zod` to `4.6.6`. This lets npm share a compatible copy instead of installing a
 separate copy beneath each Harness component. Recheck the direct and peer
 dependency ranges when upgrading this pin. Keep the official package contents
 intact; the smaller runtime comes from lockfile dependency deduplication.
 See the [rc.2 host compatibility and validation record](../../docs/guides/harness-rc2-compatibility.md).
 
-Use Node.js 24.9 or newer with npm. From the repository root, run:
+Use Node.js 24.22.3 or later in Node 24, or Node.js 26.13.1 or newer, with npm. From the repository root, run:
 
 ```sh
 node scripts/build/prepare-lolicode-harness-runtime.mjs
@@ -26,7 +34,7 @@ Prepare this package before the desktop TypeScript check as well: the native
 session preview imports the pinned official public declarations as types only.
 For desktop packaging, pass `--bundle` or use the regular Tauri build command.
 The builder installs a separate lockfile-resolved dependency tree and verifies
-the official Node.js 24.19.0 artifact. It stages the runtime, profile overlays,
+the official Node.js 24.22.3 artifact. It stages the runtime, profile overlays,
 and licenses under `src-tauri/resources/agent/harness-runtime`. The installer
 and portable ZIP carry this directory as `agent/harness-runtime`. The installed
 app launches its bundled Node.js and requires no runtime download.

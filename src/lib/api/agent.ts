@@ -85,6 +85,11 @@ const messagePayload = (
 export type AgentSessionSyncDirection = "both" | "import" | "export";
 export type AgentReasoningTranslationProvider = "bing" | "google";
 
+export interface AgentNativeImagePreview {
+  mediaType: "image/png" | "image/jpeg" | "image/webp";
+  data: string;
+}
+
 export interface AgentSessionSyncResult {
   imported: number;
   exported: number;
@@ -145,6 +150,16 @@ export const agentApi = {
       sessionId,
       ...options,
     }),
+  readSessionNativeImage: (
+    sessionId: string,
+    eventSeq: string,
+    blockIndex: number,
+  ) =>
+    invoke<AgentNativeImagePreview>("read_agent_session_native_image", {
+      sessionId,
+      eventSeq,
+      blockIndex,
+    }),
   readNativeMessageAliases: (sessionId: string) =>
     invoke<Record<string, string>>("read_agent_native_message_aliases", {
       sessionId,
@@ -158,12 +173,14 @@ export const agentApi = {
     targetLanguage: string,
     requestId: string,
     provider: AgentReasoningTranslationProvider,
+    sessionId?: string,
   ) =>
     invoke<string>("translate_agent_reasoning", {
       text,
       targetLanguage,
       requestId,
       provider,
+      sessionId,
     }),
   cancelReasoningTranslation: (requestId: string) =>
     invoke<void>("cancel_agent_reasoning_translation", { requestId }),
@@ -209,6 +226,11 @@ export const agentApi = {
       projectPath,
       includeArchived,
     }),
+  importDeepSeekChatArchive: (projectPath: string, archivePath: string) =>
+    invoke<{ sessions: AgentSession[]; skippedCount: number; reused: boolean }>(
+      "import_deepseek_chat_archive",
+      { projectPath, archivePath },
+    ),
   listProjects: () => invoke<AgentProject[]>("list_agent_projects"),
   setProjectMetadata: (path: string, pinned: boolean) =>
     invoke<AgentProject>("set_agent_project_metadata", { path, pinned }),

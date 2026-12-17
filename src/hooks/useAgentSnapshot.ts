@@ -191,6 +191,7 @@ export function useAgentSnapshot(
           if (
             snapshot.session.id === id &&
             sessions.get(id) === entry &&
+            prefetching.current?.read === read &&
             active.current?.id !== id &&
             entry.revision === revision
           ) {
@@ -212,7 +213,7 @@ export function useAgentSnapshot(
         () => {},
       )
       .finally(() => {
-        prefetching.current = undefined;
+        if (prefetching.current?.read === read) prefetching.current = undefined;
       });
   }, []);
 
@@ -250,6 +251,13 @@ export function useAgentSnapshot(
     if (!sessionId) return;
 
     const entry = cacheSession(cache.current, sessionId);
+    // Explicitly refreshing an adopted prefetch starts a fresh read. Retire
+    // the old promise even if it resolves after navigation to another session.
+    if (
+      previous?.id === sessionId &&
+      previous.refresh !== refresh &&
+      prefetching.current?.entry === entry
+    ) prefetching.current = undefined;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let reading = false;

@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AgentTaskProgress } from "@/features/agent/AgentTaskProgress";
 import { agentApi } from "@/lib/api/agent";
-import type { AgentNativeSessionRead } from "@/types/harness-session";
+import type {
+  AgentNativeSessionRead,
+  SessionWireEvent,
+} from "@/types/harness-session";
 
 vi.mock("@/lib/api/agent", () => ({
   agentApi: {
@@ -88,6 +91,39 @@ const props = {
   onJumpToProgress: vi.fn(),
 };
 
+function children(count: number) {
+  return {
+    ...catalog,
+    values: {
+      subagentCatalog: Array.from({ length: count }, (_, i) => ({
+        id: `worker-${i}`,
+        label: `Worker ${i}`,
+        createdAt: i,
+        mode: "one-shot",
+      })),
+    },
+  };
+}
+
+function jobs(count: number, owner = "root"): SessionWireEvent[] {
+  return Array.from({ length: count }, (_, i) => ({
+    type: "job/registered",
+    seq: i + 1,
+    time: i,
+    data: {
+      jobId: `job-${i}`,
+      owner,
+      label: `${owner} job ${i}`,
+      kind: "shell",
+      startedAt: i,
+    },
+  }));
+}
+
+function rows(name: string) {
+  return within(screen.getByRole("list", { name })).queryAllByRole("listitem");
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(agentApi.readSessionNative).mockReset();
@@ -108,6 +144,157 @@ it("preserves the inline progress shortcut when there are no child sessions", ()
   fireEvent.click(progress);
   expect(props.onJumpToProgress).toHaveBeenCalledOnce();
   expect(agentApi.readSessionNative).not.toHaveBeenCalled();
+});
+
+it("reveals a fold without re-budgeting neighboring activity sections, including during live updates", async () => {
+  const user = userEvent.setup();
+  const activity = { ...props, events: jobs(7), backgroundJobs: 7 };
+  const view = render(
+    <AgentTaskProgress {...activity} projections={children(4)} />,
+  );
+  await user.click(screen.getByRole("button", { name: "任务进度" }));
+  expect(rows("后台任务")).toHaveLength(4);
+  expect(rows("后台任务")[0]).toHaveTextContent("root job 6");
+  expect(rows("子代理")).toHaveLength(4);
+  await user.click(screen.getByRole("button", { name: "展开（后台任务）" }));
+  expect(rows("后台任务")).toHaveLength(7);
+  expect(rows("子代理")).toHaveLength(4);
+
+  view.rerender(<AgentTaskProgress {...activity} projections={children(7)} />);
+  expect(rows("后台任务")).toHaveLength(7);
+  expect(rows("子代理")).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "收起（后台任务）" }));
+  expect(rows("后台任务")).toHaveLength(4);
+  expect(rows("子代理")).toHaveLength(0);
+
+  await user.click(screen.getByRole("button", { name: /^后台任务/ }));
+  expect(
+    screen.queryByRole("list", { name: "后台任务" }),
+  ).not.toBeInTheDocument();
+  expect(rows("子代理")).toHaveLength(7);
+  expect(
+    screen.queryByRole("button", { name: "展开（子代理）" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /^后台任务/ }));
+  await user.click(screen.getByRole("button", { name: "展开（子代理）" }));
+  expect(rows("子代理")).toHaveLength(7);
+  expect(rows("后台任务")).toHaveLength(4);
+  expect(agentApi.readSessionNative).not.toHaveBeenCalled();
+  expect(agentApi.watchSessionNative).not.toHaveBeenCalled();
+});
+
+it("avoids single-row folds, then folds settled jobs first when live work finishes", async () => {
+  const user = userEvent.setup();
+  const statuses = Object.fromEntries(
+    Array.from({ length: 6 }, (_, i) => [`lc:worker-${i}`, "running"]),
+  );
+  const activity = { ...props, statuses, projections: children(6) };
+  const events = jobs(5);
+  const view = render(
+    <AgentTaskProgress {...activity} events={events} backgroundJobs={5} />,
+  );
+  await user.click(screen.getByRole("button", { name: "任务进度" }));
+  expect(rows("后台任务")).toHaveLength(5);
+  expect(rows("子代理")).toHaveLength(4);
+  const settled = events.map((_, i) => ({
+    type: "job/settled",
+    seq: 6 + i,
+    time: 6 + i,
+    data: {
+      jobId: `job-${i}`,
+      label: `root job ${i}`,
+      owner: "root",
+      status: "completed",
+    },
+  }));
+  view.rerender(
+    <AgentTaskProgress
+      {...activity}
+      events={[...events, ...settled]}
+      backgroundJobs={0}
+    />,
+  );
+  expect(rows("后台任务")).toHaveLength(0);
+  expect(rows("子代理")).toHaveLength(6);
+});
+
+it("resets folds for a different root and prioritizes pending input over newer running children", async () => {
+  const user = userEvent.setup();
+  const activity = {
+    ...props,
+    events: jobs(7),
+    backgroundJobs: 7,
+    projections: children(7),
+    statuses: { "lc:worker-2": "running", "lc:worker-0": "waiting_permission" },
+  };
+  const view = render(<AgentTaskProgress {...activity} />);
+  await user.click(screen.getByRole("button", { name: "任务进度" }));
+  expect(rows("子代理")).toHaveLength(2);
+  expect(rows("子代理")[0]).toHaveTextContent("等待审批");
+  expect(rows("子代理")[1]).toHaveTextContent("运行中");
+  await user.click(screen.getByRole("button", { name: "展开（子代理）" }));
+  expect(rows("子代理")).toHaveLength(7);
+  view.rerender(
+    <AgentTaskProgress
+      {...activity}
+      rootSessionId="lc:second"
+      events={[...jobs(7), ...jobs(7, "second")]}
+    />,
+  );
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "任务进度" }));
+  expect(rows("子代理")).toHaveLength(2);
+  expect(rows("后台任务")[0]).toHaveTextContent("second job 6");
+  expect(screen.queryByText(/root job/)).not.toBeInTheDocument();
+});
+
+it("keeps ten activities visible, merges terminal events, ignores copied jobs and avoids stale running labels", async () => {
+  const user = userEvent.setup();
+  const events = jobs(3);
+  const view = render(
+    <AgentTaskProgress
+      {...props}
+      events={events}
+      backgroundJobs={3}
+      projections={children(7)}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "任务进度" }));
+  expect(rows("子代理")).toHaveLength(7);
+  expect(rows("后台任务")).toHaveLength(3);
+  const settled: SessionWireEvent = {
+    type: "job/settled",
+    seq: 4,
+    time: 4,
+    data: {
+      owner: "root",
+      jobId: "job-2",
+      label: "root job 2",
+      status: "completed",
+      finishedAt: 4,
+    },
+  };
+  view.rerender(
+    <AgentTaskProgress
+      {...props}
+      events={[...events, settled, ...jobs(1, "other")]}
+      backgroundJobs={0}
+      projections={emptyProjections}
+    />,
+  );
+  expect(rows("后台任务")).toHaveLength(3);
+  expect(rows("后台任务")[0]).toHaveTextContent("已完成");
+  expect(screen.queryByText("运行中")).not.toBeInTheDocument();
+  expect(screen.queryByText("other job 0")).not.toBeInTheDocument();
+  view.rerender(
+    <AgentTaskProgress
+      {...props}
+      events={[settled]}
+      projections={emptyProjections}
+    />,
+  );
+  expect(rows("后台任务")).toHaveLength(1);
+  expect(rows("后台任务")[0]).toHaveTextContent("root job 2");
 });
 
 it("opens only a selected local child's read-only history and scopes the live watch to its root", async () => {

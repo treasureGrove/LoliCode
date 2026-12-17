@@ -47,44 +47,13 @@ import type {
   DshMarketPage,
   DshMarketPluginItem,
 } from "@/types/agent";
+import {
+  HarnessMcpConfig,
+  HARNESS_PLUGIN_LABELS,
+} from "./HarnessPluginDetails";
 import { AgentToolPanel } from "./AgentToolPanel";
 import "./agent-marketplace-panel.css";
 import "./agent-skills-panel.css";
-
-const HARNESS_BUNDLE_LABELS: Record<
-  string,
-  { name: string; description: string }
-> = {
-  terminal: {
-    name: "持久终端",
-    description: "在任务执行期间复用终端进程和命令状态。",
-  },
-  ralph: {
-    name: "Ralph",
-    description: "用会话目标持续跟进任务，直到满足完成条件。",
-  },
-  "session-search": {
-    name: "历史会话检索",
-    description:
-      "允许 Agent 使用 SQLite 全文索引检索与阅读当前工作区的历史会话。",
-  },
-  "session-titles": {
-    name: "动态会话标题",
-    description: "随着用户多轮提问推进，自动刷新与概括当前会话标题。",
-  },
-  "badge-skill": {
-    name: "徽章标记技能",
-    description: "为生成的文档、PR 与交付物添加 Powered by DSH 徽章。",
-  },
-  worktree: {
-    name: "Git 工作树工具",
-    description: "允许模型创建并切换独立的 Git Worktree 隔离开发分支。",
-  },
-  "auto-review": {
-    name: "工具自动安全审查",
-    description: "在自动权限预设下对每次工具调用执行 LLM 逐项安全授权审查。",
-  },
-};
 
 function resolveLocalizedText(
   value: DshLocalizedText | null | undefined,
@@ -1761,7 +1730,7 @@ export function AgentDeepSeekMarketplacePanel({
                       </div>
                       <div className="wb-skills-grid">
                         {overview.harnessBundles.map((bundle) => {
-                          const label = HARNESS_BUNDLE_LABELS[bundle.id];
+                          const label = HARNESS_PLUGIN_LABELS[bundle.id];
                           const title = label?.name || bundle.name;
                           return (
                             <article
@@ -1786,6 +1755,7 @@ export function AgentDeepSeekMarketplacePanel({
                                 />
                               </div>
                               <p>{label?.description || bundle.description}</p>
+                              <HarnessMcpConfig bundle={bundle} />
                               <div className="wb-extension-meta">
                                 <span>{bundle.name}</span>
                                 <span>v{bundle.version}</span>

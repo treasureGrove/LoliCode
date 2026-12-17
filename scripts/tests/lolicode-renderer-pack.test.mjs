@@ -131,6 +131,17 @@ test("native contract is independent of checkout line endings and changes with n
   }
   const original = await nativeContract(path.resolve("."));
   assert.deepEqual(await nativeContract(f.root), original);
+  for (const name of [
+    ".node-version",
+    "packages/lolicode-harness-runtime/package.json",
+    "packages/lolicode-harness-runtime/host-operations.mjs",
+  ]) {
+    const file = path.join(f.root, name);
+    const contents = await readFile(file, "utf8");
+    await writeFile(file, contents + "\n");
+    assert.notEqual((await nativeContract(f.root)).contract, original.contract);
+    await writeFile(file, contents);
+  }
   const commands = path.join(f.root, "src-tauri/src/commands/mod.rs");
   await writeFile(
     commands,

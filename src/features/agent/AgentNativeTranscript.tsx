@@ -12,6 +12,11 @@ import type {
   AgentStatus,
 } from "@/types/agent";
 import { AgentAttachmentImage } from "./AgentAttachmentImage";
+import { nativeFailureMessage } from "./agentRunFailure";
+import {
+  AgentNativeHistoryImage,
+  isNativePreviewMediaType,
+} from "./AgentNativeHistoryImage";
 import { AgentDisclosure } from "./AgentDisclosure";
 import {
   AgentMessageFrame,
@@ -33,7 +38,15 @@ type ToolEvents = {
 };
 type Row = {
   event: SessionWireEvent;
-  kind: "user" | "assistant" | "attempt" | "tool" | "end" | "notice";
+  kind:
+    | "user"
+    | "agent-message"
+    | "assistant"
+    | "attempt"
+    | "tool"
+    | "end"
+    | "notice"
+    | "compact";
 };
 const object = (value: unknown): JsonObject =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -45,6 +58,19 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 const toolKey = (data: JsonObject, id: unknown) =>
   `${data.turn}:${data.step}:${String(id ?? "")}`;
 const append = (event: SessionWireEvent) => event.surfaceOp === "append";
+
+// A manual /compact has command events, no user/assistant message pair.
+// Report a visible row only when its matching receipt is in this page.
+function matchCompactReceipt(event: SessionWireEvent, pending: Set<string>) {
+  if (event.type !== "command/run" && event.type !== "command/done")
+    return false;
+  const data = object(event.data);
+  const id = text(data.commandId);
+  if (event.type === "command/done") return pending.delete(id);
+  if (id && data.name === "compact" && object(data.source).kind === "user")
+    pending.add(id);
+  return false;
+}
 
 function argumentValue(value: unknown): unknown {
   if (typeof value !== "string") return value ?? null;
@@ -127,11 +153,15 @@ function nativeRows(events: readonly SessionWireEvent[]) {
     value.ended = endings.get(data.turn);
   }
   const rows: Row[] = [];
+  const compactCommands = new Set<string>();
   for (const event of events) {
     const data = object(event.data);
-    if (event.type === "user/message" && append(event)) {
+    if (matchCompactReceipt(event, compactCommands)) {
+      rows.push({ kind: "compact", event });
+    } else if (event.type === "user/message" && append(event)) {
       const source = object(data.source);
       if (source.kind === "user") rows.push({ kind: "user", event });
+      else if (source.kind === "agent-message") rows.push({ kind: "agent-message", event });
       else if (source.form === "notice" && typeof source.summary === "string")
         rows.push({ kind: "notice", event });
     } else if (event.type === "assistant/message" && append(event)) {
@@ -164,6 +194,8 @@ function Content({
   projectPath,
   sessionId,
   streaming = false,
+  historyImageSessionId,
+  historyEventSeq,
   cachedImages = [],
   cachedDocuments = [],
 }: {
@@ -173,6 +205,8 @@ function Content({
   projectPath: string;
   sessionId?: string;
   streaming?: boolean;
+  historyImageSessionId?: string;
+  historyEventSeq?: number;
   cachedImages?: readonly AgentImageAttachment[];
   cachedDocuments?: readonly AgentDocumentAttachment[];
 }) {
@@ -211,8 +245,8 @@ function Content({
               sessionId={sessionId}
             />
           );
-        // A durable attachment id is opaque. Cached user uploads can show their
-        // image; unresolved refs stay named cards rather than guessed local paths.
+        // The host resolves original content ordinals from the owned journal.
+        // Attachment IDs and file paths never travel back from the renderer.
         if (block.type === "image" || block.type === "file") {
           if (
             block.type === "image"
@@ -221,6 +255,22 @@ function Content({
           )
             return null;
           const attachment = object(block.attachment);
+          if (
+            block.type === "image" &&
+            historyImageSessionId &&
+            historyEventSeq !== undefined &&
+            isNativePreviewMediaType(attachment.mediaType)
+          )
+            return (
+              <AgentNativeHistoryImage
+                key={key}
+                sessionId={historyImageSessionId}
+                eventSeq={String(historyEventSeq)}
+                blockIndex={index}
+                fileName={text(attachment.name) || "图片附件"}
+                mediaType={attachment.mediaType}
+              />
+            );
           return (
             <div
               key={key}
@@ -302,9 +352,12 @@ const endLabels: Record<string, string> = {
 
 export interface AgentNativeTranscriptProps {
   events: readonly SessionWireEvent[];
+  footerFailureSeq?: number;
   activeAttempt?: SessionAssistantStreamAttempt | null;
   projectPath: string;
   sessionId?: string;
+  reasoningSessionId?: string;
+  historyImageSessionId?: string;
   status?: AgentStatus;
   imageAttachmentsByMessage?: Record<string, AgentImageAttachment[]>;
   documentAttachmentsByMessage?: Record<string, AgentDocumentAttachment[]>;
@@ -320,16 +373,20 @@ export function hasNativeTranscriptContent(
   events: readonly SessionWireEvent[],
   activeAttempt?: SessionAssistantStreamAttempt | null,
 ): boolean {
+  const compactCommands = new Set<string>();
   return (
     Boolean(activeAttempt) ||
     events.some((event) => {
       const data = object(event.data);
-      if (event.type === "user/message")
-        return append(event) && object(data.source).kind === "user";
+      if (event.type === "user/message") {
+        const { kind } = object(data.source);
+        return append(event) && (kind === "user" || kind === "agent-message");
+      }
       if (event.type === "assistant/message" || event.type === "tool/result")
         return append(event);
       return (
         event.type === "tool/call" ||
+        matchCompactReceipt(event, compactCommands) ||
         event.type === "assistant/attempt" ||
         (event.type === "turn/end" && object(data.reason).kind !== "completed")
       );
@@ -342,20 +399,24 @@ const EMPTY_DOCUMENT_ATTACHMENTS: readonly AgentDocumentAttachment[] = [];
 
 const NativeTranscriptRows = memo(function NativeTranscriptRows({
   rows,
+  footerFailureSeq,
   start,
   tools,
   projectPath,
   sessionId,
+  historyImageSessionId,
   imageAttachmentsByMessage,
   documentAttachmentsByMessage,
   messageAliases,
   userIdentity,
 }: {
   rows: readonly Row[];
+  footerFailureSeq?: number;
   start: number;
   tools: ReadonlyMap<string, ToolEvents>;
   projectPath: string;
   sessionId?: string;
+  historyImageSessionId?: string;
   imageAttachmentsByMessage: Record<string, AgentImageAttachment[]>;
   documentAttachmentsByMessage: Record<string, AgentDocumentAttachment[]>;
   messageAliases: Readonly<Record<string, string>>;
@@ -385,23 +446,49 @@ const NativeTranscriptRows = memo(function NativeTranscriptRows({
           "data-native-step":
             typeof data.step === "number" ? data.step : undefined,
         };
+        if (kind === "compact")
+          return (
+            <p key={event.seq} {...props} className="text-caption text-fg-3">
+              <code>/compact</code>{" "}
+              {data.kind === "success" ? text(data.text) : "上下文压缩未完成"}
+            </p>
+          );
         if (kind === "notice")
           return (
             <p key={event.seq} {...props} className="text-caption text-fg-3">
               {text(source.summary)}
             </p>
           );
-        if (kind === "end")
+        if (kind === "agent-message")
+          return (
+            <div key={event.seq} {...props} className="min-w-0">
+              <AgentMessageFrame role="system" ariaLabel="智能体消息" showAuthor={false}>
+                <p className="text-caption text-fg-3">智能体消息</p>
+                <Content
+                  {...contentProps}
+                  values={list(data.content)}
+                  data={data}
+                  historyImageSessionId={historyImageSessionId}
+                  historyEventSeq={event.seq}
+                />
+              </AgentMessageFrame>
+            </div>
+          );
+        if (kind === "end") {
+          if (event.seq === footerFailureSeq) return null;
+          const failure = nativeFailureMessage(data.reason);
           return (
             <p
               key={event.seq}
               {...props}
               role="status"
-              className="text-caption text-fg-3"
+              className={failure ? "wb-run-error-heading text-caption" : "text-caption text-fg-3"}
             >
-              {endLabels[text(object(data.reason).kind)] || "本轮提前结束"}
+              {failure && <span className="wb-run-error-dot" aria-hidden="true" />}
+              {failure || endLabels[text(object(data.reason).kind)] || "本轮提前结束"}
             </p>
           );
+        }
         if (kind === "tool") {
           const id = data.callId ?? message.toolCallId;
           return (
@@ -474,6 +561,10 @@ const NativeTranscriptRows = memo(function NativeTranscriptRows({
                 {...contentProps}
                 values={values}
                 data={data}
+                historyImageSessionId={
+                  kind === "user" ? historyImageSessionId : undefined
+                }
+                historyEventSeq={event.seq}
                 cachedImages={imageAttachments}
                 cachedDocuments={documents}
               />
@@ -515,9 +606,12 @@ const NativeTranscriptRows = memo(function NativeTranscriptRows({
 /** Native event references are the display source; no intermediate AgentMessage history. */
 export const AgentNativeTranscript = memo(function AgentNativeTranscript({
   events,
+  footerFailureSeq,
   activeAttempt,
   projectPath,
   sessionId,
+  reasoningSessionId,
+  historyImageSessionId,
   imageAttachmentsByMessage = {},
   documentAttachmentsByMessage = {},
   messageAliases = {},
@@ -532,8 +626,8 @@ export const AgentNativeTranscript = memo(function AgentNativeTranscript({
   // The live attempt and its committed history row mount separate reasoning
   // blocks. A completed translation can be reused when the transcript changes.
   const reasoningCache = useMemo<AgentReasoningSessionTranslations>(
-    () => new Map(),
-    [identity],
+    () => ({ sessionId: reasoningSessionId, byLanguage: new Map() }),
+    [identity, reasoningSessionId],
   );
   const [window, setWindow] = useState(() => ({
     identity,
@@ -609,10 +703,16 @@ export const AgentNativeTranscript = memo(function AgentNativeTranscript({
       >
         <NativeTranscriptRows
           rows={rows}
+          footerFailureSeq={footerFailureSeq}
           start={start}
           tools={tools}
           projectPath={projectPath}
           sessionId={sessionId}
+          historyImageSessionId={
+            historyImageSessionId === sessionId
+              ? historyImageSessionId
+              : undefined
+          }
           imageAttachmentsByMessage={imageAttachmentsByMessage}
           documentAttachmentsByMessage={documentAttachmentsByMessage}
           messageAliases={messageAliases}

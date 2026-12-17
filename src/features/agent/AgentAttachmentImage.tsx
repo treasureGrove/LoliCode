@@ -6,10 +6,12 @@ export const AgentAttachmentImage = memo(function AgentAttachmentImage({
   image,
   buttonClassName,
   imageClassName,
+  onError,
 }: {
   image: AgentImageAttachment;
   buttonClassName: string;
   imageClassName: string;
+  onError?: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -28,6 +30,7 @@ export const AgentAttachmentImage = memo(function AgentAttachmentImage({
           loading="lazy"
           decoding="async"
           className={imageClassName}
+          onError={onError}
         />
       </button>
       {open && (

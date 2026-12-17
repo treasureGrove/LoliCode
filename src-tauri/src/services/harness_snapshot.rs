@@ -2,7 +2,7 @@
 //! caller supplies only notifications belonging to this snapshot's session.
 use lolicode_agent::{AgentMessage, AgentModelPhase, AgentPart, AgentSnapshot, AgentStatus};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::LazyLock};
 
 const LIVE_ID_PREFIX: &str = "dsh-live:";
 
@@ -254,6 +254,52 @@ fn apply_event(snapshot: &mut AgentSnapshot, event: &Value) -> bool {
     changed
 }
 
+#[derive(serde::Deserialize)]
+struct RunErrorHint {
+    codes: Vec<String>,
+    message: String,
+}
+
+// Replay and live snapshots use the same safe descriptions. Provider text can
+// include request bodies or credentials, so only match exact SDK markers here.
+static RUN_ERROR_HINTS: LazyLock<Vec<RunErrorHint>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../src/features/agent/agentRunErrors.json"
+    ))
+    .expect("invalid agent error descriptions")
+});
+
+fn turn_error_message(error: &Value) -> String {
+    let mut code = error["code"].as_str().filter(|code| {
+        !code.is_empty()
+            && code.len() <= 64
+            && code
+                .bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+    });
+    let http_code;
+    if matches!(code, None | Some("PI_AI_ERROR" | "UNKNOWN")) {
+        if error["message"].as_str().map(str::trim)
+            == Some("Provider finish_reason: content_filter")
+        {
+            code = Some("CONTENT_FILTER");
+        } else if let Some(status @ 400..=599) = error["status"].as_u64() {
+            http_code = format!("HTTP_{status}");
+            code = Some(&http_code);
+        }
+    }
+    let Some(code) = code else {
+        return "本轮运行失败".into();
+    };
+    RUN_ERROR_HINTS
+        .iter()
+        .find(|hint| hint.codes.iter().any(|item| item == code))
+        .map_or_else(
+            || format!("本轮运行失败（{code}）"),
+            |hint| hint.message.replace("{code}", code),
+        )
+}
+
 fn finish_turn(snapshot: &mut AgentSnapshot, reason: &Value) -> bool {
     let Some(kind) = reason["kind"].as_str() else {
         return false;
@@ -263,27 +309,7 @@ fn finish_turn(snapshot: &mut AgentSnapshot, reason: &Value) -> bool {
         "blocked" => Some("本轮请求被阻止".into()),
         "max-tokens" => Some("本轮达到模型输出上限".into()),
         "interrupted" => Some("上次任务中断，可继续会话".into()),
-        "error" if reason["error"]["code"] == "AUTH" => Some(
-            "模型服务认证失败（AUTH），请检查当前渠道的 API Key 或登录状态后重试；会话已保留"
-                .into(),
-        ),
-        // Error text may originate in a provider or its response body. Show
-        // the structured code without passing that raw body into the renderer.
-        "error" => Some(
-            reason["error"]["code"]
-                .as_str()
-                .filter(|code| {
-                    !code.is_empty()
-                        && code.len() <= 64
-                        && code.bytes().all(|byte| {
-                            byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_'
-                        })
-                })
-                .map_or_else(
-                    || "本轮运行失败".into(),
-                    |code| format!("本轮运行失败（{code}）"),
-                ),
-        ),
+        "error" => Some(turn_error_message(&reason["error"])),
         _ => Some("本轮提前结束".into()),
     };
     let status = if error.is_some() {
@@ -605,6 +631,68 @@ mod tests {
         );
         assert!(snapshot.messages.is_empty());
         assert_eq!(snapshot.status, AgentStatus::Error);
-        assert_eq!(snapshot.error.as_deref(), Some("本轮运行失败（HTTP_429）"));
+        let description = snapshot.error.as_deref().unwrap();
+        assert!(description.contains("限流（HTTP_429）"));
+        assert!(!description.contains("raw provider error"));
+        assert_eq!(snapshot.model_phase, None);
+        view.apply(&mut snapshot, &event("turn/start", json!({"turn": 2})));
+        assert_eq!(snapshot.status, AgentStatus::Running);
+        assert_eq!(snapshot.model_phase, Some(AgentModelPhase::Waiting));
+        assert_eq!(snapshot.error, None);
+    }
+
+    #[test]
+    fn distinguishes_filtered_turns_from_other_pi_ai_failures() {
+        let marker = "Provider finish_reason: content_filter";
+        let mut snapshot = snapshot();
+        apply(
+            &mut snapshot,
+            &event(
+                "turn/end",
+                json!({
+                    "turn": 1, "reason": {"kind": "error", "error": {"code": "PI_AI_ERROR", "message": marker}}
+                }),
+            ),
+        );
+        assert_eq!(snapshot.status, AgentStatus::Error);
+        let description = snapshot.error.unwrap();
+        assert!(description.contains("内容过滤（content_filter）"));
+        assert!(!description.contains(marker));
+        let other = turn_error_message(&json!({
+            "code":"PI_AI_ERROR", "message":format!("{marker} private provider text")
+        }));
+        assert!(other.contains("PI_AI_ERROR"));
+        assert!(!other.contains("content_filter"));
+        assert!(!other.contains("private"));
+    }
+
+    #[test]
+    fn uses_only_structured_codes_or_status_for_provider_diagnostics() {
+        for (code, hint) in [
+            ("AUTH", "认证失败"),
+            ("RATE_LIMIT", "限流"),
+            ("QUOTA", "额度"),
+            ("TIMEOUT", "超时"),
+            ("TRANSPORT", "网络"),
+            ("EMPTY_RESPONSE", "空回复"),
+            ("CONTEXT_WINDOW_EXCEEDED", "上下文上限"),
+        ] {
+            let description = turn_error_message(&json!({
+                "code":code, "status":500, "message":"private response"
+            }));
+            assert!(description.contains(hint) && description.contains(code));
+            assert!(!description.contains("private"));
+        }
+        assert!(turn_error_message(&json!({"code":"UNKNOWN", "status":429})).contains("限流"));
+        assert_eq!(
+            turn_error_message(&json!({"code":"NEW_CODE", "message":"private"})),
+            "本轮运行失败（NEW_CODE）"
+        );
+        for code in ["".to_owned(), "Bearer private".to_owned(), "A".repeat(65)] {
+            assert_eq!(
+                turn_error_message(&json!({"code":code, "status":200, "message":"private"})),
+                "本轮运行失败"
+            );
+        }
     }
 }

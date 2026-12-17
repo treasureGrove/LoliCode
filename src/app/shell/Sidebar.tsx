@@ -314,7 +314,13 @@ function MainDirectory({
               selected={activeFeature}
               icon={ChatGlyph}
               selectionLayout={null}
-              label={featureLabel}
+              label={
+                favoriteFeaturePage === "tavern"
+                  ? chinese
+                    ? "角色对话"
+                    : "Character chat"
+                  : featureLabel
+              }
               visibleLabel={featureLabel}
               onClick={() => onSelectPage(favoriteFeaturePage)}
             />
@@ -347,7 +353,9 @@ function MainDirectory({
                     aria-label={chinese ? "工作台工具" : "Workspace tools"}
                   >
                     <NavItem
-                      selected={view === "agent" && activeAgentTool === "workflows"}
+                      selected={
+                        view === "agent" && activeAgentTool === "workflows"
+                      }
                       icon={AutomationGlyph}
                       label={chinese ? "自动化" : "Automation"}
                       title={chinese ? "自动化" : "Automation"}

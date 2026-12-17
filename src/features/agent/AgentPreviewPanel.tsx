@@ -13,8 +13,11 @@ import {
 } from "lucide-react";
 import { agentFilesApi, type AgentFilePreview } from "@/lib/api/agent-files";
 import { isOfficeDocumentPath } from "@/lib/api/agent-documents";
-import { SessionCodeBlock } from "@/features/sessions/reader/SessionCodeBlock";
 import { AgentDocumentViewer, splitDocumentPath } from "./AgentDocumentViewer";
+import { AgentImagePreview } from "./AgentImagePreview";
+import { AgentInteractiveHtmlPreview } from "./AgentInteractiveHtmlPreview";
+import { AgentMarkdownPreview } from "./AgentMarkdownPreview";
+import { AgentSourcePreview } from "./AgentSourcePreview";
 import "./agent-preview-atelier.css";
 import "./agent-office-preview.css";
 
@@ -105,7 +108,7 @@ export function AgentPreviewPanel({
   path: string;
   line?: number;
   onClose: () => void;
-  onNavigate?: (path: string) => void;
+  onNavigate?: (path: string, line?: number) => void;
   width?: number;
   visible?: boolean;
 }) {
@@ -114,8 +117,9 @@ export function AgentPreviewPanel({
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [requestedPath, setRequestedPath] = useState(path);
+  const [requestedLine, setRequestedLine] = useState(line);
   const [draft, setDraft] = useState(path);
-  const [view, setView] = useState<"preview" | "source">(
+  const [view, setView] = useState<"preview" | "interactive" | "source">(
     line === undefined ? "preview" : "source",
   );
   const [expanded, setExpanded] = useState(false);
@@ -127,6 +131,7 @@ export function AgentPreviewPanel({
     ? splitDocumentPath(requestedPath).filePath
     : requestedPath;
   const officeKind = officePath.split(".").pop()?.toLowerCase();
+  const markdown = preview?.kind === "text" && /\.(?:md|markdown)$/i.test(preview.name);
   useEffect(() => {
     if (!expanded || !visible) return;
     const handleKey = (event: KeyboardEvent) => {
@@ -168,8 +173,18 @@ export function AgentPreviewPanel({
   useEffect(() => {
     setRequestedPath(path);
     setDraft(path);
-    if (line !== undefined) setView("source");
+    setRequestedLine(line);
+    setView(line === undefined ? "preview" : "source");
   }, [path, line]);
+  const navigateFile = (next: string, targetLine?: number) => {
+    setDraft(next);
+    setRequestedPath(next);
+    setRequestedLine(targetLine);
+    setView(targetLine === undefined ? "preview" : "source");
+    if (targetLine === undefined) onNavigate?.(next);
+    else onNavigate?.(next, targetLine);
+    setShowPath(false);
+  };
   useEffect(() => {
     let disposed = false;
     setPreview(null);
@@ -331,18 +346,13 @@ export function AgentPreviewPanel({
             className="wb-preview-path-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (draft.trim()) {
-                const next = draft.trim();
-                setRequestedPath(next);
-                onNavigate?.(next);
-                setShowPath(false);
-              }
+              if (draft.trim()) navigateFile(draft.trim());
             }}
           >
             <File size={13} aria-hidden="true" />
             <input
               aria-label="预览文件路径"
-              placeholder="输入项目内文件路径…"
+              placeholder="输入文件路径…"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
@@ -351,17 +361,26 @@ export function AgentPreviewPanel({
             </button>
           </form>
         )}
-        {!officeDocument && (
+        {!officeDocument && (markdown || preview?.kind === "html" || preview?.remote) && (
           <div className="wb-preview-toolbar">
-            {preview?.kind === "html" && (
+            {(markdown || preview?.kind === "html") && (
               <div className="wb-preview-view-switch" aria-label="预览显示方式">
                 <button
                   type="button"
                   aria-pressed={view === "preview"}
                   onClick={() => setView("preview")}
                 >
-                  静态预览
+                  {markdown ? "渲染预览" : "静态预览"}
                 </button>
+                {preview?.kind === "html" && !preview.remote && (
+                  <button
+                    type="button"
+                    aria-pressed={view === "interactive"}
+                    onClick={() => setView("interactive")}
+                  >
+                    交互预览
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-pressed={view === "source"}
@@ -371,7 +390,7 @@ export function AgentPreviewPanel({
                 </button>
               </div>
             )}
-            <details className="wb-preview-isolation">
+            {(preview?.kind === "html" || preview?.remote) && <details className="wb-preview-isolation">
               <summary>
                 <ShieldCheck size={12} aria-hidden="true" />
                 隔离预览
@@ -380,9 +399,9 @@ export function AgentPreviewPanel({
               <p className="wb-preview-note">
                 {preview?.remote
                   ? "远程文件以只读方式预览，不执行脚本或加载外部依赖；可通过主 Agent 编辑。"
-                  : "静态预览不执行脚本或加载外部依赖；交互页面可打开文件在浏览器中运行。"}
+                  : "静态预览不执行脚本。交互预览在隔离框架中运行 HTML、直接引用的本地 JS 和 CSS，以及 HTTPS 资源。"}
               </p>
-            </details>
+            </details>}
           </div>
         )}
         {loading && !officeDocument && (
@@ -418,7 +437,14 @@ export function AgentPreviewPanel({
                 文件较大，当前仅显示部分内容。
               </p>
             )}
-            {preview.kind === "html" && view === "preview" ? (
+            {preview.kind === "html" &&
+            view === "interactive" &&
+            !preview.remote ? (
+              <AgentInteractiveHtmlPreview
+                sessionId={sessionId}
+                preview={preview}
+              />
+            ) : preview.kind === "html" && view !== "source" ? (
               <iframe
                 title={`HTML 预览：${preview.name}`}
                 sandbox=""
@@ -426,18 +452,24 @@ export function AgentPreviewPanel({
                 srcDoc={staticHtml}
               />
             ) : preview.kind === "image" ? (
-              /^data:image\/(?:png|jpeg|gif|webp|bmp|avif|svg\+xml);base64,/i.test(
-                preview.dataUrl || "",
-              ) ? (
-                <img src={preview.dataUrl} alt={preview.name} />
-              ) : (
-                <p role="alert">图片数据无法显示。</p>
-              )
+              <AgentImagePreview
+                key={preview.path + ":" + revision}
+                url={preview.dataUrl}
+                name={preview.name}
+              />
+            ) : markdown && view !== "source" ? (
+              <AgentMarkdownPreview
+                sessionId={sessionId}
+                path={preview.path}
+                content={preview.content || ""}
+                onOpenFile={navigateFile}
+              />
             ) : (
-              <SessionCodeBlock
-                className="wb-preview-source"
+              <AgentSourcePreview
+                key={preview.path}
+                name={preview.name}
                 code={preview.content || ""}
-                sourceLine={requestedPath === path ? line : undefined}
+                line={requestedLine}
               />
             )}
           </div>

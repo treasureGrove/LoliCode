@@ -1,0 +1,684 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-11T18:11:16.566Z",
+  "version": "0.3.0-alpha.1",
+  "commit": "741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+  "tag": "dsh-v0.3.0-alpha.1",
+  "publishedAt": "2026-12-11T13:42:33Z",
+  "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+  "npm": {
+    "version": "0.3.0-alpha.1",
+    "bytes": 4758817,
+    "integrity": "sha512-qP2c/OmG7lcDSorLEEegSpOmoHqdGMRdhjAV72BeW32e8u5hI2dHiO2Hy6L2SahTsvVT4QK6x9vmWruiUmj97g==",
+    "sha1": "01dc39dbf4d76a29d53abd469867ac7509025b59",
+    "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-alpha.1.tgz",
+    "node": "^24.22.3 || >=26.13.1",
+    "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.3.0-alpha.1"
+  },
+  "officialArtifactIntegrityVerified": true,
+  "eligible": false,
+  "adopted": false,
+  "currentStableOrRc": {
+    "version": "0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "npm": {
+      "version": "0.2.2-rc.5",
+      "bytes": 2201324,
+      "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+      "sha1": "b540ae0577939a34c43fdc6bf44f034b2de040e5",
+      "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.2-rc.5.tgz",
+      "node": ">=24.9.0",
+      "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.2.2-rc.5"
+    },
+    "lockIntegrityVerified": true,
+    "buildIntegrityVerified": true
+  },
+  "compareFrom": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+  "comparison": "https://github.com/deepseek-ai/deepseek-harness/compare/da0d9842537f4ce472691d53ad9467eaa5a0b0a8...741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+  "officialReleaseNotesSha256": "12c23e5e54b01db5758a274860199c35d1c30608717b2d8715d8bc94b1d2aa68",
+  "releaseNoteGroups": {
+    "newFeatures": 2,
+    "improvements": 6,
+    "fixes": 19,
+    "chores": 17
+  },
+  "catalogVerification": {
+    "officialReleaseCount": 46,
+    "npmVersionCount": 51,
+    "exactVersionMatches": 44,
+    "newestEligible": "0.2.2-rc.5",
+    "newerStableOrRc": []
+  },
+  "sourceComparison": {
+    "ahead": 744,
+    "behind": 0,
+    "treeComparison": {
+      "changed": 3912,
+      "added": 1036,
+      "modified": 2612,
+      "removed": 264,
+      "oldBlobs": 25279,
+      "currentBlobs": 26051
+    },
+    "apiCompareFileListCapped": true,
+    "recursiveTreesComplete": true,
+    "changedByArea": {
+      "packages/experimental": 1236,
+      "packages/client": 420,
+      ".agents/notes": 153,
+      "apps/web": 137,
+      "packages/session": 126,
+      "packages/core": 102,
+      "packages/host": 87,
+      "packages/context": 83,
+      "docs/subsystems": 77,
+      "packages/fs": 75,
+      "packages/account": 73,
+      "packages/subagent": 73,
+      "docs/upgrade-guide": 69,
+      "snapshots/session": 65,
+      "packages/api": 64,
+      "apps/desktop": 63,
+      "packages/llm": 57,
+      "packages/util": 46
+    },
+    "pinnedToObserved": {
+      "from": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "to": "741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+      "comparison": "https://github.com/deepseek-ai/deepseek-harness/compare/9c2670d3bce5275e0d1610272958121af87787bb...741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+      "ahead": 4979,
+      "behind": 0,
+      "apiCompareFileListCapped": true,
+      "recursiveTreesComplete": true,
+      "treeComparison": {
+        "changed": 13552,
+        "added": 5798,
+        "modified": 6932,
+        "removed": 822
+      },
+      "intermediatePublicPrereleases": [
+        "0.2.3-alpha.1",
+        "0.2.3-alpha.2",
+        "0.2.3-alpha.3",
+        "0.2.3-alpha.4"
+      ]
+    }
+  },
+  "superagentReference": {
+    "commit": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+    "changed": false,
+    "repository": "https://github.com/deepseek-ai/dsh-superagent-prototype"
+  },
+  "sourceEvidence": [
+    {
+      "path": "docs/user/guide/deepseek-chat-import.md",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/user/guide/deepseek-chat-import.md",
+      "gitBlob": "79098f2019693234d6c9a4d9d428c2e51f7117d6",
+      "sha256": "a59ec506d89a9d7fcbb86137b4c78afd9ac9a6ff9001a6c094f50224fd1448b5",
+      "scope": "source-inspected",
+      "observation": "Documents separate authenticated account and official ZIP entry points producing the same session type."
+    },
+    {
+      "path": "packages/account/deepseek-chat-import/src/account-export.ts",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/account/deepseek-chat-import/src/account-export.ts",
+      "gitBlob": "94f2debc4044ab9ee3014059ee0119ca655de7aa",
+      "sha256": "23a6e7d3548eb478a15cb044b621821e7bf78b809720e1f5d0f9b77ae2af4cfc",
+      "scope": "source-inspected",
+      "observation": "Source read for the authenticated account export boundary."
+    },
+    {
+      "path": "packages/client/remote-connection/src/client/device-operations.ts",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/remote-connection/src/client/device-operations.ts",
+      "gitBlob": "1d508ad1ef3e9a9697301d46485ab1b8a78cbb01",
+      "sha256": "df9cc3169003cc4e3ae89c0104ad81c7611fad66d7f0e88bcef869931b797db3",
+      "scope": "source-inspected",
+      "observation": "Source read for remote device session logout and outcome states."
+    },
+    {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/agent-creation-registry/guide.md",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/upgrade-guide/v0.2.3-alpha.4/agent-creation-registry/guide.md",
+      "gitBlob": "1256b5a05d01f6c76ec8a406e5a26f6ba36a512b",
+      "sha256": "4faee2f20f562856fcbe9cf119d25a3f5d4fc15cc81a251a5ad1f14bc79b99da",
+      "scope": "source-inspected",
+      "observation": "Documents removal of public agent-loop factory methods and replacement by ctx.agents."
+    },
+    {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md",
+      "gitBlob": "21e495a982e55705f4fb5bf600ff49f177b36beb",
+      "sha256": "5d91f74edca2a8ecadaf903f4b45d29133d123845cbd125cc323f6b90b87fdde",
+      "scope": "source-inspected",
+      "observation": "Documents removal of agent-loop config.agents and failure event."
+    },
+    {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/session-data-service-binding/guide.md",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/upgrade-guide/v0.2.3-alpha.4/session-data-service-binding/guide.md",
+      "gitBlob": "1a8e4b29b2d3e2f17f7df3b2f925888b12fdbae9",
+      "sha256": "da466457cdd868a75b274d1721a9c6b127b9e6597f903dfd0a9d69175338b742",
+      "scope": "source-inspected",
+      "observation": "Documents constructor service binding and behavior when the supplying plugin restarts."
+    },
+    {
+      "path": "apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts",
+      "gitBlob": "6de806e3b88c00bc50169f66a9e23ea714469946",
+      "sha256": "16c2b7cd15b97f7c2f6bf4df0a63a634e60455910868b584b8b8781443e16fd3",
+      "scope": "source-inspected",
+      "observation": "Upstream test specifies one stdio connection, live bundle addition, and preset declaration edits applying to subsequently created sessions."
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts",
+      "gitBlob": "0a9df33f0b7506579a34c1b616f4bd63df6e0e3e",
+      "sha256": "fc566e885f5091a3d806ace634e049cecc93a4995431779316ae516023e601c6",
+      "scope": "source-inspected",
+      "observation": "Source read for rendering structured user-text session references."
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/draft.ts",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-conversation/src/client/draft.ts",
+      "gitBlob": "5536734a8d9052ec4c503100ef6d26cc51e89157",
+      "sha256": "93d61c749c8390fc511e0fefe66543d633c636c3de834cf53d512a8c9cd7754a",
+      "scope": "source-inspected",
+      "observation": "Source read for semantic draft snapshots, schema parsing and restoration."
+    }
+  ],
+  "capabilities": [
+    {
+      "capability": "Authenticated DeepSeek account import and chat mode",
+      "classification": "service-and-host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/user/guide/deepseek-chat-import.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/account/deepseek-chat-import/src/account-export.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_chat_import.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Keep official local ZIP as the currently evidenced route. Validate login, account export and project import separately with a disposable authorized account, no token logging, stable deduplication, no unintended workspace write in chat mode, and continuity after restart.",
+      "status": "excluded-alpha-external-or-platform-requirement",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Online-device directory and device session management",
+      "classification": "service-and-host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/remote-connection/src/client/device-operations.ts"
+      ],
+      "entry": [
+        "src-tauri/src/remote_assistance_host.rs",
+        "src/features/remote-assistance/RemoteAssistancePanel.tsx"
+      ],
+      "acceptance": "Compare the official signed-in device directory with the existing separate remote-assistance roster. Validate visibility, stale/offline transitions and revocation against the supported service, using only owned disposable devices.",
+      "status": "excluded-alpha-external-or-platform-requirement",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Unified conversation panel, active state, folding and stop",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src-tauri/src/services/harness_desktop.rs"
+      ],
+      "acceptance": "Verify expandable active details, explicit stop, hover affordances, accessible keyboard operation, and consistent foreground/background state after re-opening.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Review line anchors, filters and narrow layouts",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src-tauri/src/commands/agent_files.rs"
+      ],
+      "acceptance": "Exercise comments anchored to changed lines across refresh and patch updates, filters and small-width wrapping. Map product paths before claiming equivalence.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Sidebar terminal ownership handback",
+      "classification": "host-and-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/agent_terminal.rs",
+        "src/features/agent/AgentTerminalPanel.tsx"
+      ],
+      "acceptance": "Start a disposable command, yield input to the user and return input ownership to Agent without losing output, restarting the shell or duplicating input.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Home, plugin, streaming, subagent listing and file-search performance",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_prepare.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src-tauri/src/commands/agent_files.rs"
+      ],
+      "acceptance": "Measure repeatable synthetic cold/warm startup, first streamed event, large-session child listing and workspace search, checking request counts, journal reads and stability against current pin.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Drag and drop a conversation reference into the composer",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src-tauri/src/services/harness_sessions.rs"
+      ],
+      "acceptance": "Insert the correct owned reference at the caret, preserve edit and attachments, and verify reference persistence and authorization across workspaces.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Markdown table wrapping and inline-code quote positioning",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Render oversized cells responsively and place a quote trigger at a mixed text/code selection without losing the selected content.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Model catalog error guidance and pi-ai adapter revision",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/proxy/channel_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Reject a catalog-ineligible built-in multi-protocol model with a route-specific error, retain supported custom URLs, and verify image and text routes through a synthetic provider.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Access menu and history jump rail layout under streaming",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Stream long text while toggling access, resize and verify the menu stays within the viewport and the history rail responds to available space.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Worktree baseline change after merge or rebase",
+      "classification": "host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/commands/agent_files.rs",
+        "src/features/agent/AgentProjectFilesPanel.tsx"
+      ],
+      "acceptance": "Use a disposable local Git repository to confirm a merge or rebase does not count upstream commits as user-session changes.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Bot long-connection heartbeat recovery",
+      "classification": "external-connector",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_mcp.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Use a synthetic dropped or half-open transport to verify reconnect/backoff and deduplication before separate authorized Feishu/Lark or QQ service tests. No connector service tested.",
+      "status": "excluded-alpha-external-or-platform-requirement",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Settings writes to a home-patch override and inherited reset",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "src-tauri/src/services/harness_prepare.rs"
+      ],
+      "acceptance": "Use a temporary home overlay; save, query and reset runtime configuration while preserving inherited defaults and unrelated overrides.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Windows PDF and Office resilience and preview fidelity",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/commands/agent_files.rs",
+        "src-tauri/src/services/agent_preview_navigation.rs",
+        "src/features/agent/AgentProjectFilesPanel.tsx"
+      ],
+      "acceptance": "Use harmless invalid-format local fixtures plus ordinary sample PDF/Office files. Check a bounded failure message, working UI, and stable quality after zoom and right-pane resize.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Composer state when the session temporarily drops from and returns to the Host list",
+      "classification": "sdk-and-host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_sessions.rs",
+        "src/features/agent/AgentPage.tsx",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Temporarily remove and restore one synthetic owned session from the host list, verify no reload is needed and draft remains. Track this separately from LoliCode #26 unless an actual reproduction proves a shared cause.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Partial grep and glob results",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/commands/agent_files.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Use a disposable directory with an inaccessible ordinary subdirectory to check readable matches and an explicit incomplete marker instead of dropping all results.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Anthropic thinking signature on tool-catalog revisions",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/proxy/channel_gateway.rs",
+        "src-tauri/src/proxy/opaque_state_rectifier.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Use a synthetic Messages route and one harmless tool added or removed between turns. Check valid thinking replay, explicit failures, and no stale signature after a route change.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Draft preservation when closing questions or dequeuing edited messages",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-conversation/src/client/draft.ts"
+      ],
+      "entry": [
+        "src/features/agent/AgentQuestionCard.tsx",
+        "src/lib/agentQueueLedger.ts",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Type and close a pending answer without submitting, or dequeue a message with unsent edits, then verify original sent data and recovered draft are distinct and survive navigation.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Image-token estimation for pi-ai compaction and retained tool results",
+      "classification": "sdk-on-eligible-version",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Use a small synthetic image attachment and image-producing harmless tool, check compaction bookkeeping and stable persistence before and after restart.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Plugin navigation and uninstalled connector previews",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src-tauri/src/services/harness_mcp.rs"
+      ],
+      "acceptance": "Verify sidebar plugin discovery, connector overview without installation, explicit install and absence of unintended navigation.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Live config reload without losing SDK handshake or Sessions",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_prepare.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml"
+      ],
+      "acceptance": "Change persona and sandbox in a temporary home while one authorized session is active. Verify old connection and receipt continue, new sessions inherit the intended change, and write approvals do not leak.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Prompt cancellation propagates to in-flight run_code tool calls",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Exercise timeout or stop against a synthetic benign slow tool. Require prompt downstream cancellation, one terminal event, and normal subsequent conversation turns.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Agent factory registration and profile migration",
+      "classification": "sdk-breaking-api",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/upgrade-guide/v0.2.3-alpha.4/agent-creation-registry/guide.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_desktop.rs"
+      ],
+      "acceptance": "Inventory downstream direct factory calls and declarative agents keys before any accepted upgrade. Type-check and verify new and resumed root/worker Agents, stable IDs, provider options, rejection handling, and snapshot ownership.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Session projection state moves into SessionData",
+      "classification": "sdk-breaking-api",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/docs/upgrade-guide/v0.2.3-alpha.4/session-data-service-binding/guide.md"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-session-native.mjs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Verify old journals and newly created journals using cold opens, metadata/cursor parity, persistent projection state and plugin restart ownership. Keep the independently evidenced rc.1 to rc.5 compatibility proof separate.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "SDK preset profile",
+      "classification": "sdk-and-host",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "src-tauri/src/services/harness_prepare.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Compare preset features, tool declarations, plugin composition and live reload on the published SDK profile before enabling any desktop wiring.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release and immutable source read; suggested local paths are not implementation evidence."
+    },
+    {
+      "capability": "Experimental side conversations, developer stall diagnostics and Slot inspection",
+      "classification": "experimental-host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Verify local entitlement, archive and rename locality, trace isolation and optional diagnostic settings. Existing right sidebar is not evidence of experimental feature parity.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Experimental desktop computer-use permissions, recovery and live window previews",
+      "classification": "experimental-platform",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/remote_assistance_host.rs",
+        "src/features/remote-assistance/RemoteAssistancePanel.tsx",
+        "src-tauri/src/services/agent_preview_navigation.rs"
+      ],
+      "acceptance": "Audit public capability and permission boundaries only. Any later product acceptance requires explicit platform entitlements, owned disposable windows and negative permission checks.",
+      "status": "excluded-alpha-external-or-platform-requirement",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Account request identity and session-log telemetry adjustments",
+      "classification": "sdk-and-privacy",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/proxy/channel_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "With a synthetic capture, validate intended platform/version/architecture metadata, telemetry opt-in boundaries and batched session-log behavior without real account content.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Codex and Claude Code MCP import",
+      "classification": "host-and-sdk",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_mcp.rs",
+        "packages/lolicode-harness-runtime/host-mcp.mjs",
+        "src-tauri/src/mcp/codex.rs",
+        "src-tauri/src/mcp/claude.rs"
+      ],
+      "acceptance": "Parse only copied synthetic entry files, compare origins, avoid secret duplication and process startup before user confirmation, and verify duplicate reporting.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Updated WeCom, DingTalk, Lark and Tencent Meeting connector pins",
+      "classification": "external-connector",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_mcp.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Treat pin and skill docs as source evidence. Fetch approved exact artifacts before a separate service compatibility test using a disposable authenticated test account.",
+      "status": "excluded-alpha-external-or-platform-requirement",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Optional CodeMirror preview search",
+      "classification": "host-ui",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src/features/agent/AgentProjectFilesPanel.tsx",
+        "src-tauri/src/commands/agent_files.rs"
+      ],
+      "acceptance": "Verify in-file search, next/previous match navigation, single-copy affordance, and read-only local file boundaries on synthetic documents.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "PTC disableNodeApi profile option",
+      "classification": "sdk-runtime-policy",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Verify ordinary JavaScript and explicitly bounded bindings in a synthetic tool, enforce missing Node APIs and confirm current compatibility defaults.",
+      "status": "excluded-alpha-not-adopted",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    },
+    {
+      "capability": "Linux x64 AppImage and in-app updates",
+      "classification": "platform-release",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1"
+      ],
+      "entry": [
+        "src-tauri/src/services/resource_updates.rs"
+      ],
+      "acceptance": "Linux-specific. Require target-platform packaging, version/update metadata validation and upgrade of a disposable app. Windows checkout does not validate Linux behavior.",
+      "status": "excluded-alpha-external-or-platform-requirement",
+      "evidence": "Public release note attribution; suggested local paths are not parity or runtime evidence."
+    }
+  ],
+  "decision": "Prerelease is outside the synchronization policy. The isolated candidate is a source audit only. The official alpha archive was fetched into memory to verify bytes and was not installed, run, or connected to LoliCode.",
+  "productSync": {
+    "performed": false,
+    "changedFiles": [],
+    "testsAgainstAlphaRun": false,
+    "pinnedRuntimeRetained": "0.2.2-rc.5"
+  }
+}

@@ -320,6 +320,25 @@ it("adopts an in-flight read on click and discards a changed speculative snapsho
   ]);
 });
 
+it("refreshes a stalled prefetch and ignores its late result even after navigating away", async () => {
+  let finish!: (snapshot: AgentSnapshot) => void;
+  const read = vi.mocked(agentApi.getSession).mockReset().mockImplementation(async (id) => sessionSnapshot(id));
+  const { result, rerender } = follow("lc:first");
+  await act(async () => {});
+  read.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  await act(async () => { void result.current.prefetch("lc:second"); });
+  rerender({ id: "lc:second", refresh: 0 });
+  expect(result.current.loading).toBe(true);
+  rerender({ id: "lc:second", refresh: 1 });
+  await act(async () => {});
+  expect(result.current.snapshot?.status).toBe("idle");
+  rerender({ id: "lc:first", refresh: 1 });
+  await act(async () => finish(sessionSnapshot("lc:second", "error")));
+  rerender({ id: "lc:second", refresh: 1 });
+  expect(result.current.snapshot?.status).toBe("idle");
+  expect(read.mock.calls.filter(([id]) => id === "lc:second")).toHaveLength(2);
+});
+
 it("reuses a background tail and ignores the read left behind by a switch", async () => {
   vi.useFakeTimers();
   const first = sessionSnapshot("lc:first", "running");

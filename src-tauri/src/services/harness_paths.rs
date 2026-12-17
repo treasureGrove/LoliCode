@@ -7,7 +7,7 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 const RESOURCE_PATH: &str = "agent/harness-runtime";
-const NODE_VERSION: &str = "24.19.0";
+const NODE_VERSION: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../.node-version"));
 
 pub(super) struct HarnessPaths {
     pub(super) node: PathBuf,
@@ -81,7 +81,7 @@ impl HarnessPaths {
         };
         if manifest.format != 1
             || manifest.harness_version != pinned_version()
-            || manifest.node_version != NODE_VERSION
+            || manifest.node_version != NODE_VERSION.trim()
             || manifest.platform != platform
             || manifest.arch != arch
         {

@@ -1,0 +1,86 @@
+[
+  {
+    "codes": ["CONTENT_FILTER"],
+    "message": "模型服务触发内容过滤（content_filter），回复已中断。请调整请求或切换模型后重试。"
+  },
+  {
+    "codes": ["CONTENT_REFUSED"],
+    "message": "模型服务拒绝了本次请求（{code}）。请检查请求内容。"
+  },
+  {
+    "codes": ["AUTH", "HTTP_401", "INVALID_CREDENTIAL", "MISSING_CREDENTIAL"],
+    "message": "模型服务认证失败（{code}）。请检查当前渠道的 API Key 或登录状态后重试。"
+  },
+  {
+    "codes": ["ACCOUNT_SIGN_IN_REQUIRED", "ACCOUNT_TOKEN_INVALID"],
+    "message": "当前渠道需要重新登录（{code}）。请登录后重试。"
+  },
+  {
+    "codes": ["HTTP_403"],
+    "message": "模型服务拒绝访问（{code}）。请检查当前渠道的模型使用权限。"
+  },
+  {
+    "codes": ["RATE_LIMIT", "HTTP_429"],
+    "message": "模型服务限流（{code}），请稍后重试或切换渠道。"
+  },
+  {
+    "codes": ["ACCOUNT_QUOTA", "QUOTA", "HTTP_402"],
+    "message": "当前渠道的额度或余额不足（{code}）。请检查账户额度或切换渠道。"
+  },
+  {
+    "codes": ["TRANSPORT"],
+    "message": "无法连接到模型服务（{code}）。请检查网络和渠道地址后重试。"
+  },
+  {
+    "codes": ["STREAM_CLOSED"],
+    "message": "回复传输中断（{code}）。请检查网络后重试。"
+  },
+  {
+    "codes": ["TIMEOUT", "HTTP_408", "HTTP_504"],
+    "message": "等待模型服务响应超时（{code}）。请重试或切换渠道。"
+  },
+  {
+    "codes": ["SERVER", "HTTP_500", "HTTP_502", "HTTP_503", "HTTP_529"],
+    "message": "模型服务暂时不可用（{code}）。请稍后重试或切换渠道。"
+  },
+  {
+    "codes": ["HTTP_404", "UNKNOWN_MODEL", "MODEL_UNSUPPORTED"],
+    "message": "当前渠道找不到模型或接口（{code}）。请检查模型名称和渠道地址。"
+  },
+  {
+    "codes": ["CONTEXT_WINDOW_EXCEEDED"],
+    "message": "输入超过模型的上下文上限（{code}）。请缩短输入、新建对话或选择上下文更长的模型。"
+  },
+  {
+    "codes": ["HTTP_413"],
+    "message": "请求过大（{code}）。请缩短输入或减少附件后重试。"
+  },
+  {
+    "codes": ["INVALID_REQUEST", "HTTP_400", "HTTP_422"],
+    "message": "请求参数不符合模型服务要求（{code}）。请检查输入、附件和模型设置。"
+  },
+  {
+    "codes": ["UNSUPPORTED_CONTENT", "IMAGE_OFFLOAD_REQUIRED", "HTTP_415"],
+    "message": "当前模型不支持此输入格式（{code}）。请检查附件或切换模型。"
+  },
+  {
+    "codes": ["UNSUPPORTED_OPTION", "UNSUPPORTED_REASONING_EFFORT"],
+    "message": "当前模型不支持所选参数（{code}）。请调整模型设置后重试。"
+  },
+  {
+    "codes": ["EMPTY_RESPONSE"],
+    "message": "模型返回了空回复（{code}）。请重试或切换模型。"
+  },
+  {
+    "codes": ["INVALID_RESPONSE", "MALFORMED_RESPONSE"],
+    "message": "模型返回的回复格式异常（{code}）。请重试或检查渠道协议设置。"
+  },
+  {
+    "codes": ["INVALID_TOOL_ARGUMENTS"],
+    "message": "模型生成的工具参数无效（{code}）。请重试或切换模型。"
+  },
+  {
+    "codes": ["PI_AI_ERROR"],
+    "message": "模型未能完成回复（{code}），未提供更具体的原因。请重试或切换模型。"
+  }
+]

@@ -23,8 +23,8 @@ export function installHostRemote(ctx, transport) {
     // Each remote turn has its own SDK process. Global registration carries
     // the host tools to child agents, including cold-resumed descendants.
     const allowed = new Set(tools.map(tool => tool.function.name));
-    for (const tool of ctx.tools.definitions()) {
-      if (controls.has(tool.name)) allowed.add(tool.name);
+    for (const name of controls) {
+      if (ctx.tools.get(name)) allowed.add(name);
     }
     ctx.tools.guard(execution => {
       if (!allowed.has(execution.name)) return "This tool is unavailable in a remote workspace";

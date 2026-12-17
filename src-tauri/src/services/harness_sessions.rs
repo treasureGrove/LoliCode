@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
-    fs, io,
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
@@ -39,6 +40,8 @@ struct Metadata {
     full_access_selected: bool,
     #[serde(default)]
     background_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    import_key: Option<String>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +156,7 @@ impl SessionStore {
                             deleted: false,
                             full_access_selected: false,
                             background_only: legacy.background_only(),
+                            import_key: None,
                         },
                     );
                 }
@@ -213,13 +217,143 @@ impl SessionStore {
         })
     }
 
-    fn persist(&mut self, entry: Metadata) -> Result<(), String> {
+    fn persist(&mut self, mut entry: Metadata) -> Result<(), String> {
         let id = &entry.session.id;
+        if let Some(previous) = self.sessions.get(id) {
+            entry.import_key.clone_from(&previous.import_key);
+        }
         let path = self.directory.join(format!("{}.json", uuid(id)?));
         crate::config::write_json_file_private(&path, &entry)
             .map_err(|_| "无法保存 Harness 会话信息")?;
         self.sessions.insert(id.clone(), entry);
         Ok(())
+    }
+
+    pub(super) fn imported_session(
+        id: Uuid,
+        project: &Path,
+        title: String,
+        created_at: u64,
+        updated_at: u64,
+        model: Option<AgentModelRef>,
+    ) -> AgentSession {
+        AgentSession {
+            id: format!("lc:{id}"),
+            title,
+            project_path: project.to_string_lossy().into_owned(),
+            mode: "build".into(),
+            permission_mode: "ask".into(),
+            pinned: false,
+            archived: false,
+            model,
+            created_at,
+            updated_at: updated_at.max(created_at),
+            activity: None,
+            reasoning_effort: None,
+            context_limit: None,
+            coordination: None,
+        }
+    }
+
+    pub(super) fn publish_imported_entry(
+        profile: &Path,
+        session: &AgentSession,
+        import_key: &str,
+    ) -> Result<(), String> {
+        if import_key.len() != 64
+            || !import_key
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err("导入会话索引标识无效".into());
+        }
+        let directory = profile.join("agent/harness-sessions");
+        let target = directory.join(format!("{}.json", uuid(&session.id)?));
+        let entry = Metadata {
+            session: session.clone(),
+            title_policy: TitlePolicy::Fixed,
+            deleted: false,
+            full_access_selected: false,
+            background_only: false,
+            import_key: Some(import_key.to_owned()),
+        };
+        if HarnessMigration::new(profile)?
+            .find_legacy(&session.id)?
+            .is_some()
+        {
+            return Err("导入会话与已有的迁移会话冲突".into());
+        }
+        let mut pending =
+            tempfile::NamedTempFile::new_in(&directory).map_err(|_| "无法准备导入会话索引")?;
+        serde_json::to_writer(&mut pending, &entry).map_err(|_| "无法编码导入会话索引")?;
+        pending
+            .flush()
+            .and_then(|_| pending.as_file().sync_all())
+            .map_err(|_| "无法写入导入会话索引")?;
+        match pending.persist_noclobber(&target) {
+            Ok(_) => {}
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
+                let prior = Self::read_imported_entry(&target, session)?;
+                if prior.import_key.as_deref() != Some(import_key) {
+                    return Err("导入会话编号已被其他会话占用".into());
+                }
+            }
+            Err(_) => return Err("无法发布导入会话索引".into()),
+        }
+        #[cfg(unix)]
+        fs::File::open(directory)
+            .and_then(|directory| directory.sync_all())
+            .map_err(|_| "无法同步导入会话索引")?;
+        Ok(())
+    }
+
+    fn read_imported_entry(path: &Path, session: &AgentSession) -> Result<Metadata, String> {
+        let metadata = fs::symlink_metadata(path).map_err(|_| "无法读取导入会话索引")?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+            if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                return Err("导入会话索引路径无效".into());
+            }
+        }
+        if !metadata.is_file() || metadata.len() > 64 * 1024 {
+            return Err("导入会话索引无效".into());
+        }
+        let entry: Metadata =
+            serde_json::from_slice(&fs::read(path).map_err(|_| "无法读取导入会话索引")?)
+                .map_err(|_| "无法解析导入会话索引")?;
+        if entry.session.id != session.id
+            || !project_matches(&entry.session, &session.project_path)
+            || entry.session.coordination.is_some()
+            || entry.import_key.is_none()
+        {
+            return Err("导入会话索引的归属不符".into());
+        }
+        Ok(entry)
+    }
+
+    pub(super) fn register_imported_entries(
+        &mut self,
+        sessions: &[AgentSession],
+    ) -> Result<Vec<AgentSession>, String> {
+        let mut registered = Vec::new();
+        for session in sessions {
+            let target = self.directory.join(format!("{}.json", uuid(&session.id)?));
+            let entry = Self::read_imported_entry(&target, session)?;
+            if self
+                .sessions
+                .get(&session.id)
+                .is_some_and(|prior| prior.import_key != entry.import_key)
+            {
+                return Err("导入会话编号已被其他会话占用".into());
+            }
+            if !entry.deleted {
+                registered.push(entry.session.clone());
+            }
+            self.sessions.insert(session.id.clone(), entry);
+        }
+        Ok(registered)
     }
 
     pub(super) fn get(&self, id: &str) -> Result<&AgentSession, String> {
@@ -397,6 +531,7 @@ impl SessionStore {
             background_only,
             session: session.clone(),
             deleted: false,
+            import_key: None,
         })?;
         Ok(session)
     }
@@ -456,6 +591,7 @@ impl SessionStore {
             background_only,
             session: session.clone(),
             deleted: false,
+            import_key: None,
         })?;
         Ok(session)
     }
@@ -471,6 +607,7 @@ impl SessionStore {
             background_only: false,
             session,
             deleted: true,
+            import_key: None,
         })
     }
 
@@ -605,6 +742,59 @@ fn update_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_index_retries_preserve_user_edits_and_deletion() {
+        let profile = tempfile::tempdir().unwrap();
+        let directory = profile.path().join("agent/harness-sessions");
+        fs::create_dir_all(&directory).unwrap();
+        let id = Uuid::new_v4();
+        let imported =
+            SessionStore::imported_session(id, profile.path(), "Imported title".into(), 1, 2, None);
+        let key = "a".repeat(64);
+        let mut store = SessionStore::load(profile.path()).unwrap();
+        SessionStore::publish_imported_entry(profile.path(), &imported, &key).unwrap();
+        assert!(store.get(&imported.id).is_err());
+        assert_eq!(
+            store
+                .register_imported_entries(std::slice::from_ref(&imported))
+                .unwrap(),
+            vec![imported.clone()]
+        );
+        let catalog = AgentCatalog {
+            revision: 0,
+            models: vec![],
+            default_model: None,
+            excluded_sources: vec![],
+        };
+        store
+            .update(
+                "renameSession",
+                &json!({"sessionId":imported.id,"title":"User title"}),
+                &catalog,
+            )
+            .unwrap();
+        assert!(
+            SessionStore::publish_imported_entry(profile.path(), &imported, &"b".repeat(64))
+                .is_err()
+        );
+        SessionStore::publish_imported_entry(profile.path(), &imported, &key).unwrap();
+        assert_eq!(
+            store
+                .register_imported_entries(std::slice::from_ref(&imported))
+                .unwrap()[0]
+                .title,
+            "User title"
+        );
+        store.delete(&imported.id).unwrap();
+        SessionStore::publish_imported_entry(profile.path(), &imported, &key).unwrap();
+        let mut restored = SessionStore::load(profile.path()).unwrap();
+        assert!(restored
+            .register_imported_entries(&[imported])
+            .unwrap()
+            .is_empty());
+        assert!(restored.list(None, true).is_empty());
+    }
 
     #[test]
     fn automatic_titles_are_monotonic_and_manual_names_win_after_reload() {

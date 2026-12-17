@@ -27,37 +27,47 @@ const runtime = fileURLToPath(
   new URL("../../packages/lolicode-harness-runtime/", import.meta.url),
 );
 const packageName = "@deepseek-ai/dsh";
+const importerName = "@deepseek-ai/dsh-deepseek-chat-import";
 const pinnedVersion = JSON.parse(
   readFileSync(path.join(runtime, "package.json"), "utf8"),
 ).dependencies[packageName];
-const pinnedIntegrity =
-  "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==";
+const pinnedArtifacts = {
+  [packageName]:
+    "sha512-ASBp5S7iLwPiXq4F2ieQm7dxuXJllid2BcKgxkI2kkOUBIZBXbXblhIBP44Oes+Uq/j5189J6/nIPgcXTNPxUA==",
+  [importerName]:
+    "sha512-Y7bXXYvqs6IrsxAKhA7IgorqMT6ORaNZDSfUVmT7RVDQkbhtTU9M2yBmu5Dyy+VFIdL2VyLIr84xhAYNc5najA==",
+};
 const registry = "https://registry.npmjs.org/";
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const destination = path.join(
   repository,
   "src-tauri/resources/agent/harness-runtime",
 );
-const nodeVersion = "24.19.0";
+const nodeVersion = readFileSync(
+  path.join(repository, ".node-version"),
+  "utf8",
+).trim();
+if (!/^\d+\.\d+\.\d+$/.test(nodeVersion))
+  throw new Error("Expected an exact Node.js version in .node-version.");
 const nodeDownload = `https://nodejs.org/dist/v${nodeVersion}/`;
 const nodeLicenseUrl = `https://raw.githubusercontent.com/nodejs/node/v${nodeVersion}/LICENSE`;
 const nodeLicenseHash =
-  "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5";
-// Checksums from the Node.js 24.19.0 release announcement and signed SHASUMS.
-// https://nodejs.org/en/blog/release/v24.19.0#shasums
+  "5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace";
+// Checksums from the Node.js 24.22.3 release SHASUMS.
+// https://nodejs.org/dist/v24.22.3/SHASUMS256.txt
 const nodeChecksums = {
   "win32-x64":
-    "3602f2bb1a10f2cbab4c36886218a33c1ab3db87290e73b033c46c77147d0237",
+    "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6",
   "win32-arm64":
-    "3958e4bb3f2d4ef37c938215dfc65a9d3c9d839b5060fec103bd2345fa78e951",
+    "172e320db179ce416fc012b96b9917dacfb442beb081de57c4deaed7b5a24644",
   "darwin-x64":
-    "d1b5e999db158c62fe8f7267a4476b035d8bd93b1a605bac24a3f0dd166e3316",
+    "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
   "darwin-arm64":
-    "8294b7aa9b03997481c06babf1e8b270c859358f27da57a11509afe537ac381d",
+    "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
   "linux-x64":
-    "f625d97cd707df4ff96254916fbc5ff014f09c09effe5a1e0ca8f6d41a8789d4",
+    "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",
   "linux-arm64":
-    "d28c8a5bf0a808f0ed434a1dce8c54ae98f0371c0bd86ac58abc613f73e6643f",
+    "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8",
 };
 const nodeName = process.platform === "win32" ? "node.exe" : "node";
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -70,7 +80,13 @@ export function dependencyInputsHash(
     platform = process.platform,
     arch = process.arch,
     targetNodeVersion = nodeVersion,
-    policy = [verifyLock, npmConfiguration, installHarness, verifyPackageFiles]
+    policy = [
+      verifyLock,
+      npmConfiguration,
+      installHarness,
+      installedArtifactsMatch,
+      verifyPackageFiles,
+    ]
       .map(String)
       .join("\0"),
   } = {},
@@ -217,17 +233,34 @@ function run(command, args, env = process.env, cwd = runtime) {
 }
 
 function verifyLock(packageRoot = runtime) {
+  const { dependencies, engines } = JSON.parse(
+    readFileSync(path.join(packageRoot, "package.json"), "utf8"),
+  );
   const { lockfileVersion, packages } = JSON.parse(
     readFileSync(path.join(packageRoot, "package-lock.json"), "utf8"),
   );
-  const artifact = packages?.[`node_modules/${packageName}`];
+  for (const [name, integrity] of Object.entries(pinnedArtifacts)) {
+    const artifact = packages?.[`node_modules/${name}`];
+    if (
+      lockfileVersion !== 3 ||
+      dependencies?.[name] !== pinnedVersion ||
+      packages?.[""]?.dependencies?.[name] !== pinnedVersion ||
+      artifact?.version !== pinnedVersion ||
+      artifact?.integrity !== integrity
+    ) {
+      throw new Error(
+        `The Harness pin for ${name} does not match the release artifact.`,
+      );
+    }
+  }
   if (
-    lockfileVersion !== 3 ||
-    packages?.[""]?.dependencies?.[packageName] !== pinnedVersion ||
-    artifact?.version !== pinnedVersion ||
-    artifact?.integrity !== pinnedIntegrity
+    !engines?.node ||
+    packages[""].engines?.node !== engines.node ||
+    packages[`node_modules/${packageName}`].engines?.node !== engines.node
   ) {
-    throw new Error("The Harness lock does not match the pinned npm artifact.");
+    throw new Error(
+      "The runtime Node.js requirement differs from the official Harness SDK.",
+    );
   }
   for (const [name, entry] of Object.entries(packages)) {
     if (!name) continue;
@@ -277,6 +310,17 @@ function npmConfiguration(packageRoot) {
   };
 }
 
+function installedArtifactsMatch(modules) {
+  return (
+    Object.keys(pinnedArtifacts).every(
+      (name) =>
+        JSON.parse(
+          readFileSync(path.join(modules, name, "package.json"), "utf8"),
+        ).version === pinnedVersion,
+    ) && existsSync(path.join(modules, importerName, "lib/index.js"))
+  );
+}
+
 export function installedHarnessMatches(packageRoot, inputsHash) {
   try {
     const modules = path.join(packageRoot, "node_modules");
@@ -290,9 +334,7 @@ export function installedHarnessMatches(packageRoot, inputsHash) {
       cached.harnessVersion === pinnedVersion &&
       cached.entrySha256 === sha(readFileSync(entry)) &&
       cached.packageFilesSha256 === dependencyInventory(modules) &&
-      JSON.parse(
-        readFileSync(path.join(modules, packageName, "package.json"), "utf8"),
-      ).version === pinnedVersion
+      installedArtifactsMatch(modules)
     );
   } catch {
     return false;
@@ -300,10 +342,14 @@ export function installedHarnessMatches(packageRoot, inputsHash) {
 }
 
 function installHarness(packageRoot = runtime, { cache = false } = {}) {
-  const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 24 || (major === 24 && minor < 9)) {
+  const [major, minor, patch] = process.versions.node.split(".").map(Number);
+  const supported24 =
+    major === 24 && (minor > 22 || (minor === 22 && patch >= 3));
+  const supported26 =
+    major === 26 && (minor > 13 || (minor === 13 && patch >= 1));
+  if (!supported24 && !supported26 && major <= 26) {
     throw new Error(
-      "Preparing DeepSeek Harness requires Node.js 24.9 or newer.",
+      "Preparing DeepSeek Harness requires Node.js 24.22.3 or later in Node 24, or Node.js 26.13.1 or newer.",
     );
   }
   verifyLock(packageRoot);
@@ -355,13 +401,12 @@ function installHarness(packageRoot = runtime, { cache = false } = {}) {
     chmodSync(helper, 0o755);
   }
 
-  const installDir = path.join(packageRoot, "node_modules", packageName);
-  const { version } = JSON.parse(
-    readFileSync(path.join(installDir, "package.json"), "utf8"),
-  );
-  if (version !== pinnedVersion || !existsSync(cli)) {
+  if (
+    !installedArtifactsMatch(path.join(packageRoot, "node_modules")) ||
+    !existsSync(cli)
+  ) {
     throw new Error(
-      "The pinned DeepSeek Harness entry point was not installed.",
+      "The pinned DeepSeek Harness CLI and chat importer must be installed together.",
     );
   }
   run(process.execPath, [cli, "--version"], process.env, packageRoot);
@@ -444,6 +489,14 @@ async function prepareNode(stage, transaction) {
     renameSync(path.join(stage, "LICENSE"), path.join(stage, "NODE-LICENSE"));
     chmodSync(bundledNode, 0o755);
   }
+  // A matching checksum alone cannot detect a stale checksum table when
+  // .node-version advances and the locally installed executable is reused.
+  const actual = spawnSync(bundledNode, ["--version"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (actual.status !== 0 || actual.stdout.trim() !== `v${nodeVersion}`)
+    throw new Error("Bundled Node.js does not match .node-version.");
   return sha(readFileSync(bundledNode));
 }
 
@@ -471,11 +524,13 @@ function readBundleManifest(directory = destination) {
 function writeInstallerFileInventory(stage, modules) {
   const files = readdirSync(modules, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) =>
-      "node_modules/" +
-      path.relative(modules, path.join(entry.parentPath, entry.name))
-        .split(path.sep)
-        .join("/"),
+    .map(
+      (entry) =>
+        "node_modules/" +
+        path
+          .relative(modules, path.join(entry.parentPath, entry.name))
+          .split(path.sep)
+          .join("/"),
     )
     .sort();
   writeFileSync(
@@ -528,6 +583,7 @@ export function reusableBundlePayload(
             path.join(directory, "node_modules/@deepseek-ai/dsh/lib/bin.js"),
           ),
         ) &&
+      installedArtifactsMatch(path.join(directory, "node_modules")) &&
       manifest.packageFilesSha256 ===
         dependencyInventory(path.join(directory, "node_modules"))
     );

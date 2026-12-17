@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+  // Adapted from DeepSeek Harness's HTML preview bootstrap (MIT).
+  function renderPreview(event) {
+    if (window === window.parent || event.source !== window.parent || event.data?.type !== "lolicode:html-preview") return;
+    window.removeEventListener("message", renderPreview);
+
+    const { html, assets } = event.data;
+    let documentHtml = html;
+    if (assets.length) {
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      for (const { kind, reference, text } of assets) {
+        // Blob URLs must be created in this opaque frame, which owns their lifetime.
+        const script = kind === "script";
+        const url = URL.createObjectURL(new Blob([text], { type: script ? "text/javascript" : "text/css" }));
+        const attribute = script ? "src" : "href";
+        for (const element of parsed.querySelectorAll(script ? "script[src]" : 'link[rel~="stylesheet" i][href]')) {
+          if (element.getAttribute(attribute) !== reference) continue;
+          if (script && !["", "text/javascript", "application/javascript"].includes((element.getAttribute("type") ?? "").trim().toLowerCase())) continue;
+          element.setAttribute(attribute, url);
+        }
+      }
+      documentHtml = "<!doctype html>" + parsed.documentElement.outerHTML;
+    }
+    document.open();
+    document.write(documentHtml);
+    document.close();
+  }
+  window.addEventListener("message", renderPreview);
+</script>

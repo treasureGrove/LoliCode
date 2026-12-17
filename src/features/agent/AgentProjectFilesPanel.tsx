@@ -3,6 +3,7 @@ import {
   ChevronRight,
   File,
   Folder,
+  FolderOpen,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -17,6 +18,7 @@ type FilePanelProps = {
   sessionId: string;
   projectPath: string;
   visible: boolean;
+  onChooseFile?: () => void;
   onOpenFile: (path: string) => void;
   onClose: () => void;
 };
@@ -152,12 +154,23 @@ export function AgentProjectFilesPanel({
   visible,
   onOpenFile,
   onClose,
+  onChooseFile,
 }: FilePanelProps) {
   const [revision, setRevision] = useState(0);
   return (
     <section className="agent-workspace-panel" aria-label="项目目录">
       <header className="agent-workspace-toolbar">
         <span title={projectPath}>项目目录</span>
+        {onChooseFile && (
+          <button
+            type="button"
+            title="打开本机文件"
+            aria-label="打开本机文件"
+            onClick={onChooseFile}
+          >
+            <FolderOpen size={15} />
+          </button>
+        )}
         <button
           type="button"
           title="刷新目录"

@@ -1,0 +1,1821 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-12T18:11:34.739Z",
+  "version": "0.3.0-rc.1",
+  "tag": "dsh-v0.3.0-rc.1",
+  "commit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+  "publishedAt": "2026-12-12T12:06:13Z",
+  "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+  "officialReleaseNotesSha256": "0f75ca7bd0ea0e8c4dd85c94ac3bd5159695663ea3e67591a97f90ed06e1c52c",
+  "releaseNoteGroups": {
+    "newFeatures": 13,
+    "improvements": 26,
+    "fixes": 58,
+    "chores": 50
+  },
+  "npm": {
+    "version": "0.3.0-rc.1",
+    "bytes": 4758770,
+    "integrity": "sha512-phmaf91dmom0fQ7aHhLz37fV8jl6NAbpZYCUd3/g8AJ6ifwRvly5bWRr9nzgoAFPJ/n0SGiGgJG9ksaSLmWPKA==",
+    "sha1": "290089578e7ca06d155271b21aa347529214ccaa",
+    "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.1.tgz",
+    "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.3.0-rc.1",
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "officialArtifactIntegrityVerified": true,
+  "eligible": true,
+  "adopted": true,
+  "promotionStatus": "local-dev-candidate",
+  "compareFrom": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "comparison": "https://github.com/deepseek-ai/deepseek-harness/compare/9c2670d3bce5275e0d1610272958121af87787bb...bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+  "sourceComparison": {
+    "pinnedToCandidate": {
+      "comparison": "https://github.com/deepseek-ai/deepseek-harness/compare/9c2670d3bce5275e0d1610272958121af87787bb...bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+      "ahead": 5000,
+      "behind": 0,
+      "pictureComplete": true,
+      "apiCompareFileListCapped": true,
+      "treeComparison": {
+        "changed": 13542,
+        "added": 5775,
+        "modified": 6945,
+        "removed": 822,
+        "oldBlobs": 21075,
+        "currentBlobs": 26028
+      },
+      "changedByArea": {
+        "packages/experimental": 2801,
+        "packages/client": 2561,
+        "snapshots/session": 792,
+        ".agents/notes": 790,
+        "apps/web": 485,
+        "docs/upgrade-guide": 408,
+        "apps/desktop": 370,
+        "packages/session": 360,
+        "packages/core": 302,
+        "vendor/im": 276,
+        "packages/connector": 245,
+        "snapshots/web": 208,
+        "packages/api": 195,
+        "packages/llm": 193,
+        "docs/subsystems": 162,
+        "snapshots/sdk": 160,
+        "packages/host": 157,
+        "packages/extensions": 138
+      }
+    },
+    "previousObservedToCandidate": {
+      "from": "741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+      "comparison": "https://github.com/deepseek-ai/deepseek-harness/compare/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90...bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+      "ahead": 21,
+      "behind": 0,
+      "pictureComplete": true,
+      "apiCompareFileListCapped": true,
+      "treeComparison": {
+        "changed": 693,
+        "added": 8,
+        "modified": 654,
+        "removed": 31,
+        "oldBlobs": 26051,
+        "currentBlobs": 26028
+      },
+      "changedByArea": {
+        "packages/experimental": 206,
+        "packages/client": 103,
+        "packages/util": 27,
+        "packages/session": 24,
+        "apps/web": 22,
+        ".agents/notes": 12,
+        "packages/core": 12,
+        "packages/host": 12,
+        "packages/shell": 10,
+        "packages/api": 9,
+        "packages/connector": 9,
+        "packages/context": 9,
+        "packages/fs": 9,
+        "packages/llm": 9,
+        "packages/subagent": 9,
+        "packages/subprocess": 9,
+        "packages/extensions": 8,
+        "packages/test-support": 8
+      }
+    }
+  },
+  "catalogVerification": {
+    "officialReleaseCount": 47,
+    "npmVersionCount": 52,
+    "exactVersionMatches": 45,
+    "latestEligible": "0.3.0-rc.1",
+    "eligibleNewerVersions": [
+      "0.3.0-rc.1"
+    ]
+  },
+  "pinnedBaseline": {
+    "version": "0.2.2-rc.5",
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "publishedAt": "2026-11-18T12:51:39Z",
+    "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5",
+    "officialReleaseNotesSha256": "2e3e0d740b1a47c7c34e9ab47cb86548b0d1df16603b2a98d23bf980ddc2d76f",
+    "releaseNoteGroups": {
+      "newFeatures": 1,
+      "improvements": 0,
+      "fixes": 0,
+      "chores": 0
+    },
+    "npm": {
+      "version": "0.2.2-rc.5",
+      "bytes": 2201324,
+      "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+      "sha1": "b540ae0577939a34c43fdc6bf44f034b2de040e5",
+      "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.2-rc.5.tgz",
+      "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.2.2-rc.5",
+      "node": ">=24.9.0"
+    },
+    "lockIntegrityVerified": true,
+    "buildIntegrityVerified": true
+  },
+  "interveningPublicPrereleases": [
+    {
+      "version": "0.2.3-alpha.1",
+      "tag": "dsh-v0.2.3-alpha.1",
+      "commit": "d98f5d68519215da48f3002da2cb9c9d2068d81d",
+      "publishedAt": "2026-11-22T03:19:36Z",
+      "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.1",
+      "officialReleaseNotesSha256": "88de77133baaa98d8b09b7005b1ca6495f02cb1723e64c0e1c7953d3ef099116",
+      "releaseNoteGroups": {
+        "newFeatures": 9,
+        "improvements": 19,
+        "fixes": 23,
+        "chores": 24
+      },
+      "npm": {
+        "version": "0.2.3-alpha.1",
+        "bytes": 2347542,
+        "integrity": "sha512-BSwMC5LufVp3xXGV508SCSiXA73mdIgaOYDmiwYJJy3J57tyICqYvkj1gUeqIdJzv/yZJMjsrsSmbdFIMNCm3g==",
+        "sha1": "a0b2df299281359a92dfd5f082d765a99b2c6408",
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.3-alpha.1.tgz",
+        "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.2.3-alpha.1",
+        "node": ">=24.9.0"
+      },
+      "adoptionStatus": "excluded-alpha",
+      "releaseNotesAndNpmProvenanceVerified": true,
+      "archivedSeparately": false
+    },
+    {
+      "version": "0.2.3-alpha.2",
+      "tag": "dsh-v0.2.3-alpha.2",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "publishedAt": "2026-11-22T11:00:39Z",
+      "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.2",
+      "officialReleaseNotesSha256": "f815868cbb48180e93c17e2476fb66a9889f6332f5bd82fd828c951dc9529a5c",
+      "releaseNoteGroups": {
+        "newFeatures": 1,
+        "improvements": 0,
+        "fixes": 0,
+        "chores": 0
+      },
+      "npm": {
+        "version": "0.2.3-alpha.2",
+        "bytes": 2348956,
+        "integrity": "sha512-mi5hq96nk5x6HPU6gkcHSUZEKs0/xoyd8MV7GCTDpULYlcJVIUkfn5JiNv+UAMaV22VO4VQwbLWnjkFBV5b/ig==",
+        "sha1": "8c7b255637e833aefac6103b31d6ef9e63c69dbe",
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.3-alpha.2.tgz",
+        "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.2.3-alpha.2",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "adoptionStatus": "excluded-alpha",
+      "releaseNotesAndNpmProvenanceVerified": true,
+      "archivedSeparately": false
+    },
+    {
+      "version": "0.2.3-alpha.3",
+      "tag": "dsh-v0.2.3-alpha.3",
+      "commit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+      "publishedAt": "2026-11-28T12:36:49Z",
+      "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3",
+      "officialReleaseNotesSha256": "4103353b3b82914ee18ec9b691d4e204d314f73686304e3457f1d88f5e99eded",
+      "releaseNoteGroups": {
+        "newFeatures": 5,
+        "improvements": 14,
+        "fixes": 21,
+        "chores": 23
+      },
+      "npm": {
+        "version": "0.2.3-alpha.3",
+        "bytes": 2541032,
+        "integrity": "sha512-oyhEaAD52NzCU+rCW8yTTKnMh8K1OaG0y6CEf3pY9HWslwwlnCnDkstk2WmeIi51ByTZOoROQdUBrV4VRcAttg==",
+        "sha1": "15141d57f5360c65b3831e9565fb2335255d585d",
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.3-alpha.3.tgz",
+        "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.2.3-alpha.3",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "adoptionStatus": "excluded-alpha",
+      "archive": "docs/architecture/harness-upstream/841f76d3c51966375ebed9b25512ebce4ac02079.json",
+      "releaseNotesAndNpmProvenanceVerified": true,
+      "archivedSeparately": true
+    },
+    {
+      "version": "0.2.3-alpha.4",
+      "tag": "dsh-v0.2.3-alpha.4",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "publishedAt": "2026-12-05T14:16:33Z",
+      "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4",
+      "officialReleaseNotesSha256": "6dc72f743e1dc0265b6c5187f7046ee4679d7378b6d9c4b764e2bda5ed779263",
+      "releaseNoteGroups": {
+        "newFeatures": 1,
+        "improvements": 12,
+        "fixes": 26,
+        "chores": 23
+      },
+      "npm": {
+        "version": "0.2.3-alpha.4",
+        "bytes": 2614231,
+        "integrity": "sha512-3kGUvztI16kWRm0ThLscWnwH5fPRJeN2I0Ajue+hiTBZPNttctUuW64nP3NpHPELADD8OZG86e6qiyBvKkoIlA==",
+        "sha1": "2dc6e98406fcb7171171b68a79b851f1da022a02",
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.3-alpha.4.tgz",
+        "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.2.3-alpha.4",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "adoptionStatus": "excluded-alpha",
+      "archive": "docs/architecture/harness-upstream/da0d9842537f4ce472691d53ad9467eaa5a0b0a8.json",
+      "releaseNotesAndNpmProvenanceVerified": true,
+      "archivedSeparately": true
+    },
+    {
+      "version": "0.3.0-alpha.1",
+      "tag": "dsh-v0.3.0-alpha.1",
+      "commit": "741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+      "publishedAt": "2026-12-11T13:42:33Z",
+      "release": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1",
+      "officialReleaseNotesSha256": "f80fead252ead83bc6afda63191db7115be9ba12a3bb8504a5a977005cdc6572",
+      "releaseNoteGroups": {
+        "newFeatures": 2,
+        "improvements": 6,
+        "fixes": 19,
+        "chores": 17
+      },
+      "npm": {
+        "version": "0.3.0-alpha.1",
+        "bytes": 4758817,
+        "integrity": "sha512-qP2c/OmG7lcDSorLEEegSpOmoHqdGMRdhjAV72BeW32e8u5hI2dHiO2Hy6L2SahTsvVT4QK6x9vmWruiUmj97g==",
+        "sha1": "01dc39dbf4d76a29d53abd469867ac7509025b59",
+        "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-alpha.1.tgz",
+        "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh/0.3.0-alpha.1",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "adoptionStatus": "excluded-alpha",
+      "archive": "docs/architecture/harness-upstream/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90.json",
+      "releaseNotesAndNpmProvenanceVerified": true,
+      "archivedSeparately": true
+    }
+  ],
+  "superagentReference": {
+    "commit": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+    "changed": false,
+    "repository": "https://github.com/deepseek-ai/dsh-superagent-prototype"
+  },
+  "prerequisites": [
+    {
+      "status": "observed-compatibility-blocker",
+      "currentWindowsNode": "24.19.0",
+      "supportedNode": "^24.22.3 || >=26.13.1",
+      "auditedCandidateNode": "24.22.3",
+      "checksums": "https://nodejs.org/dist/v24.22.3/SHASUMS256.txt",
+      "verifiedChecksumLines": [
+        "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd  node-v24.22.3-darwin-arm64.tar.gz",
+        "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7  node-v24.22.3-darwin-x64.tar.gz",
+        "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8  node-v24.22.3-linux-arm64.tar.gz",
+        "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2  node-v24.22.3-linux-x64.tar.gz",
+        "172e320db179ce416fc012b96b9917dacfb442beb081de57c4deaed7b5a24644  win-arm64/node.exe",
+        "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6  win-x64/node.exe"
+      ],
+      "note": "Checksums read from official versioned Node release; no platform payload besides the existing installed bundle was run during this source audit."
+    },
+    {
+      "status": "observed-host-review-required",
+      "previousCordis": "~4.1.0",
+      "candidateCordis": "~4.2.0",
+      "previousImportDirect": "0.2.2-rc.5",
+      "candidateImportDirect": null,
+      "exactPackageMetadataVerified": [
+        {
+          "name": "@deepseek-ai/dsh-deepseek-chat-import",
+          "version": "0.3.0-rc.1",
+          "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh-deepseek-chat-import/0.3.0-rc.1",
+          "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh-deepseek-chat-import/-/dsh-deepseek-chat-import-0.3.0-rc.1.tgz",
+          "integrity": "sha512-1ffvMoZW21k9mRzQqSBOMvwhSeS0PboqlkB1nhTwRYODKDKQCZ+Hlf4W5HUAdi7uagHhjTqJ5Q5qsMiUejeC3A=="
+        },
+        {
+          "name": "@deepseek-ai/dsh-sdk-jsonrpc-server",
+          "version": "0.3.0-rc.1",
+          "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh-sdk-jsonrpc-server/0.3.0-rc.1",
+          "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh-sdk-jsonrpc-server/-/dsh-sdk-jsonrpc-server-0.3.0-rc.1.tgz",
+          "integrity": "sha512-6LFoj3RjnMXWeLBJDNv+8FdXgw3e3Yfy62Z+TaYQgS0FlC1pLfO1nHILul24o2Ie4Vl/h2hQKVIobw42ESxwQw=="
+        },
+        {
+          "name": "@deepseek-ai/dsh-sdk-preset",
+          "version": "0.3.0-rc.1",
+          "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh-sdk-preset/0.3.0-rc.1",
+          "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh-sdk-preset/-/dsh-sdk-preset-0.3.0-rc.1.tgz",
+          "integrity": "sha512-xmG0y1pRBmdBj0GEuA5ei9k/Ip9eJ5BWOUtaCcKLyrGHk5hCn8u81avgs4LmNyJhiqVsWa7vqql7vKvdj8YsTQ=="
+        },
+        {
+          "name": "@deepseek-ai/dsh-session-projection",
+          "version": "0.3.0-rc.1",
+          "manifest": "https://registry.npmjs.org/@deepseek-ai%2fdsh-session-projection/0.3.0-rc.1",
+          "tarball": "https://registry.npmjs.org/@deepseek-ai/dsh-session-projection/-/dsh-session-projection-0.3.0-rc.1.tgz",
+          "integrity": "sha512-dRsCPZzZXyE9OndN+/ORICfjml5EbsvrZSucf2+7ij+qy7jwO4wx4sXxzl9wfgsMOOrcDwl9T5kSLwTlxy97Ww=="
+        }
+      ],
+      "localEvidence": [
+        "packages/lolicode-harness-runtime/host-native-reader-context.mjs",
+        "packages/lolicode-harness-runtime/host-deepseek-chat-import.mjs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml"
+      ],
+      "note": "Current direct import and agent-loop declarative row must be assessed under isolated candidate. Standalone importer exact release exists; absence from main package's direct list does not prove absence from the installed transitive tree."
+    }
+  ],
+  "noteCoverage": {
+    "indexedGroups": {
+      "newFeatures": 13,
+      "improvements": 26,
+      "fixes": 58,
+      "chores": 50
+    },
+    "unmappedRows": [],
+    "meaning": "Codes N/I/F/C refer to the official English section ordinal. Each release note row is assigned a capability candidate; grouping is source coverage, not tested features."
+  },
+  "sourceEvidence": {
+    "sdk": {
+      "path": "packages/sdk/README.md",
+      "observation": "Official SDK surface and profile articulation.",
+      "gitBlob": "227175269b820b967c543c215926a3efe3ab7ea8",
+      "sha256": "32fc20040b3f41689373f71b0af015d962eb2e95b9eaa7a655a4c2e990bf5daa",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/README.md"
+    },
+    "rpc": {
+      "path": "packages/sdk/protocol/README.md",
+      "observation": "Public newline-delimited JSON-RPC protocol and session operations.",
+      "gitBlob": "6368c8f355bd7f3934126994d9b56f3c2f95419d",
+      "sha256": "1584cad16e1f9bd886c1d42dfe27c96ebaa95dbafa64d88e22a4906d0af75224",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+    },
+    "server": {
+      "path": "packages/sdk/server/README.md",
+      "observation": "Official server adapter documentation.",
+      "gitBlob": "cde275de45dc7ed0746530bf165a1ff4806dbe7c",
+      "sha256": "49821e8af0c9e5f88a41b55107d934568afa8a61306839e701523d7c93fef5d8",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/server/README.md"
+    },
+    "preset": {
+      "path": "apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts",
+      "observation": "Official expectation for live reload on a single SDK stdio connection and applying updated presets to subsequently created sessions.",
+      "gitBlob": "6de806e3b88c00bc50169f66a9e23ea714469946",
+      "sha256": "16c2b7cd15b97f7c2f6bf4df0a63a634e60455910868b584b8b8781443e16fd3",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts"
+    },
+    "factory": {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/agent-creation-registry/guide.md",
+      "observation": "Factory ownership changes to ctx.agents, with removed public agent-loop factory functions.",
+      "gitBlob": "1256b5a05d01f6c76ec8a406e5a26f6ba36a512b",
+      "sha256": "4faee2f20f562856fcbe9cf119d25a3f5d4fc15cc81a251a5ad1f14bc79b99da",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/agent-creation-registry/guide.md"
+    },
+    "declarative": {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md",
+      "observation": "Downstream declarative agents configuration is removed, with plugin-controlled lifecycle expected.",
+      "gitBlob": "21e495a982e55705f4fb5bf600ff49f177b36beb",
+      "sha256": "5d91f74edca2a8ecadaf903f4b45d29133d123845cbd125cc323f6b90b87fdde",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md"
+    },
+    "data": {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/session-data-service-binding/guide.md",
+      "observation": "SessionData constructors now bind the providing service and require lifecycle-aware reopen.",
+      "gitBlob": "1a8e4b29b2d3e2f17f7df3b2f925888b12fdbae9",
+      "sha256": "da466457cdd868a75b274d1721a9c6b127b9e6597f903dfd0a9d69175338b742",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/session-data-service-binding/guide.md"
+    },
+    "importer": {
+      "path": "docs/upgrade-guide/v0.2.3-alpha.4/deepseek-chat-import-bundle-retired/guide.md",
+      "observation": "Official migration guide for historical import bundle retirement.",
+      "gitBlob": "f7db2f15a1bdc4cd551a620548e08cc657b1e7b3",
+      "sha256": "40b138cfd3b489b451c6d9d4c3579b22450cdd4ac7403fba3c6dc3f478bbd284",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/deepseek-chat-import-bundle-retired/guide.md"
+    },
+    "importGuide": {
+      "path": "docs/user/guide/deepseek-chat-import.md",
+      "observation": "Separate official ZIP and logged-in account entry points.",
+      "gitBlob": "79098f2019693234d6c9a4d9d428c2e51f7117d6",
+      "sha256": "a59ec506d89a9d7fcbb86137b4c78afd9ac9a6ff9001a6c094f50224fd1448b5",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/user/guide/deepseek-chat-import.md"
+    },
+    "importWeb": {
+      "path": "apps/web/tests/deepseek-chat-import-account.e2e.ts",
+      "observation": "Public upstream test for signed-in import workflow.",
+      "gitBlob": "2f626c2ddd6c1a999bbe887c4bef919379f82ec2",
+      "sha256": "ce209910505259a9c0179931ed48eb61c070003eba72e233ec5eb1e15f463384",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/deepseek-chat-import-account.e2e.ts"
+    },
+    "device": {
+      "path": "packages/client/remote-connection/src/client/device-operations.ts",
+      "observation": "Device logout state and remote directory outcomes.",
+      "gitBlob": "1d508ad1ef3e9a9697301d46485ab1b8a78cbb01",
+      "sha256": "df9cc3169003cc4e3ae89c0104ad81c7611fad66d7f0e88bcef869931b797db3",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/remote-connection/src/client/device-operations.ts"
+    },
+    "deviceWeb": {
+      "path": "apps/web/tests/device-pairing.e2e.ts",
+      "observation": "Public upstream peer approval, pairing and recovery expectation.",
+      "gitBlob": "b5f432bacd23a5f99b279a4e00911aa067c57872",
+      "sha256": "7bb2ece3efc8c06bfcbe19e3c1894c9facbb4e2f4e26879ec81d9fb6facbadeb",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/device-pairing.e2e.ts"
+    },
+    "review": {
+      "path": "apps/web/tests/github-ready-review.e2e.ts",
+      "observation": "Public app test for GitHub-ready review surface.",
+      "gitBlob": "92db2bfbd12b4e337772d0763d3b7f360fce7617",
+      "sha256": "ce107283bd131e8766d2b2e7e9e36cd5ade622cb1f3a3e4ea4744568a90aa67f",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/github-ready-review.e2e.ts"
+    },
+    "terminal": {
+      "path": "apps/web/tests/sidebar-terminal.e2e.ts",
+      "observation": "Public sidebar terminal behavior fixture.",
+      "gitBlob": "b12b39223a65a0c27785987e9c41acfecfb196bf",
+      "sha256": "8b2fc72edf1867a8a9352aacf9f6fca948c6908076078a08290a15488218c98a",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/sidebar-terminal.e2e.ts"
+    },
+    "resume": {
+      "path": "apps/web/tests/session-auto-resume.e2e.ts",
+      "observation": "Upstream experimental restart resume fixture.",
+      "gitBlob": "36392f797060f02d7f281a0861dc9cbc986f3244",
+      "sha256": "1db441238dcae8c51c47439ef3c50c25a09bf617106e6c81ec277cc4cb160d8a",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/session-auto-resume.e2e.ts"
+    },
+    "draft": {
+      "path": "packages/client/ui-conversation/src/client/draft.ts",
+      "observation": "Semantic draft serialization and restoration.",
+      "gitBlob": "5536734a8d9052ec4c503100ef6d26cc51e89157",
+      "sha256": "93d61c749c8390fc511e0fefe66543d633c636c3de834cf53d512a8c9cd7754a",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-conversation/src/client/draft.ts"
+    },
+    "side": {
+      "path": "packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts",
+      "observation": "Typed session reference rendering.",
+      "gitBlob": "0a9df33f0b7506579a34c1b616f4bd63df6e0e3e",
+      "sha256": "fc566e885f5091a3d806ace634e049cecc93a4995431779316ae516023e601c6",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts"
+    },
+    "viewer": {
+      "path": "packages/client/ui-sidebar-documentpreview/src/client/office/index.ts",
+      "observation": "Official preview client entry point for Office documents.",
+      "gitBlob": "2e774f15c09f53372d73951c6650b3d74ba5c74c",
+      "sha256": "dd0e0ae457de6d57a539ebc8a14df6b35cfbde3d432911d22b8c99bd21efdb99",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-sidebar-documentpreview/src/client/office/index.ts"
+    }
+  },
+  "capabilities": [
+    {
+      "capability": "Windows SDK runtime floor and build compatibility",
+      "classification": "runtime-prerequisite",
+      "status": "verified-local-windows-dev",
+      "releaseRows": [
+        "C1",
+        "F11",
+        "F58"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/package.json",
+        "scripts/build/prepare-lolicode-harness-runtime.mjs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Install the publisher's exact 24.22.3 or newer supported Node into the candidate only, verify signed release checksum and license, run native CLI identity and SDK startup, and verify source and packaged entrypoints. Check regenerated lock dedupe and platform coverage.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "bundle": "D:\\lc-audit-20261214-evidence\\rc1-final-bundle.log",
+        "nodeVersion": "24.22.3",
+        "buildTests": {
+          "total": 9,
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "cancelled": 0,
+          "exit": 0,
+          "log": "D:\\lc-audit-20261214-evidence\\native-build-check.log"
+        },
+        "native": {
+          "preparationExit": 0,
+          "checkExit": 0,
+          "checkLog": "D:\\lc-audit-20261214-evidence\\rc1-native-check-msvc.log",
+          "buildExit": 0,
+          "buildLog": "D:\\lc-audit-20261214-evidence\\rc1-native-build.log",
+          "executable": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-native-20261214\\debug\\lolicode.exe",
+          "executableSha256": "b94b9b18c9ce5cad382b198c7375ff5d5325a494dfe109554c11da78abe69a33",
+          "bundledNodeSha256": "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6"
+        }
+      },
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Verified the pinned Node build, CLI and importer, Windows compilation, renderer compatibility contract, packaged resources and registered desktop shortcut.",
+        "reference": "manualDevelopmentIteration"
+      }
+    },
+    {
+      "capability": "Cordis loader, schema, dependency resolution, and SDK server migration",
+      "classification": "sdk-breaking",
+      "status": "partial-local-dev-validation",
+      "releaseRows": [
+        "C2",
+        "C3",
+        "C12",
+        "C13",
+        "C45",
+        "F40"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "src-tauri/src/services/harness_prepare.rs"
+      ],
+      "acceptance": "Compare composed runtime profile and plugin load graph; typecheck and use synthetic endpoint requests to validate structured loader errors, injection, reload and nested diagnostics.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/README.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/server/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "sdk": {
+          "total": 60,
+          "passed": 60,
+          "failed": 0,
+          "skipped": 0,
+          "cancelled": 0,
+          "exit": 0,
+          "log": "D:\\lc-audit-20261214-evidence\\rc1-final-sdk.log"
+        },
+        "typecheck": "D:\\lc-audit-20261214-evidence\\rc1-typecheck.log"
+      },
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Official SDK boot, local plugin loading, gateway, reader context and desktop bridge passed. No general third-party plugin compatibility claim.",
+        "reference": "manualDevelopmentIteration"
+      }
+    },
+    {
+      "capability": "Agent lifecycle and declarative-profile migration",
+      "classification": "sdk-breaking",
+      "status": "observed-local-compatibility-risk",
+      "releaseRows": [
+        "C4",
+        "C6",
+        "C7",
+        "C8"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-native-reader-context.mjs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "src-tauri/src/services/harness_desktop.rs"
+      ],
+      "acceptance": "Remove any stale declarative creation call from the isolated candidate only where required. Verify root and worker create/resume, history and parentSource for forks, provider overrides, and narrower approval admission after restart.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/agent-creation-registry/guide.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "nativeFixtures": "D:\\lc-audit-20261214-evidence\\native-regressions\\source-native-three-final.tap",
+        "manualSecretary": "D:\\lc-audit-20261214-evidence\\native-regressions\\manual-secretary-cwd-resident.log"
+      }
+    },
+    {
+      "capability": "SessionData lifecycle, projection, persistence and SQLite opt-in",
+      "classification": "sdk-breaking",
+      "status": "partial-local-dev-validation",
+      "releaseRows": [
+        "C5",
+        "C36",
+        "F44"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-native-reader-context.mjs",
+        "packages/lolicode-harness-runtime/host-session-native.mjs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Open authentic previous-version JSONL root/worker logs without rewriting them, verify projection cursor and lifecycle, continue sessions, and separately test optional SQLite migration. Do not infer persistence success from CLI startup.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/session-data-service-binding/guide.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "coldReader": "D:\\lc-audit-20261214-evidence\\native-reader.log",
+        "actionCardProjection": "Verified persisted projections against the full SDK, without starting an Agent."
+      },
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Checked cache persistence and cold reads after restart, legacy history, export and translation. Optional SQLite migration remains separate.",
+        "reference": "manualDevelopmentIteration"
+      }
+    },
+    {
+      "capability": "SDK preset and safe live config reload",
+      "classification": "sdk-and-host",
+      "status": "pending-isolated-validation",
+      "releaseRows": [
+        "C9",
+        "F5",
+        "F33"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "src-tauri/src/services/harness_prepare.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Use a temporary home overlay. Preserve a live SDK handshake and current session while updating persona/sandbox; verify new sessions receive intended config and no unrelated values or approvals change.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/cli/tests/profiles/sdk/preset-live-reload.expected.e2e.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Account-authenticated DeepSeek import and Chat mode",
+      "classification": "service-and-host-ui",
+      "status": "external-service-and-ui-pending",
+      "releaseRows": [
+        "N6",
+        "F12",
+        "F19"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-deepseek-chat-import.mjs",
+        "src-tauri/src/services/harness_chat_import.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Separate local ZIP continuation from authenticated account import. Smoke the new local importer surface and verify no previous ZIP loss. Account and Chat mode require authorized disposable service verification and host entrypoints.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.3-alpha.4/deepseek-chat-import-bundle-retired/guide.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/user/guide/deepseek-chat-import.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/deepseek-chat-import-account.e2e.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "zipImport": {
+          "tests": "D:\\lc-audit-20261214-evidence\\chat-import\\import-after-timestamp.tap",
+          "offline": "D:\\lc-audit-20261214-evidence\\chat-import\\offline-proof.json"
+        },
+        "accountSession": "Still pending platform/service and desktop acceptance."
+      }
+    },
+    {
+      "capability": "MCP and CLI connectors, import and opt-in credentials",
+      "classification": "external-connectors-and-host",
+      "status": "external-service-and-ui-pending",
+      "releaseRows": [
+        "N2",
+        "I8",
+        "I22"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_mcp.rs",
+        "packages/lolicode-harness-runtime/host-mcp.mjs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml"
+      ],
+      "acceptance": "Check copied synthetic Codex/Claude configs, approved discovery, deferred activation, duplicate handling, and credential isolation. Verify official service-backed connectors individually before marking sync.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Git plugin sources, settings and loading presentation",
+      "classification": "host-and-sdk",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "N8",
+        "I21",
+        "F36",
+        "C10",
+        "C11",
+        "C14"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "src-tauri/src/services/harness_mcp.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Verify explicit install/update/disable using local synthetic Git fixtures, no credential copy, settings accessibility, progress, isolation and failure feedback. Separate private-host credentials and optional package isolation.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Remote web connection and standardized authentication",
+      "classification": "external-service-and-ui",
+      "status": "external-service-and-ui-pending",
+      "releaseRows": [
+        "N3",
+        "F9",
+        "C47"
+      ],
+      "entry": [
+        "src/features/remote-assistance/RemoteAssistancePanel.tsx",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Use owned disposable devices to verify enrollment, revocation, online status, retries and wrong-device denial. Existing separate remote-assistance surface is not proof of this contract.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/remote-connection/src/client/device-operations.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/device-pairing.e2e.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "restrictedRootAndChildFixture": "D:\\lc-audit-20261214-evidence\\rc1-remote-bridge\\paired-proof.json",
+        "productWebAuthentication": "Still pending."
+      }
+    },
+    {
+      "capability": "Code review client, worktree and review extension points",
+      "classification": "host-and-ui",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "N1",
+        "I14",
+        "C30",
+        "C31"
+      ],
+      "entry": [
+        "src-tauri/src/commands/agent_files.rs",
+        "src-tauri/src/services/agent_preview_navigation.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "In an owned disposable local Git workspace verify diff anchors, filters, stage and commit, permissions, baseline after rebase and bounded Git timeout. External PR review and connector behavior need independent service evidence.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/github-ready-review.e2e.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Session status panel, unread state and activity navigation",
+      "classification": "host-ui",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "N4",
+        "N5",
+        "I1",
+        "I5",
+        "F26",
+        "F27",
+        "F28",
+        "F29",
+        "C40"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Verify unread marking after background completion, workspace-scoped archive, copied ID, deterministic ordering, retained side state, and consistent events when reopening the app.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Voice input and experimental read aloud",
+      "classification": "external-platform",
+      "status": "external-service-and-ui-pending",
+      "releaseRows": [
+        "N7",
+        "N9"
+      ],
+      "entry": [
+        "src/features/agent/AgentPage.tsx",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Validate mic/TTS permission and synthetic user-initiated content under a supported service and platform. No credential, microphone or service verification in this audit.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Experimental interrupted session resume",
+      "classification": "sdk-and-host",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "N10",
+        "F6"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_prepare.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Reproduce an interrupted synthetic turn with durable receipts; verify owner, exact prompt, explicit/opt-in automatic continuation, no duplicate requests and clean restart. Treat historic #26 as separate unless field reproduction matches.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/session-auto-resume.e2e.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Experimental timeline and side conversations",
+      "classification": "sdk-and-host-ui",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "N11",
+        "N12",
+        "I13",
+        "C24"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Create synthetic task trees and side conversations, check permissions, independent drafts and parent/source ownership; rename, archive, reopen and verify across restart.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Experimental messaging and bot connectors",
+      "classification": "external-services",
+      "status": "external-service-and-ui-pending",
+      "releaseRows": [
+        "N13"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_mcp.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Use a synthetic dropped connection to validate reconnect and no duplicate tasks. Each IM provider needs explicit authorization, signing, permission and media acceptance.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Composer recall, references, attachments and multiline quote fidelity",
+      "classification": "host-ui",
+      "status": "pending-isolated-validation",
+      "releaseRows": [
+        "I2",
+        "I4",
+        "F2",
+        "F3",
+        "F20",
+        "F21",
+        "F22",
+        "F43"
+      ],
+      "entry": [
+        "src/lib/agentQueueLedger.ts",
+        "src/features/agent/AgentQuestionCard.tsx",
+        "src/features/agent/AgentPage.tsx",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Exercise empty versus edited composer, multiple quote groups and line breaks, image previews and pending edits while switching sessions; do not apply recovery to unrelated drafts.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-conversation/src/client/draft.ts",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Directory navigation, picker, finder and partial search results",
+      "classification": "host-and-ui",
+      "status": "partial-local-dev-validation",
+      "releaseRows": [
+        "I3",
+        "I9",
+        "F14",
+        "F52",
+        "F57",
+        "C43"
+      ],
+      "entry": [
+        "src-tauri/src/commands/agent_files.rs",
+        "src-tauri/src/services/agent_preview_navigation.rs",
+        "src/features/agent/AgentPage.tsx",
+        "packages/lolicode-harness-runtime/host-legacy-directory.mjs",
+        "src-tauri/src/services/harness_workspace.rs",
+        "src/features/agent/AgentWorkspaceNotice.tsx"
+      ],
+      "acceptance": "Use disposable owned directories with one unreadable branch; verify readable matches and an incomplete marker, folder links, scoped worktree paths, responsive search and context correctness.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "legacyWorkspace": "D:\\lc-audit-20261214-evidence\\legacy-directory-compatibility.json",
+        "officialContract": "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/docs/upgrade-guide/v0.2.2-rc.3/working-directory-tool-removed/guide.md"
+      },
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Read old working-directory changes as hints. Check authorization and containment on local resume, reject links and honor later root selections. Replayed real rc.5 histories and tested the picker notice. Finder and partial-search parity remain open.",
+        "reference": "manualDevelopmentIteration",
+        "replay": "Run host-operations.test.mjs with LOLICODE_TEST_LEGACY_DIRECTORY_RUNTIME_ROOT pointing at an original 0.2.2-rc.5 bundle, and run AgentWorkspaceNotice.test.tsx."
+      }
+    },
+    {
+      "capability": "Instruction and trace provenance, compaction previews and opt-in reminders",
+      "classification": "sdk-and-host-ui",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "I6",
+        "I7",
+        "I12",
+        "I18",
+        "F56",
+        "C15"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src/features/agent/AgentNativeTranscript.tsx"
+      ],
+      "acceptance": "Verify effective tools/instructions by source, compaction summary and token boundaries, one reminder per intended condition, retry drilldown and no unrelated private context in preview.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "manualCompactionReplay": "D:\\lc-audit-20261214-evidence\\compact\\rc1-compaction-final.tap"
+      }
+    },
+    {
+      "capability": "Network errors, retries and replay-safe provider state",
+      "classification": "sdk-and-host",
+      "status": "pending-isolated-validation",
+      "releaseRows": [
+        "I10",
+        "F7",
+        "F10",
+        "F13",
+        "F35"
+      ],
+      "entry": [
+        "src-tauri/src/proxy/channel_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/host-operations.mjs"
+      ],
+      "acceptance": "Drive synthetic streaming providers through non-success statuses, malformed benign tool arguments and a tool-list change, distinguishing retry and permanent error; verify no duplicate prompt settlement.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Model options, route behavior and image compaction",
+      "classification": "sdk-and-host",
+      "status": "pending-isolated-validation",
+      "releaseRows": [
+        "I19",
+        "F4",
+        "F45",
+        "F46",
+        "F49",
+        "C16",
+        "C17",
+        "C18",
+        "C19"
+      ],
+      "entry": [
+        "src-tauri/src/proxy/channel_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Exercise multi-image loopback requests, resizing/token accounting and model switching with retained draft. Compare route catalog, default reasoning, identity fields and custom-provider fallback.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Subagent parity, list shape and lifecycle synchronization",
+      "classification": "sdk-breaking-and-host-ui",
+      "status": "partial-local-dev-validation",
+      "releaseRows": [
+        "I15",
+        "I16",
+        "C25"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_sessions.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Assert list_agents member/concurrency shape in any downstream consumer and preserve ownership. Verify image input, model changes, failure reasons, parent-child state after reload and pending message visibility.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "manualSecretary": "D:\\lc-audit-20261214-evidence\\native-regressions\\manual-secretary-cwd-resident.log",
+        "sdk": {
+          "total": 60,
+          "passed": 60,
+          "failed": 0,
+          "skipped": 0,
+          "cancelled": 0,
+          "exit": 0,
+          "log": "D:\\lc-audit-20261214-evidence\\rc1-final-sdk.log"
+        },
+        "renderer": "D:\\lc-audit-20261214-evidence\\rc1-transcript.log",
+        "firstDesktop": "D:\\lc-audit-20261214-evidence\\rc1-ordinary-first.ndjson",
+        "retestDesktop": "D:\\lc-audit-20261214-evidence\\rc1-ordinary-retest.log"
+      },
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Passed ordinary subagent history, worker ownership, queue and restart tests, including a nested worker.",
+        "reference": "manualDevelopmentIteration"
+      }
+    },
+    {
+      "capability": "Native and PTC tool registries, SDK status and cancellation",
+      "classification": "sdk-breaking-and-host",
+      "status": "partial-local-dev-validation",
+      "releaseRows": [
+        "I17",
+        "F37",
+        "F42",
+        "F54",
+        "C20",
+        "C21",
+        "C22",
+        "C23"
+      ],
+      "entry": [
+        "packages/lolicode-harness-runtime/host-operations.mjs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml",
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_desktop.rs"
+      ],
+      "acceptance": "Use synthetic benign tool calls to verify registry shape, structured cancellation, previous approvals and on-disk write behavior. Verify cancellation of in-flight work without widening permissions or exposing Node APIs.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/README.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestIsolatedEvidence": {
+        "checkedAt": "2026-12-13T18:02:22.098Z",
+        "ptc": "D:\\lc-audit-20261214-evidence\\rc1-remote-bridge\\ptc-inspect-after.tap",
+        "remote": "D:\\lc-audit-20261214-evidence\\rc1-remote-bridge\\paired-proof.json",
+        "policies": "D:\\lc-audit-20261214-evidence\\workspace-final.log"
+      },
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Exercised native approvals, SDK cancellation and PTC execution using an approved MCP binding.",
+        "reference": "manualDevelopmentIteration"
+      }
+    },
+    {
+      "capability": "Pending prompt preservation before a step",
+      "classification": "sdk-and-host",
+      "status": "pending-isolated-validation",
+      "releaseRows": [
+        "F1"
+      ],
+      "entry": [
+        "src/lib/agentQueueLedger.ts",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_runtime.rs"
+      ],
+      "acceptance": "Inject a synthetic error before step creation and examine queue/receipts, serialize original messages and safely retry. Distinguish from #25 and #26 field reports.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/sdk/protocol/README.md",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-conversation/src/client/draft.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Office guidance, document tool names and resilient right-pane previews",
+      "classification": "sdk-and-host-ui",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "I11",
+        "F25",
+        "C26",
+        "C32",
+        "C33"
+      ],
+      "entry": [
+        "src-tauri/src/commands/agent_files.rs",
+        "src-tauri/src/services/agent_preview_navigation.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Exercise normal and known-format-invalid synthetic PDF/Office files, zoom, split dock and preview output determinism; check renamed document tools and file search.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/client/ui-sidebar-documentpreview/src/client/office/index.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results."
+    },
+    {
+      "capability": "Terminal input hand-back, IME and experimental persistence",
+      "classification": "host-and-sdk",
+      "status": "partial-local-dev-validation",
+      "releaseRows": [
+        "I23",
+        "F18",
+        "C35"
+      ],
+      "entry": [
+        "src-tauri/src/services/agent_terminal.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Test one benign shell with user take-over, agent hand-back, ordinary IME text and explicit close/reopen; confirm no accidental duplicate command and no forced persistent restoration.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1",
+        "https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/web/tests/sidebar-terminal.e2e.ts"
+      ],
+      "evidence": "Official release and immutable source paths inspected. Proposed tests are not product results.",
+      "latestDevelopmentEvidence": {
+        "checkedAt": "2026-12-14T02:42:45.147Z",
+        "note": "Windows dock, split view and interactive terminal passed. IME and experimental persistence require separate verification.",
+        "reference": "manualDevelopmentIteration"
+      }
+    },
+    {
+      "capability": "Automation observation/approval and optional personalization",
+      "classification": "host-and-ui",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "I24",
+        "F47",
+        "C34",
+        "C41",
+        "C42",
+        "C44"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src/features/agent/AgentPage.tsx"
+      ],
+      "acceptance": "Use temporary automation tasks and synthetic observations. Verify trigger/delivery, no duplicates, opt-ins, empty-composer hints and cancelling a recommendation without changing draft.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Rendering, responsive layout and desktop shortcut behavior",
+      "classification": "host-ui-and-platform",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "I20",
+        "I25",
+        "I26",
+        "F8",
+        "F15",
+        "F16",
+        "F17",
+        "F23",
+        "F24",
+        "F30",
+        "F31",
+        "F32",
+        "F38",
+        "F39",
+        "F41",
+        "F50",
+        "F51",
+        "F53",
+        "F55"
+      ],
+      "entry": [
+        "src/features/agent/AgentNativeTranscript.tsx",
+        "src/features/agent/AgentPage.tsx",
+        "src-tauri/src/services/agent_preview_navigation.rs"
+      ],
+      "acceptance": "Use deterministic narrow/large desktop fixtures for streaming menus, copy, accessible layout and history. Test Win app-open separately. macOS/mobile differences need their target platform.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Windows installer and release channels, Linux AppImage",
+      "classification": "platform-release",
+      "status": "platform-specific-pending",
+      "releaseRows": [
+        "F34",
+        "C46",
+        "C48"
+      ],
+      "entry": [
+        "scripts/build/prepare-lolicode-harness-runtime.mjs",
+        "src-tauri/src/services/resource_updates.rs"
+      ],
+      "acceptance": "Guard retained user launch paths during upgrade. Test signed Windows installer and startup/uninstall metadata on a disposable profile; verify release channels and Linux AppImage independently.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Computer Use and app window previews",
+      "classification": "experimental-platform",
+      "status": "platform-specific-pending",
+      "releaseRows": [
+        "C27",
+        "C28",
+        "C29"
+      ],
+      "entry": [
+        "src/features/remote-assistance/RemoteAssistancePanel.tsx",
+        "src-tauri/src/services/agent_preview_navigation.rs",
+        "src-tauri/src/services/harness_mcp.rs"
+      ],
+      "acceptance": "Treat public notes as scope evidence. Any later integration must demonstrate current supported permissions and owned disposable windows, with negative authorization checks and separate remote service validation.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "LiveShare and shared session presentation",
+      "classification": "external-service-and-ui",
+      "status": "external-service-and-ui-pending",
+      "releaseRows": [
+        "C37"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_sessions.rs",
+        "src-tauri/src/services/agent_preview_navigation.rs"
+      ],
+      "acceptance": "Test owned temporary share and image links with no disclosure outside allowed session. Authenticate supported service and verify viewer actions/read-only state independently.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Developer diagnostics and Windows operation-history integrity",
+      "classification": "host-and-platform",
+      "status": "pending-host-ui",
+      "releaseRows": [
+        "F48",
+        "C38",
+        "C39"
+      ],
+      "entry": [
+        "src-tauri/src/services/harness_runtime.rs",
+        "src-tauri/src/services/harness_desktop.rs",
+        "src-tauri/src/services/harness_sessions.rs"
+      ],
+      "acceptance": "Use synthetic duplicate/timed-out log files and disposable diagnostics; verify error details, distinct IDs and no retained user transcripts.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    },
+    {
+      "capability": "Session-log privacy and client request metadata",
+      "classification": "privacy-and-sdk",
+      "status": "pending-isolated-validation",
+      "releaseRows": [
+        "C49",
+        "C50"
+      ],
+      "entry": [
+        "src-tauri/src/proxy/channel_gateway.rs",
+        "src-tauri/src/services/harness_runtime.rs",
+        "packages/lolicode-harness-runtime/profile.cordis.patch.yml"
+      ],
+      "acceptance": "Observe synthetic traffic to custom provider and telemetry seam; keep logs outside third-party requests without allowlist, verify only intended batch and platform fields, preserve explicit opt-ins.",
+      "sources": [
+        "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"
+      ],
+      "evidence": "Official release attribution. Existing local paths are candidates; proposed tests are not product results."
+    }
+  ],
+  "productSync": {
+    "performed": true,
+    "changedFiles": [
+      ".node-version",
+      "CONTRIBUTING.md",
+      "THIRD_PARTY_NOTICES.md",
+      "packages/lolicode-harness-runtime/README.md",
+      "packages/lolicode-harness-runtime/host-deepseek-chat-import.mjs",
+      "packages/lolicode-harness-runtime/host-legacy-directory.mjs",
+      "packages/lolicode-harness-runtime/host-native-reader-context.mjs",
+      "packages/lolicode-harness-runtime/host-operations.mjs",
+      "packages/lolicode-harness-runtime/host-remote.mjs",
+      "packages/lolicode-harness-runtime/host-runtime-prepare.mjs",
+      "packages/lolicode-harness-runtime/host-session-markdown.mjs",
+      "packages/lolicode-harness-runtime/host-session-native.mjs",
+      "packages/lolicode-harness-runtime/host-workspace.mjs",
+      "packages/lolicode-harness-runtime/package-lock.json",
+      "packages/lolicode-harness-runtime/package.json",
+      "packages/lolicode-harness-runtime/probes/session-controller-host.mjs",
+      "packages/lolicode-harness-runtime/tests/deepseek-chat-import.test.mjs",
+      "packages/lolicode-harness-runtime/tests/host-operations.test.mjs",
+      "packages/lolicode-harness-runtime/tests/native-reader-context.test.mjs",
+      "packages/lolicode-harness-runtime/tests/native-reader-lifecycle.test.mjs",
+      "packages/lolicode-harness-runtime/tests/reasoning-translation.test.mjs",
+      "packages/lolicode-harness-runtime/tests/session-controller-reuse.test.mjs",
+      "scripts/build/lolicode-renderer-pack.mjs",
+      "scripts/build/prepare-lolicode-harness-runtime.mjs",
+      "scripts/dev/lolicode-development-cache.mjs",
+      "scripts/dev/lolicode-development.mjs",
+      "scripts/dev/register-lolicode-development.ps1",
+      "scripts/tests/harness-desktop-acceptance.mjs",
+      "scripts/tests/harness-desktop-renderer.mjs",
+      "scripts/tests/harness-desktop-session-export.mjs",
+      "scripts/tests/lolicode-development-cache.test.mjs",
+      "scripts/tests/lolicode-development.test.mjs",
+      "scripts/tests/lolicode-renderer-pack.test.mjs",
+      "scripts/tests/prepare-harness-runtime-cache.test.mjs",
+      "src-tauri/native_contract.rs",
+      "src-tauri/src/services/harness_desktop.rs",
+      "src-tauri/src/services/harness_paths.rs",
+      "src-tauri/src/services/harness_secretary.rs",
+      "src-tauri/src/services/harness_workspace.rs",
+      "src-tauri/src/services/mod.rs",
+      "src/app/shell/Sidebar.tsx",
+      "src/features/agent/AgentNativeTranscript.tsx",
+      "src/features/agent/AgentPage.tsx",
+      "src/features/agent/AgentWorkspaceNotice.tsx",
+      "tests/components/AgentNativeTranscript.test.tsx",
+      "tests/components/AgentWorkspaceNotice.test.tsx",
+      "tests/components/Sidebar.test.tsx"
+    ],
+    "testsAgainstCandidateRun": true,
+    "currentInstalledPin": "0.3.0-rc.1",
+    "scope": "manual-local-dev"
+  },
+  "trial": {
+    "checkout": "C:/Users/admin/.codex/worktrees/lolicode-audit-20261213-rc1/TAI-Switch",
+    "runnableMirror": "D:/lc-audit-20261213-rc1",
+    "sourceTree": "b4adcb05b5a5f682dae6344ee656f47c8acb0318",
+    "updatedFrom": "0.2.2-rc.5",
+    "preparation": {
+      "lock": true,
+      "source": true,
+      "bundle": true,
+      "adaptedBundle": true,
+      "bundledNode": "24.22.3",
+      "typecheck": true
+    },
+    "sdk": {
+      "passed": 14,
+      "failed": 46,
+      "skipped": 0,
+      "cancelled": 0,
+      "log": "D:\\lc-audit-20261213-evidence\\rc1-sdk-retry.log"
+    },
+    "diagnostics": "D:\\lc-audit-20261213-evidence\\rc1-diagnostics.json",
+    "sourceCompatibility": "D:\\lc-audit-20261213-evidence\\rc1-compat\\session-host-compatibility.json",
+    "adaptedSdk": {
+      "host": {
+        "log": "D:\\lc-audit-20261213-evidence/rc1-adapted-host.tap",
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "import": {
+        "log": "D:\\lc-audit-20261213-evidence/rc1-adapted-import.tap",
+        "tests": 4,
+        "pass": 1,
+        "fail": 3,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "full": {
+        "log": "D:\\lc-audit-20261213-evidence/rc1-adapted-sdk.log",
+        "tests": 60,
+        "pass": 43,
+        "fail": 17,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "typecheck": true
+    },
+    "reader": {
+      "initial": "D:\\lc-audit-20261213-evidence\\rc1-reader-before.log",
+      "revisedStartup": "D:\\lc-audit-20261213-evidence\\rc1-reader-after.log",
+      "coldReplay": "D:\\lc-audit-20261213-evidence\\rc1-compat\\reader-replay.json",
+      "replayScript": "D:\\lc-audit-20261213-evidence\\rc1-compat\\reader-adapter-probe.mjs",
+      "evidence": {
+        "result": "passed",
+        "candidate": "0.3.0-rc.1",
+        "source": "0.2.2-rc.5",
+        "services": [
+          "SessionStore",
+          "SessionData",
+          "JSONL persistence"
+        ],
+        "replay": [
+          {
+            "id": "fixture-root",
+            "events": 8,
+            "originalSha256": "0ccac8176d21fa36eb6d21dee25f5bb3f69e7019340fa68478970f5d42e660fc"
+          },
+          {
+            "id": "fixture-worker",
+            "events": 7,
+            "originalSha256": "1384797c73a7e6595a3430aaa8738232275cf0fda510ece50b5aefff9da73a01"
+          }
+        ],
+        "unchanged": true,
+        "isolatedHome": "D:\\lc-audit-20261213-evidence\\rc1-compat\\replay-mq7yEQ",
+        "limits": "Cold read of synthetic rc.5 root and worker journals. Foreground, permissions, native desktop paging and continuation are separate gates."
+      }
+    },
+    "productWiring": "partial-isolated",
+    "chatAttachment": "The desktop Git worker was suspended. The candidate worktree and runnable mirror are recorded on disk.",
+    "windows": {
+      "status": "held-for-upgrade-compatibility",
+      "cases": [
+        {
+          "exitCode": 0,
+          "case": "full",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-acceptance\\20261214\\full.ndjson",
+          "phases": [
+            "initial",
+            "restart",
+            "worker-queue-restart",
+            "browser-tool",
+            "browser-tool-cleanup"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "product-zip",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-acceptance\\20261214\\product-zip.ndjson",
+          "phases": [
+            "product-zip",
+            "product-zip-restart",
+            "product-zip-boundary"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "ordinary-subagents",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-acceptance\\20261214\\ordinary-subagents.ndjson",
+          "phases": [
+            "ordinary-subagents",
+            "ordinary-subagents-restart"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "background-jobs",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-acceptance\\20261214\\background-jobs.ndjson",
+          "phases": [
+            "background-jobs"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "native-modes",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-acceptance\\20261214\\native-modes.ndjson",
+          "phases": [
+            "native-modes",
+            "native-modes-restart"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "dock-tools",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-acceptance\\20261214\\dock-tools.ndjson",
+          "phases": [
+            "dock-tools",
+            "dock-tools-restart"
+          ],
+          "passed": true
+        }
+      ],
+      "log": "D:\\lc-audit-20261214-evidence\\rc1-windows.log",
+      "retest": "D:\\lc-audit-20261214-evidence\\rc1-ordinary-retest.log",
+      "baselineWindowEvidence": [
+        {
+          "exitCode": 0,
+          "case": "full",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261212-desktop\\src-tauri\\target\\night-acceptance\\20261214\\full.ndjson",
+          "phases": [
+            "initial",
+            "restart",
+            "worker-queue-restart",
+            "browser-tool",
+            "browser-tool-cleanup"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "background-jobs",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261212-desktop\\src-tauri\\target\\night-acceptance\\20261214\\background-jobs.ndjson",
+          "phases": [
+            "background-jobs"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "native-modes",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261212-desktop\\src-tauri\\target\\night-acceptance\\20261214\\native-modes.ndjson",
+          "phases": [
+            "native-modes",
+            "native-modes-restart"
+          ],
+          "passed": true
+        },
+        {
+          "exitCode": 0,
+          "case": "dock-tools",
+          "mediumIntegrity": true,
+          "report": "D:\\lc-audit-20261212-desktop\\src-tauri\\target\\night-acceptance\\20261214\\dock-tools.ndjson",
+          "phases": [
+            "dock-tools",
+            "dock-tools-restart"
+          ],
+          "passed": true
+        }
+      ],
+      "cleanupLog": "D:\\lc-audit-20261214-evidence\\rc1-windows-cleanup.log"
+    },
+    "installed": false,
+    "sync": false,
+    "blockers": [
+      "New public features such as action-card controls, review, session status surfaces, and automation changes still require a host or renderer entry and user-facing validation.",
+      "Reproduced on an unchanged rc.5 journal: rc.1 reads the historical working-directory/change event but resolves the original checkout rather than the saved directory. Reconcile the deliberate upstream event semantics with LoliCode's existing workspace and permissions before promotion."
+    ],
+    "importer": {
+      "transport": "The LoliCode host already invokes the streaming shared-fetch route with a caller-owned FileHandle. The published plugin internally adds Agent and SessionData dependencies.",
+      "followUp": "Preserve the host-owned stage, incoming byte cap and receiver authorization while validating the new importer session-admission and teardown behavior."
+    },
+    "checkedAt": "2026-12-13T18:02:22.098Z",
+    "packageRoot": "D:\\lc-audit-20261213-rc1\\src-tauri\\resources\\agent\\harness-rc1-dec14-final",
+    "revisionSources": {
+      "packages/lolicode-harness-runtime/package.json": "d2c32a859a8781ca6a708e5936f0fc6ef5ed115a488f34e3036546bb2a28b03a",
+      "packages/lolicode-harness-runtime/package-lock.json": "d6c9d8b095c49c83f343964a5558028e09ec1182fae375b4a413fb0efb8c9ecd",
+      "packages/lolicode-harness-runtime/README.md": "a4f5e8db35aab7e10ffe3a239468b1f2207fc8a0dfe8d5d93b704fff963910f5",
+      "packages/lolicode-harness-runtime/host-runtime-prepare.mjs": "e76e99bff3e881da9b464582bada272cde8f3077b1b051a3e6889b27f56e0753",
+      "packages/lolicode-harness-runtime/host-deepseek-chat-import.mjs": "82597a92b8088075d132d613430d681ee85a85da2fd41d95eb956f5f62443d7c",
+      "packages/lolicode-harness-runtime/host-native-reader-context.mjs": "7f4f5093047e5454f34f523a4a794cac30807b61aca2fff9f6372914047a6643",
+      "packages/lolicode-harness-runtime/host-session-native.mjs": "c16f9b841796fe5542fe9a22e0557da3430ec081b59d95623ecc0675b489ca09",
+      "packages/lolicode-harness-runtime/host-session-markdown.mjs": "d2c0aea85e67a4fbfcf62bea1a1294531262b130fb2e9c3b0802e21d5230dc7b",
+      "packages/lolicode-harness-runtime/host-operations.mjs": "417a94a9fbb9711bbd6f3267f55aa6c08a2db81cccbe028ed8f3189be44b7a5d",
+      "packages/lolicode-harness-runtime/host-remote.mjs": "3dbaeae30b5560d8d6d8d826bdf69533d73737a03019272ad7d9ec7ac9f79e83",
+      "packages/lolicode-harness-runtime/host-workspace.mjs": "1e7a817399bbc68430746ee6fda247249b249ad1c951f28874f8d015b15e7706",
+      "packages/lolicode-harness-runtime/tests/host-operations.test.mjs": "bb6413b53e8c7c4efb7431eb01ff0e58943f728db11cf0b8174424d9efdf8203",
+      "packages/lolicode-harness-runtime/tests/deepseek-chat-import.test.mjs": "9d03fd922e5eb303ed6f8302350f38ee17ff23e489ce56b44d3065d0d40bbeec",
+      "packages/lolicode-harness-runtime/tests/native-reader-context.test.mjs": "a56922828b1d6b1b4953ab19122c0bcfd0a02104d60825545cefbaf7c41463de",
+      "packages/lolicode-harness-runtime/tests/native-reader-lifecycle.test.mjs": "b82d8fcb9b3f777145e5d001932162588998af223f9d6187fe618b763302826b",
+      "packages/lolicode-harness-runtime/tests/reasoning-translation.test.mjs": "f67263437e2de812557588224f1bcb21a61b975a29f5914bace8315bc2e90a16",
+      "packages/lolicode-harness-runtime/tests/session-controller-reuse.test.mjs": "be3f56a4361bf3710e0db37b894532a6827bb6db3b4398c6e2ad499ce8a07759",
+      "packages/lolicode-harness-runtime/probes/session-controller-host.mjs": "0e28955a3af9c34d286acd9e46d2c97ed95fe81b57869242679aee3f100cc21a",
+      "scripts/build/prepare-lolicode-harness-runtime.mjs": "932f8575067407246430804fc2572a36bd693fd723606ed1558a95f285ebade8",
+      "src-tauri/src/services/harness_paths.rs": "9a16afaf1f7a7432437c6531bae3054828f0f7ee3b521287b6f957f16c872cd4",
+      "src/features/agent/AgentNativeTranscript.tsx": "0073d0c29cc35d98154aa33924f05d746db9fd36ae46d515b540f33319f2edee",
+      "tests/components/AgentNativeTranscript.test.tsx": "a440a034e216ea3f17643e9894737779b2ef52da835139ebbb7c89b86aa983a8",
+      "scripts/tests/harness-desktop-renderer.mjs": "778477b3383320418875d9bba88fd45f5eb2e3cbb70746c93e773a7fedc174a6"
+    },
+    "finalPreparation": {
+      "bundle": "D:\\lc-audit-20261214-evidence\\rc1-final-bundle.log",
+      "typecheck": "D:\\lc-audit-20261214-evidence\\rc1-typecheck-final.log",
+      "native": {
+        "preparationExit": 0,
+        "checkExit": 0,
+        "checkLog": "D:\\lc-audit-20261214-evidence\\rc1-native-check-msvc.log",
+        "buildExit": 0,
+        "buildLog": "D:\\lc-audit-20261214-evidence\\rc1-native-build.log",
+        "executable": "D:\\lc-audit-20261213-rc1\\src-tauri\\target\\night-native-20261214\\debug\\lolicode.exe",
+        "executableSha256": "b94b9b18c9ce5cad382b198c7375ff5d5325a494dfe109554c11da78abe69a33",
+        "bundledNodeSha256": "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6"
+      }
+    },
+    "intermediateSdk": {
+      "total": 60,
+      "passed": 58,
+      "failed": 2,
+      "skipped": 0,
+      "cancelled": 0,
+      "exit": 1,
+      "log": "D:\\lc-audit-20261214-evidence\\rc1-sdk.log"
+    },
+    "revisedSdk": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "exit": 0,
+      "log": "D:\\lc-audit-20261214-evidence\\rc1-final-sdk.log"
+    },
+    "focused": {
+      "import": {
+        "tests": "D:\\lc-audit-20261214-evidence\\chat-import\\import-after-timestamp.tap",
+        "offline": "D:\\lc-audit-20261214-evidence\\chat-import\\offline-proof.json"
+      },
+      "remote": "D:\\lc-audit-20261214-evidence\\rc1-remote-bridge\\paired-proof.json",
+      "ptc": "D:\\lc-audit-20261214-evidence\\rc1-remote-bridge\\ptc-inspect-after.tap",
+      "compaction": "D:\\lc-audit-20261214-evidence\\compact\\rc1-compaction-final.tap",
+      "coldReader": "D:\\lc-audit-20261214-evidence\\native-reader.log",
+      "nativeFixtures": "D:\\lc-audit-20261214-evidence\\native-regressions\\source-native-three-final.tap",
+      "manualSecretary": "D:\\lc-audit-20261214-evidence\\native-regressions\\manual-secretary-cwd-resident.log",
+      "workspace": "D:\\lc-audit-20261214-evidence\\workspace-final.log",
+      "legacyWorkspace": "D:\\lc-audit-20261214-evidence\\legacy-directory-compatibility.json",
+      "renderer": "D:\\lc-audit-20261214-evidence\\rc1-transcript.log"
+    }
+  },
+  "trialHistory": [
+    {
+      "checkout": "C:/Users/admin/.codex/worktrees/lolicode-audit-20261213-rc1/TAI-Switch",
+      "runnableMirror": "D:/lc-audit-20261213-rc1",
+      "sourceTree": "b4adcb05b5a5f682dae6344ee656f47c8acb0318",
+      "updatedFrom": "0.2.2-rc.5",
+      "preparation": {
+        "lock": true,
+        "source": true,
+        "bundle": true,
+        "adaptedBundle": true,
+        "bundledNode": "24.22.3",
+        "typecheck": true
+      },
+      "sdk": {
+        "passed": 14,
+        "failed": 46,
+        "skipped": 0,
+        "cancelled": 0,
+        "log": "D:\\lc-audit-20261213-evidence\\rc1-sdk-retry.log"
+      },
+      "diagnostics": "D:\\lc-audit-20261213-evidence\\rc1-diagnostics.json",
+      "sourceCompatibility": "D:\\lc-audit-20261213-evidence\\rc1-compat\\session-host-compatibility.json",
+      "adaptedSdk": {
+        "host": {
+          "log": "D:\\lc-audit-20261213-evidence/rc1-adapted-host.tap",
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        "import": {
+          "log": "D:\\lc-audit-20261213-evidence/rc1-adapted-import.tap",
+          "tests": 4,
+          "pass": 1,
+          "fail": 3,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        "full": {
+          "log": "D:\\lc-audit-20261213-evidence/rc1-adapted-sdk.log",
+          "tests": 60,
+          "pass": 43,
+          "fail": 17,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        "typecheck": true
+      },
+      "reader": {
+        "initial": "D:\\lc-audit-20261213-evidence\\rc1-reader-before.log",
+        "revisedStartup": "D:\\lc-audit-20261213-evidence\\rc1-reader-after.log",
+        "coldReplay": "D:\\lc-audit-20261213-evidence\\rc1-compat\\reader-replay.json",
+        "replayScript": "D:\\lc-audit-20261213-evidence\\rc1-compat\\reader-adapter-probe.mjs",
+        "evidence": {
+          "result": "passed",
+          "candidate": "0.3.0-rc.1",
+          "source": "0.2.2-rc.5",
+          "services": [
+            "SessionStore",
+            "SessionData",
+            "JSONL persistence"
+          ],
+          "replay": [
+            {
+              "id": "fixture-root",
+              "events": 8,
+              "originalSha256": "0ccac8176d21fa36eb6d21dee25f5bb3f69e7019340fa68478970f5d42e660fc"
+            },
+            {
+              "id": "fixture-worker",
+              "events": 7,
+              "originalSha256": "1384797c73a7e6595a3430aaa8738232275cf0fda510ece50b5aefff9da73a01"
+            }
+          ],
+          "unchanged": true,
+          "isolatedHome": "D:\\lc-audit-20261213-evidence\\rc1-compat\\replay-mq7yEQ",
+          "limits": "Cold read of synthetic rc.5 root and worker journals. Foreground, permissions, native desktop paging and continuation are separate gates."
+        }
+      },
+      "productWiring": "partial-isolated",
+      "chatAttachment": "The desktop Git worker was suspended. The candidate worktree and runnable mirror are recorded on disk.",
+      "windows": {
+        "status": "held-after-sdk-regression",
+        "reason": "Candidate SDK regression did not pass. The independent rc.5 desktop results apply to the retained baseline."
+      },
+      "installed": false,
+      "sync": false,
+      "blockers": [
+        "Adapted SDK regression retained 17 failures and 0 cancellations.",
+        "ZIP import still fails three existing tests. After the configuration fix, the new importer no longer exposes the expected streaming owner route in the lean host composition. It requires the new SessionData and Agent lifecycle services.",
+        "Remote tool registration calls the retired ctx.tools.definitions API. Warm parking, compaction, native projections and reasoning-translation fixtures still require release-specific verification.",
+        "Candidate Windows desktop acceptance is held behind the SDK regression gate. Release capability checklist awaits user-facing validation."
+      ],
+      "importer": {
+        "transport": "The LoliCode host already invokes the streaming shared-fetch route with a caller-owned FileHandle. The published plugin internally adds Agent and SessionData dependencies.",
+        "followUp": "Preserve the host-owned stage, incoming byte cap and receiver authorization while validating the new importer session-admission and teardown behavior."
+      }
+    }
+  ],
+  "fullParity": false,
+  "manualDevelopmentIteration": {
+    "checkedAt": "2026-12-14T02:11:51.2695778Z",
+    "completedAt": "2026-12-14T02:42:45.147Z",
+    "branch": "dev",
+    "head": "712a8a058d596b205f7c93f8c7d3d7f3213f5b38",
+    "mergedOriginDev": "c1012a123f16f304fe9ae650df30654ba69d439c",
+    "priorVersion": "0.2.2-rc.5",
+    "version": "0.3.0-rc.1",
+    "upstreamCommit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+    "superagentHead": "8c32a9dc5d72c033816c6a8110b37f40cf94fba4",
+    "productTreeBeforeAudit": "9dd6bdf5e8c8a1e9f992610923e188a7b4a1f3aa",
+    "sourceFingerprint": "b852dcfef057354a51368133d13780cfaae01e7e110adc218b7864161381d129",
+    "node": "24.22.3",
+    "developmentBuild": "DEV-20261214-103432",
+    "tests": {
+      "sdk": 63,
+      "sdk-dev": 63,
+      "contract-retest": 34,
+      "rust": 74,
+      "vitest": 526,
+      "typecheck": true,
+      "windows": [
+        "full",
+        "product-zip",
+        "ordinary-subagents",
+        "background-jobs",
+        "native-modes",
+        "dock-tools",
+        "model-refusal",
+        "session-export",
+        "reasoning-translation"
+      ],
+      "provider": "Isolated loopback fixtures. Export and translation passed after correcting fixture expectations and replaying both groups."
+    },
+    "evidenceDirectory": "D:/lc-dev-iteration-1214/",
+    "scope": "Local development checkout and registered Windows development build only. Candidate remains in the working tree. No automatic release, remote push or full feature parity.",
+    "fullParity": false
+  }
+}

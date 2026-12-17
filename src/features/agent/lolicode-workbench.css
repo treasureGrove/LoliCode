@@ -285,16 +285,23 @@
 }
 .wb-workspace-label {
   display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
   min-width: 0;
-  gap: 4px;
+  gap: 0 4px;
 }
-.wb-workspace-label > span {
+/* Reserve the distinguishing path before truncating the shared name.
+   A narrow row can put the suffix on its own line beside the same icon. */
+.wb-workspace-label > :first-child {
+  flex: 1 1 2em;
   min-width: 0;
 }
 .wb-workspace-suffix {
   flex: none;
-  max-width: 75%;
+  max-width: 100%;
   color: var(--wb-muted);
+  font-size: var(--workspace-caption, 11px);
 }
 .wb-workspace-toggle {
   display: grid;

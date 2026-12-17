@@ -1,4 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { ViewActivityContext } from "@/components/ViewActivityContext";
+import { latestNativeFailure } from "@/features/agent/agentRunFailure";
+import { agentApi, type AgentNativeImagePreview } from "@/lib/api/agent";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -88,6 +91,93 @@ const attempt = (
 });
 
 describe("default native transcript", () => {
+  it("pairs manual compaction receipts without leaking checkpoint or unrelated command content", () => {
+    const start = event(1, "command/run", {
+      commandId: "compact-1", name: "compact", source: { kind: "user" },
+    });
+    const receipt = "Compacted 4 history items (~3385 tokens).";
+    const events = [
+      start,
+      event(2, "compaction/summary", { sourceCommandId: "compact-1", summary: "private summary" }),
+      event(3, "user/message", {
+        source: { kind: "compact-checkpoint", sourceCommandId: "compact-1" },
+        content: [{ type: "text", text: "private replacement" }],
+      }, { op: "replace", startSeq: 0, endSeq: 0 }),
+      event(4, "command/done", { commandId: "other", kind: "success", text: "private output" }),
+      event(5, "command/done", { commandId: "compact-1", kind: "success", text: receipt }),
+    ];
+    expect(hasNativeTranscriptContent([start])).toBe(false);
+    expect(hasNativeTranscriptContent(events.slice(0, -1))).toBe(false);
+    expect(hasNativeTranscriptContent(events.slice(1))).toBe(false);
+    expect(hasNativeTranscriptContent(events)).toBe(true);
+    const view = render(<AgentNativeTranscript projectPath="/project" events={events} />);
+    expect(screen.getByText("/compact").closest("p")).toHaveTextContent(receipt);
+    expect(screen.getByText("/compact").closest("p")).toHaveAttribute("data-native-event-seq", "5");
+    expect(view.container.textContent).not.toContain("private");
+  });
+
+  it("labels each failed turn and hands only the matching failure to the retry footer", () => {
+    const failed = (seq: number, turn: number, error: unknown) =>
+      event(seq, "turn/end", { turn, reason: { kind: "error", error } });
+    const events = [
+      user(1),
+      failed(2, 1, { code: "TIMEOUT", message: "private provider body" }),
+      event(3, "turn/start", { turn: 2 }),
+      user(4, "你好呀"),
+      event(5, "user/message", { source: { kind: "skill-catalog" } }),
+      failed(6, 2, {
+        code: "PI_AI_ERROR",
+        message: "Provider finish_reason: content_filter",
+      }),
+    ];
+    const aliases = { "user-4": "sent-id" };
+    const footer = latestNativeFailure(events, "sent-id", aliases);
+    expect(footer?.seq).toBe(6);
+    expect(footer?.message).toContain("内容过滤（content_filter）");
+    expect(latestNativeFailure(events, "user-1", aliases)).toBeUndefined();
+    expect(latestNativeFailure([...events, user(7)], "sent-id", aliases)).toBeUndefined();
+    expect(latestNativeFailure([...events, event(7, "turn/start", { turn: 3 })], "sent-id", aliases)).toBeUndefined();
+    const view = render(
+      <AgentNativeTranscript projectPath="/project" events={events} footerFailureSeq={footer?.seq} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("超时（TIMEOUT）");
+    expect(screen.queryByText(/内容过滤/)).toBeNull();
+    view.rerender(<AgentNativeTranscript projectPath="/project" events={events} />);
+    expect(screen.getByText(/内容过滤/)).toHaveAttribute("data-native-turn", "2");
+    expect(view.container.textContent).not.toMatch(/private provider body|Provider finish_reason|PI_AI_ERROR/);
+  });
+
+  it.each([
+    [{ code: "UNKNOWN", status: 429 }, "限流（HTTP_429）"],
+    [{ code: "AUTH", message: "Provider finish_reason: content_filter" }, "认证失败（AUTH）"],
+    [{ code: "PI_AI_ERROR", message: "Provider finish_reason: content_filter private" }, "PI_AI_ERROR"],
+    [{ code: "NEW_CODE", message: "private" }, "本轮运行失败（NEW_CODE）"],
+    [{ code: "private-key", message: "private" }, "本轮运行失败"],
+  ])("uses safe error metadata for %o", (error, expected) => {
+    render(
+      <AgentNativeTranscript
+        projectPath="/project"
+        events={[event(1, "turn/end", { turn: 1, reason: { kind: "error", error } })]}
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(expected);
+    expect(status).not.toHaveTextContent(/private|content_filter/);
+  });
+
+  it("shows committed inter-agent messages with their own attribution", () => {
+    const delegation = event(1, "user/message", {
+      id: "agent-input",
+      source: { kind: "agent-message", form: "relay", senderSessionId: "root-fixture" },
+      content: [{ type: "text", text: "Check the generated page" }],
+    });
+    expect(hasNativeTranscriptContent([delegation])).toBe(true);
+    render(<AgentNativeTranscript events={[delegation]} projectPath="/project" />);
+    const message = screen.getByRole("article", { name: "智能体消息" });
+    expect(within(message).getByText("Check the generated page")).toBeVisible();
+    expect(screen.queryByRole("article", { name: "你的消息" })).toBeNull();
+  });
+
   it("renders append-origin conversation, keeps step identity and hides model-only replacements and prompts", async () => {
     const raw = [
       event(0, "system/message", {
@@ -318,6 +408,131 @@ describe("default native transcript", () => {
     expect(screen.getByRole("img", { name: "cached.png" })).toBeVisible();
     expect(screen.getByText("unresolved.png")).toBeVisible();
     expect(screen.queryByText("opaque-image-id")).toBeNull();
+  });
+
+  it("loads an uncached image near the viewport by its durable event and original block ordinal", async () => {
+    const read = vi
+      .spyOn(agentApi, "readSessionNativeImage")
+      .mockResolvedValue({ mediaType: "image/png", data: "AA==" });
+    let visibility: IntersectionObserverCallback | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          visibility = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const pictures = event(42, "user/message", {
+      id: "with-history",
+      source: { kind: "user" },
+      content: [
+        { type: "image", attachment: { name: "already-cached.png" } },
+        { type: "text", text: "Image question" },
+        {
+          type: "image",
+          attachment: { name: "historical.png", mediaType: "image/png" },
+        },
+        {
+          type: "image",
+          attachment: { name: "unsupported.svg", mediaType: "image/svg+xml" },
+        },
+      ],
+    });
+    try {
+      render(
+        <AgentNativeTranscript
+          projectPath="/project"
+          sessionId="lc:root"
+          historyImageSessionId="lc:root"
+          events={[pictures]}
+          imageAttachmentsByMessage={{
+            "with-history": [
+              {
+                id: "cached",
+                fileName: "already-cached.png",
+                dataUrl: "data:image/png;base64,AA==",
+                mime: "image/png",
+                bytes: 1,
+              },
+            ],
+          }}
+        />,
+      );
+      expect(
+        screen.getByRole("img", { name: "already-cached.png" }),
+      ).toBeVisible();
+      expect(screen.getByText("unsupported.svg")).toBeVisible();
+      expect(screen.getByText("historical.png")).toBeVisible();
+      expect(read).not.toHaveBeenCalled();
+      expect(visibility).toBeTypeOf("function");
+      act(() =>
+        visibility?.(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        ),
+      );
+      const preview = await screen.findByRole("img", {
+        name: "historical.png",
+      });
+      expect(preview).toHaveAttribute("src", "data:image/png;base64,AA==");
+      expect(read).toHaveBeenCalledWith("lc:root", "42", 2);
+      fireEvent.error(preview);
+      expect(screen.getByText("historical.png")).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      read.mockRestore();
+    }
+  });
+
+  it("bounds thumbnail reads and drops queued or late results for a hidden retained pane", async () => {
+    const pending: ((image: AgentNativeImagePreview) => void)[] = [];
+    const read = vi
+      .spyOn(agentApi, "readSessionNativeImage")
+      .mockImplementation(
+        () => new Promise((resolve) => pending.push(resolve)),
+      );
+    const pane = (active: boolean) => (
+      <ViewActivityContext.Provider value={active}>
+        <AgentNativeTranscript
+          projectPath="/project"
+          sessionId="lc:root"
+          historyImageSessionId="lc:root"
+          events={[
+            event(3, "user/message", {
+              id: "three-images",
+              source: { kind: "user" },
+              content: [0, 1, 2].map((i) => ({
+                type: "image",
+                attachment: {
+                  name: "image-" + i + ".png",
+                  mediaType: "image/png",
+                },
+              })),
+            }),
+          ]}
+        />
+      </ViewActivityContext.Provider>
+    );
+    try {
+      const view = render(pane(true));
+      expect(read).toHaveBeenCalledTimes(2);
+      view.rerender(pane(false));
+      await act(async () => {
+        pending.forEach((resolve) =>
+          resolve({ mediaType: "image/png", data: "AA==" }),
+        );
+      });
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(screen.getByText("image-0.png")).toBeVisible();
+      expect(screen.getByText("image-2.png")).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("expands the local window before requesting older official history and retains mounted rows", () => {

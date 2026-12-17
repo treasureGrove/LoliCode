@@ -281,7 +281,10 @@ export const AgentModelPicker = memo(function AgentModelPicker({
               aria-label="刷新可用模型"
               disabled={refreshDisabled}
               className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm disabled:opacity-50"
-              onClick={() => onRefresh()}
+              onClick={() => {
+                setOpen(false);
+                onRefresh();
+              }}
             >
               <RefreshCw size={14} />
               刷新模型目录

@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { nativeContract } from "../build/lolicode-renderer-pack.mjs";
 import {
   buildDevelopmentIncrementally,
+  developmentNativeInputs,
   isDevelopmentCriticalFile,
   pruneEmptyDevelopmentRuntimeDirectories,
 } from "./lolicode-development-cache.mjs";
@@ -48,24 +49,11 @@ export function developmentSourceFingerprint(repository = root) {
       "-z",
       "--",
       "src",
-      "src-tauri",
-      "crates",
-      "packages",
-      "assets",
-      "scripts/build",
-      "scripts/dev",
-      "third-party/zcode",
-      "package.json",
-      "pnpm-lock.yaml",
-      "pnpm-workspace.yaml",
-      "product-release.json",
-      "rust-toolchain.toml",
+      ...developmentNativeInputs,
       "tsconfig*.json",
       "vite.config.*",
       "tailwind.config.*",
       "postcss.config.*",
-      "LICENSE",
-      "THIRD_PARTY_NOTICES.md",
     ],
     {
       cwd: repository,
@@ -267,7 +255,11 @@ export function buildEnvironment(channel, source = process.env) {
     Object.keys(source).find((key) => key.toLowerCase() === "path") || "PATH";
   const env = {
     ...source,
-    [pathKey]: `${cargoBin}${path.delimiter}${source[pathKey] || ""}`,
+    // Desktop shortcuts launch a specific Node binary. Keep Tauri's pnpm
+    // commands on that toolchain even when the system PATH has an older Node.
+    [pathKey]: [path.dirname(process.execPath), cargoBin, source[pathKey]]
+      .filter(Boolean)
+      .join(path.delimiter),
     LOLICODE_BUILD_CHANNEL: channel,
     VITE_LOLICODE_BUILD_CHANNEL: channel,
     VITE_LOLICODE_BUILD_REVISION: `${revision}${dirty ? "+dirty" : ""}`,

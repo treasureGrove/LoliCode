@@ -82,7 +82,8 @@ pub(super) async fn prepare(
     }
     let automatic_title = carrier.automatic_title_allowed(id).await?;
     let paths = HarnessPaths::resolve(app)?;
-    let plugins = Some(PluginSelection::load(&profile)?);
+    let policy = super::workspace_policy(&session, false, false);
+    let plugins = Some(PluginSelection::load(&profile)?.for_policy(policy));
     let mut configuration = warm_session_configuration(&session)?;
     configuration["automaticTitle"] = json!(automatic_title);
     let (cancel, cancelled) = watch::channel(false);

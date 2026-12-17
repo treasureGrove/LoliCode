@@ -38,8 +38,14 @@ const MARKDOWN_READ_FAILED: &str = "无法读取完整的原生 Harness 会话�
 const MAX_NATIVE: usize = 8 * 1024 * 1024;
 pub(super) const NATIVE_MISSING: &str = "会话尚未形成原生 Harness 日志";
 const NATIVE_TOO_LARGE: &str = "原生会话页面超过 8 MiB，请缩小读取范围";
-const NATIVE_READ_FAILED: &str = "无法读取原生 Harness 会话，请重试";
+pub(super) const NATIVE_READ_FAILED: &str = "会话记录读取失败，请重试";
+const NATIVE_READ_INTERRUPTED: &str = "LOLICODE_SESSION_LOG_COLD";
+const NATIVE_CHILD_NOT_OWNED: &str = "此子代理不属于当前会话";
 static NATIVE_READ_SLOTS: Semaphore = Semaphore::const_new(2);
+pub(super) const NATIVE_IMAGE_UNAVAILABLE: &str = "无法预览原生会话图片";
+const MAX_NATIVE_IMAGE: usize = 4 * 1024 * 1024;
+const MAX_NATIVE_IMAGE_BASE64: usize = MAX_NATIVE_IMAGE.div_ceil(3) * 4;
+static NATIVE_IMAGE_SLOTS: Semaphore = Semaphore::const_new(2);
 const NATIVE_FOLLOW_CAPACITY: usize = 64;
 const NATIVE_FOLLOW_BYTES: usize = 16 * 1024 * 1024;
 const NATIVE_FOLLOW_LIMIT: usize = 8;
@@ -309,9 +315,13 @@ impl HarnessClient {
             Ok(Value::Null) => Ok(None),
             Ok(value) => validate_native(value).map(Some),
             Err(error) => match error.as_str() {
-                "LOLICODE_SESSION_LOG_COLD" | "Harness 进程已断开" => Ok(None),
+                NATIVE_READ_INTERRUPTED | "Harness 进程已断开" => Ok(None),
                 "LOLICODE_SESSION_LOG_MISSING" => Err(NATIVE_MISSING.into()),
                 "LOLICODE_SESSION_NATIVE_TOO_LARGE" => Err(NATIVE_TOO_LARGE.into()),
+                "Worker is not owned by this LoliCode session"
+                | "Worker is not a direct child of this LoliCode session" => {
+                    Err(NATIVE_CHILD_NOT_OWNED.into())
+                }
                 _ => Err(NATIVE_READ_FAILED.into()),
             },
         }
@@ -362,9 +372,10 @@ impl HarnessClient {
         match self.request("lolicode/session/follow-native", params).await {
             Ok(Value::Null) => Ok(None),
             Ok(value) if value == json!({}) => Ok(Some(subscription)),
-            Err(error) if error == "LOLICODE_SESSION_LOG_COLD" || error == "Harness 进程已断开" => {
+            Err(error) if matches!(error.as_str(), NATIVE_READ_INTERRUPTED | "Harness 进程已断开") => {
                 Ok(None)
             }
+            Err(error) if error == "LOLICODE_SESSION_LOG_MISSING" => Err(NATIVE_MISSING.into()),
             _ => Err(NATIVE_FOLLOW_ENDED.into()),
         }
     }
@@ -477,21 +488,93 @@ async fn read_cold_session_native_until(
     parent: Option<&str>,
     deadline: Instant,
 ) -> Result<Value, String> {
+    read_cold_native(
+        paths,
+        sessions,
+        session_id,
+        request,
+        NativeRead::History { parent },
+        deadline,
+    )
+    .await
+}
+
+pub(super) async fn read_cold_session_native_image(
+    paths: &HarnessPaths,
+    sessions: &Path,
+    session_id: &str,
+    project: &Path,
+    event_seq: u64,
+    block_index: u32,
+) -> Result<Value, String> {
+    let request = json!({"eventSeq": event_seq.to_string(), "blockIndex": block_index});
+    read_cold_native(
+        paths,
+        sessions,
+        session_id,
+        &request,
+        NativeRead::Image { project },
+        Instant::now() + Duration::from_secs(15),
+    )
+    .await
+    .map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())
+}
+
+#[derive(Clone, Copy)]
+enum NativeRead<'a> {
+    History { parent: Option<&'a str> },
+    Image { project: &'a Path },
+}
+
+impl NativeRead<'_> {
+    fn limits(self) -> (&'static Semaphore, usize) {
+        match self {
+            Self::History { .. } => (&NATIVE_READ_SLOTS, MAX_NATIVE),
+            Self::Image { .. } => (&NATIVE_IMAGE_SLOTS, MAX_NATIVE_IMAGE_BASE64 + 128),
+        }
+    }
+}
+
+fn validate_native_image(value: Value) -> Result<Value, String> {
+    if value.as_object().is_some_and(|fields| fields.len() == 2)
+        && matches!(
+            value["mediaType"].as_str(),
+            Some("image/png" | "image/jpeg" | "image/webp")
+        )
+        && value["data"].as_str().is_some_and(|data| {
+            !data.is_empty() && data.len() <= MAX_NATIVE_IMAGE_BASE64
+        })
+    {
+        return Ok(value);
+    }
+    Err(NATIVE_IMAGE_UNAVAILABLE.into())
+}
+
+async fn read_cold_native(
+    paths: &HarnessPaths,
+    sessions: &Path,
+    session_id: &str,
+    request: &Value,
+    operation: NativeRead<'_>,
+    deadline: Instant,
+) -> Result<Value, String> {
+    let (slots, max_output) = operation.limits();
+    let image = matches!(operation, NativeRead::Image { .. });
     timeout_at(deadline, async {
         // A stale frontend read can outlive its view. Bound the heavy helpers
         // across all sessions; queuing consumes the same deadline as execution.
-        let permit = NATIVE_READ_SLOTS
-            .acquire()
-            .await
-            .map_err(|_| NATIVE_READ_FAILED)?;
+        let permit = slots.acquire().await.map_err(|_| NATIVE_READ_FAILED)?;
         let request = serde_json::to_string(request).map_err(|_| NATIVE_READ_FAILED)?;
         let home = tempfile::Builder::new()
             .prefix("lolicode-native-read-")
             .tempdir()
             .map_err(|_| NATIVE_READ_FAILED)?;
         let mut command = Command::new(&paths.node);
+        command.arg(&paths.native_reader);
+        if image {
+            command.arg("--read-session-native-image");
+        }
         command
-            .arg(&paths.native_reader)
             .arg(sessions)
             .arg(session_id)
             .arg(request)
@@ -502,8 +585,14 @@ async fn read_cold_session_native_until(
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
-        if let Some(parent) = parent {
-            command.arg(parent);
+        match operation {
+            NativeRead::History { parent: Some(parent) } => {
+                command.arg(parent);
+            }
+            NativeRead::Image { project } => {
+                command.arg(project);
+            }
+            NativeRead::History { parent: None } => {}
         }
         #[cfg(windows)]
         {
@@ -523,22 +612,33 @@ async fn read_cold_session_native_until(
             let read = async {
                 let mut bytes = Vec::new();
                 stdout
-                    .take(MAX_NATIVE as u64 + 1)
+                    .take(max_output as u64 + 1)
                     .read_to_end(&mut bytes)
                     .await
                     .map_err(|_| NATIVE_READ_FAILED)?;
-                if bytes.len() > MAX_NATIVE {
+                if bytes.len() > max_output {
                     return Err(NATIVE_TOO_LARGE.into());
                 }
                 let status = child.wait().await.map_err(|_| NATIVE_READ_FAILED)?;
                 match status.code() {
-                    Some(0) => validate_native(
-                        serde_json::from_slice(&bytes).map_err(|_| NATIVE_READ_FAILED)?,
-                    ),
+                    Some(0) => {
+                        let value = serde_json::from_slice(&bytes).map_err(|_| NATIVE_READ_FAILED)?;
+                        if image {
+                            validate_native_image(value)
+                        } else {
+                            validate_native(value)
+                        }
+                    }
                     Some(2) => Err(NATIVE_MISSING.into()),
                     Some(3) => Err(NATIVE_TOO_LARGE.into()),
-                    Some(4) => Err("此子代理不属于当前会话".into()),
-                    _ => Err(NATIVE_READ_FAILED.into()),
+                    Some(4) => Err(NATIVE_CHILD_NOT_OWNED.into()),
+                    Some(5) => Err(NATIVE_READ_INTERRUPTED.into()),
+                    _ => {
+                        if !image {
+                            log::warn!("Harness history helper exited with {status}");
+                        }
+                        Err(NATIVE_READ_FAILED.into())
+                    }
                 }
             };
             let outcome = tokio::select! {

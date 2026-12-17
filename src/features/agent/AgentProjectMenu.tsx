@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import {
+  FileArchive,
   FolderMinus,
   MoreHorizontal,
   Pencil,
@@ -34,6 +35,7 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
   disabled,
   inProjectList,
   onCreateTask,
+  onImportDeepSeekArchive,
   secretaries,
   onOpenSecretary,
   onRename,
@@ -47,6 +49,7 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
   disabled: boolean;
   inProjectList?: boolean;
   onCreateTask?: () => void;
+  onImportDeepSeekArchive?: () => void;
   secretaries?: ReadonlyArray<{ id: string; title: string }>;
   onOpenSecretary?: (sessionId: string) => void;
   onRename?: (name: string) => Promise<void>;
@@ -59,6 +62,8 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!renaming) return;
     onDialogOpenChange?.(true);
@@ -86,9 +91,10 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
   };
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
+            ref={triggerRef}
             type="button"
             className={cn(
               "wb-icon-button wb-project-menu-trigger",
@@ -100,7 +106,15 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
             <MoreHorizontal size={14} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+        <DropdownMenuContent
+          align="end"
+          sideOffset={6}
+          className="w-48"
+          onCloseAutoFocus={(event) => {
+            // The dialog can take focus before the menu finishes exiting.
+            if (dialogRef.current) event.preventDefault();
+          }}
+        >
           <DropdownMenuLabel className="truncate text-xs">
             {name}
           </DropdownMenuLabel>
@@ -109,6 +123,12 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
             <DropdownMenuItem onSelect={onCreateTask}>
               <Plus size={14} />
               {standalone ? "新建独立任务" : "在此项目中新建任务"}
+            </DropdownMenuItem>
+          )}
+          {onImportDeepSeekArchive && (
+            <DropdownMenuItem onSelect={onImportDeepSeekArchive}>
+              <FileArchive size={14} />
+              导入 DeepSeek 会话 ZIP
             </DropdownMenuItem>
           )}
           {onOpenSecretary &&
@@ -154,7 +174,12 @@ export const AgentProjectMenu = memo(function AgentProjectMenu({
           }}
         >
           <DialogContent
+            ref={dialogRef}
             className="wb-extensions p-5"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              triggerRef.current?.focus({ preventScroll: true });
+            }}
             onEscapeKeyDown={(event) => {
               if (saving) event.preventDefault();
             }}

@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { restoreLegacyDirectory } from "./host-legacy-directory.mjs";
+import { Context } from "@deepseek-ai/cordis";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { applyWorkspacePreset, configureWorkspace, installWorkspacePolicy, workspacePolicies } from "./host-workspace.mjs";
 import { Config, HarnessSdkJsonRpcServer } from "@deepseek-ai/dsh-sdk-jsonrpc-server";
@@ -14,7 +16,7 @@ import { findLocalCatalogChild, followNativeSession, nativePagination, nativeSes
 
 export { Config };
 export const name = "lolicode-host-operations";
-export const inject = ["agents", "sessions", "sessionPersistence", "sessionQuery", "workingDirectory", "systemPrompt", "subagents", "attachments", "tools", "permissionPresets", "skills", "approval"];
+export const inject = ["agents", "sessions", "sessionPersistence", "sessionQuery", "sessionProjections", "workingDirectory", "fs", "systemPrompt", "subagents", "attachments", "tools", "permissionPresets", "skills", "approval"];
 
 const legacySource = "lolicode-legacy-context";
 const maximumContextBytes = 32 * 1024;
@@ -95,6 +97,7 @@ function legacyState(session) {
 
 class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
   #ctx;
+  #project = process.cwd();
   #opening = new AsyncLocalStorage();
   #roots = new Map();
   #prompts = new Map();
@@ -202,7 +205,12 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     }
     if (method === "lolicode/session/configure-workspace") {
       const id = readSessionId(params, "workspace");
-      const result = configureWorkspace(this.#ctx, this.#ownedRoot(id), params.workspace);
+      const root = this.#ownedRoot(id);
+      const initial = !this.#rootPolicies.has(id);
+      const result = configureWorkspace(this.#ctx, root, params.workspace, !initial);
+      if (initial && params.workspace.restoreLegacyDirectory === true) {
+        await restoreLegacyDirectory(this.#ctx, root, this.#project);
+      }
       this.#rootPolicies.set(id, params.workspace.policy);
       this.#publishMode(id);
       return result;
@@ -355,17 +363,17 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     if (!jobs || !projections || jobs.list(agent.session.id).some(job => job.status === "running" || job.status === "stopping")) return false;
     const goal = this.#ctx.get("goals")?.get(agent);
     if (goal?.phase === "active" || goal?.activation === "armed") return false;
-    const { values } = projections.snapshot(agent.session, new Set(["userQuestions", "subagentCatalog"]));
+    const { values } = projections.getProjections(agent.session, ["userQuestions", "subagentCatalog"]);
     // Continued human questions and external children can outlive the root's
     // running turn. Read their authoritative official projections as well.
     return Array.isArray(values.userQuestions?.active) && values.userQuestions.active.length === 0 &&
       Array.isArray(values.subagentCatalog) && values.subagentCatalog.length === 0;
   }
 
-  #ownedRoot(id) {
+  #ownedRoot(id, unavailable = "Session is not an open root owned by this LoliCode connection") {
     const agent = this.#roots.get(id);
     if (!agent || this.#ctx.agents.get(id) !== agent) {
-      throw new Error("Session is not an open root owned by this LoliCode connection");
+      throw new Error(unavailable);
     }
     return agent;
   }
@@ -389,7 +397,7 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     const child = this.#ownedWorker(root, childId);
     if (!child) throw new Error("Worker is not owned by this LoliCode session");
     if (directChild) {
-      const projection = this.#ctx.get("sessionProjections")?.snapshot(root.session, new Set(["subagentCatalog"]));
+      const projection = this.#ctx.sessionProjections.getProjections(root.session, ["subagentCatalog"]);
       if (child.session.header.parentSession !== root.session.id || !findLocalCatalogChild(projection?.values.subagentCatalog, childId)) {
         throw new Error("Worker is not a direct child of this LoliCode session");
       }
@@ -430,11 +438,12 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     const { sessionId, childSessionId, directChild = false, ...request } = params;
     if (!validSessionId(sessionId)) throw new Error("Invalid LoliCode session");
     const pagination = nativePagination(request);
-    const root = this.#ownedRoot(sessionId);
+    const root = this.#ownedRoot(sessionId, logCold);
     const selected = this.#nativeTarget(root, childSessionId, directChild);
     if (!selected) return null;
     try {
-      if (!await materializedSessionPath(this.#ctx.sessionPersistence, selected.session.id)) throw new Error(logMissing);
+      // The official controller can observe a resident session before the
+      // first append creates its JSONL file and while persistence is changing.
       return await readNativeSession(this.#ctx, selected.session.id, pagination);
     } catch (error) {
       throw new Error(nativeSessionError(error));
@@ -451,7 +460,7 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     if (this.#nativeFollows.has(subscriptionId)) throw new Error("Native subscription already exists");
     if (this.#nativeFollows.size >= 8) throw new Error("Too many native subscriptions");
     const pagination = nativePagination({ maxMessages });
-    const root = this.#ownedRoot(sessionId);
+    const root = this.#ownedRoot(sessionId, logCold);
     const selected = this.#nativeTarget(root, childSessionId, directChild);
     if (!selected) return null;
     const entry = { abort: new AbortController(), done: undefined };
@@ -774,13 +783,21 @@ export function apply(ctx, config = {}) {
       frame,
     });
   });
-  ctx.on("session/created", (session) => {
-    const { origin, parentSession, cwd } = session.header;
-    if (origin !== "subagent" || !parentSession || !cwd) return;
+  ctx.on("subagent/start", ({ id, local }) => {
+    const agent = local && ctx.agents.get(id);
+    if (!agent) return;
+    const { session } = agent;
+    const { origin, parentSession } = session.header;
+    if (origin !== "subagent" || !parentSession) return;
+    // The child is already configured and resident here. Its immutable
+    // header still records the creator's original project directory.
+    const cwd = ctx.workingDirectory.get(session);
     transport.notify("lolicode/subagent.directory", {
       parentSessionId: String(parentSession),
       childSessionId: String(session.id),
       cwd,
+      host: ctx.workingDirectory.host(session),
+      nextSeq: session.seq,
     });
   });
 
@@ -793,7 +810,7 @@ export function apply(ctx, config = {}) {
       // Let the transport enqueue this RPC's response before draining stdout.
       setImmediate(async () => {
         await transport.flush().catch(() => {});
-        await ctx.root.fiber.dispose().catch(() => {});
+        await ctx[Context.root].fiber.dispose().catch(() => {});
         (config.exit ?? process.exit)(0);
       });
     }

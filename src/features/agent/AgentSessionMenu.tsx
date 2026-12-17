@@ -51,6 +51,8 @@ export const AgentSessionMenu = memo(function AgentSessionMenu({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { copying, copy } = useAgentSessionMarkdownCopy();
   const dialogOpen = dialog !== null;
   useEffect(() => {
@@ -75,9 +77,10 @@ export const AgentSessionMenu = memo(function AgentSessionMenu({
   };
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
+            ref={triggerRef}
             className="wb-icon-button wb-session-menu"
             disabled={disabled || busy}
             aria-busy={copying}
@@ -86,7 +89,13 @@ export const AgentSessionMenu = memo(function AgentSessionMenu({
             <MoreHorizontal />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            // The dialog can take focus before the menu finishes exiting.
+            if (dialogRef.current) event.preventDefault();
+          }}
+        >
           <DropdownMenuItem
             disabled={copying}
             onSelect={() => void copy(session.id)}
@@ -146,7 +155,12 @@ export const AgentSessionMenu = memo(function AgentSessionMenu({
           }}
         >
           <DialogContent
+            ref={dialogRef}
             className="wb-extensions p-5"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              triggerRef.current?.focus({ preventScroll: true });
+            }}
             onEscapeKeyDown={(event) => {
               if (busy) event.preventDefault();
             }}

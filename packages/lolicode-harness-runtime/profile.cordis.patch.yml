@@ -29,6 +29,13 @@
 - id: tool-web
   disabled: true
 
+# Only the desktop's local, opted-in launches add the official web-app CUA
+# patch. Override its existing switch, never insert a provider in other hosts.
+- id: ui-cua
+  config:
+    enabled: true
+    blockSystemInput: true
+
 # rc.2's optional terminal bundle targets the upstream Web terminal panel.
 # LoliCode's SDK carrier keeps its own dock, so reuse the official headless
 # shell backend. This overrides an existing opt-in group; it never inserts or

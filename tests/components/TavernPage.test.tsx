@@ -590,6 +590,55 @@ describe("Tavern bundled character flow", () => {
     expect(calls("create_tavern_story")).toHaveLength(1);
   });
 
+  it("formats standalone assistant actions without rewriting the transcript or other Markdown", async () => {
+    const user = userEvent.setup();
+    const firstReply =
+      "*我停下，指尖还悬在键上。 *\n\n你也能听见吗？\n\n*我抬起头。*";
+    const messages = [
+      { role: "assistant", text: firstReply },
+      { role: "user", text: "*这是我自己输入的星号。 *" },
+      {
+        role: "assistant",
+        text: "*我翻开笔记。 *\n\n```text\n*保留代码中的星号。 *\n```\n\n- 保留列表格式\n\n公式 $a*b$",
+      },
+    ] as const;
+    stored.characters = [character];
+    stored.stories = [
+      {
+        id: "action-markers",
+        characterId: character.id,
+        title: "动作格式",
+        createdAt: 1,
+        updatedAt: 4,
+        isGenerating: false,
+        messages: messages.map((message, index) => ({
+          ...message,
+          id: `action-${index}`,
+          createdAt: index + 1,
+          failed: false,
+        })),
+      },
+    ];
+    mount();
+
+    const action = await screen.findByText("我停下，指尖还悬在键上。");
+    expect(action.closest("em")).toBeVisible();
+    expect(screen.getByText("我抬起头。").closest("em")).toBeVisible();
+    expect(screen.getByText("你也能听见吗？")).toBeVisible();
+    expect(screen.getByText("*这是我自己输入的星号。 *")).toBeVisible();
+    expect(screen.getByText("我翻开笔记。").closest("em")).toBeVisible();
+    expect(
+      screen.getByText("*保留代码中的星号。 *").closest("pre"),
+    ).toBeVisible();
+    expect(screen.getByText("保留列表格式").closest("li")).toBeInTheDocument();
+    expect(screen.getByText("公式").closest("p")).toHaveTextContent("a*b");
+
+    const reply = action.closest<HTMLElement>(".wb-chat-bubble")!;
+    await user.click(within(reply).getByRole("button", { name: "复制消息" }));
+    expect(await navigator.clipboard.readText()).toBe(firstReply);
+    expect(stored.stories[0].messages[0].text).toBe(firstReply);
+  });
+
   it("couples deep-thinking bubbles, alternate greeting branches, regeneration, and zero-quota indicators into the character chat UI", async () => {
     const user = userEvent.setup();
     localEnabled = true;

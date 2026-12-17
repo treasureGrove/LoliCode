@@ -267,6 +267,7 @@ const AgentExecutionGroup = memo(function AgentExecutionGroup({
 
 export interface AgentTranscriptProps {
   messages: AgentMessage[];
+  footerFailureSeq?: number;
   projectPath: string;
   sessionId?: string;
   status?: AgentStatus;
@@ -279,6 +280,8 @@ export interface AgentTranscriptProps {
   native?: {
     events: readonly SessionWireEvent[];
     activeAttempt?: SessionAssistantStreamAttempt;
+    reasoningSessionId?: string;
+    historyImageSessionId?: string;
     hasMore: boolean;
     loadingEarlier: boolean;
     onLoadOlder: () => void;

@@ -19,9 +19,16 @@ import { AgentMessageView } from "@/features/agent/AgentParts";
 import { agentFilesApi, type AgentFilePreview } from "@/lib/api/agent-files";
 
 vi.mock("@/lib/api/agent-files", () => ({
-  agentFilesApi: { preview: vi.fn(), open: vi.fn() },
+  agentFilesApi: {
+    preview: vi.fn(),
+    open: vi.fn(),
+    readHtmlDependency: vi.fn(),
+  },
 }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (path: string) => `http://lolicode-html.localhost/${path}`,
+}));
 vi.mock("@/features/agent/AgentDocumentViewer", async (original) => ({
   ...(await original<
     typeof import("@/features/agent/AgentDocumentViewer")
@@ -47,9 +54,64 @@ beforeEach(() => {
   });
   vi.mocked(agentFilesApi.preview).mockReset().mockResolvedValue(file());
   vi.mocked(agentFilesApi.open).mockReset().mockResolvedValue();
+  vi.mocked(agentFilesApi.readHtmlDependency)
+    .mockReset()
+    .mockResolvedValue("/* dependency */");
 });
 
 describe("Agent file previews", () => {
+  it("detects JavaScript automatically, highlights it, and keeps linked line numbers", async () => {
+    const content = "/* multi-line\ncomment */\nconst answer = 42;";
+    vi.mocked(agentFilesApi.preview).mockResolvedValue(
+      file({ name: "demo.mjs", path: "demo.mjs", content }),
+    );
+    const { container } = render(
+      <AgentPreviewPanel sessionId="lc:session" path="demo.mjs" line={3} onClose={vi.fn()} />,
+    );
+    const code = (await screen.findByLabelText("javascript 源码")).querySelector("code");
+    expect(code?.textContent).toBe(content);
+    expect(code?.querySelector('[data-line="2"] .token.comment')).toHaveTextContent("comment */");
+    expect(code?.querySelector('mark[data-source-line="3"] .token.keyword')).toHaveTextContent("const");
+    fireEvent.click(screen.getByRole("button", { name: "自动换行" }));
+    expect(container.querySelector(".wb-file-source")).toHaveAttribute("data-wrap", "false");
+  });
+
+  it("opens raster images in the sidebar with fit and actual-size controls", async () => {
+    vi.mocked(agentFilesApi.preview).mockResolvedValue(
+      file({ kind: "image", name: "diagram.png", dataUrl: "data:image/png;base64,aGVsbG8=" }),
+    );
+    render(<AgentPreviewPanel sessionId="lc:session" path="diagram.png" onClose={vi.fn()} />);
+    const image = await screen.findByRole("img", { name: "diagram.png" });
+    Object.defineProperties(image, { naturalWidth: { value: 640 }, naturalHeight: { value: 320 } });
+    fireEvent.load(image);
+    fireEvent.click(screen.getByRole("button", { name: "图片原始大小" }));
+    expect(image).toHaveStyle({ width: "640px" });
+    fireEvent.click(screen.getByRole("button", { name: "放大图片" }));
+    expect(image).toHaveStyle({ width: "800px" });
+    fireEvent.click(screen.getByRole("button", { name: "图片适合宽度" }));
+    expect(image.style.width).toBe("");
+  });
+
+  it("renders Markdown and resolves a file link relative to the open document", async () => {
+    vi.mocked(agentFilesApi.preview)
+      .mockResolvedValueOnce(file({
+        name: "README.md", path: "docs/README.md", content: "# Project notes\n[Run script](./script.js#L2)",
+      }))
+      .mockResolvedValueOnce(file({
+        name: "script.js", path: "docs/script.js", content: "// Setup\nconst answer = 42;",
+      }));
+    const navigate = vi.fn();
+    const { container } = render(
+      <AgentPreviewPanel sessionId="lc:session" path="docs/README.md" onClose={vi.fn()} onNavigate={navigate} />,
+    );
+    expect(await screen.findByRole("heading", { name: "Project notes" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Run script" }));
+    await screen.findByLabelText("javascript 源码");
+    expect(agentFilesApi.preview).toHaveBeenLastCalledWith("lc:session", "docs/script.js");
+    expect(navigate).toHaveBeenCalledWith("docs/script.js", 2);
+    expect(container.querySelector('mark[data-source-line="2"]')).toHaveTextContent("const answer = 42;");
+  });
+
   it("opens HTML source at the referenced line without adding it to the file path", async () => {
     const content = "<h1>Report</h1>\n<p>Selected line</p>\n<footer>End</footer>";
     vi.mocked(agentFilesApi.preview).mockResolvedValue(
@@ -146,6 +208,9 @@ describe("Agent file previews", () => {
     expect(frame.getAttribute("sandbox")).not.toContain("allow-scripts");
     expect(frame.getAttribute("srcdoc")).not.toContain("doNotRun");
     expect(agentFilesApi.open).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "交互预览" }),
+    ).not.toBeInTheDocument();
   });
   it("does not read a file until the user submits its path", async () => {
     render(
@@ -230,13 +295,77 @@ describe("Agent file previews", () => {
     expect(screen.getByText(/静态预览不执行脚本/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "源码" }));
     expect(screen.queryByTitle("HTML 预览：demo.html")).not.toBeInTheDocument();
-    expect(screen.getByText(content)).toBeVisible();
+    expect(screen.getByLabelText("markup 源码").querySelector("code")?.textContent).toBe(content);
     fireEvent.click(screen.getByRole("button", { name: "打开预览文件" }));
     expect(agentFilesApi.open).toHaveBeenCalledWith(
       "lc:session",
       "demo.html",
       "file",
     );
+  });
+
+  it("runs local HTML in an opaque frame with only explicitly declared local classic JS and CSS", async () => {
+    const content = `<!doctype html><link rel="stylesheet" href="../styles/Q%20版.css?v=2">
+<script src="run.js#main"></script><script src="run.js#main"></script>
+<script type="module" src="module.js"></script><script src="https://example.test/library.js"></script>`;
+    vi.mocked(agentFilesApi.preview).mockResolvedValue(
+      file({
+        kind: "html",
+        name: "demo.html",
+        path: "demo/demo.html",
+        content,
+      }),
+    );
+    render(
+      <AgentPreviewPanel
+        sessionId="lc:session"
+        path="demo/demo.html"
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByTitle("HTML 预览：demo.html")).toHaveAttribute(
+      "sandbox",
+      "",
+    );
+    expect(agentFilesApi.readHtmlDependency).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "交互预览" }));
+    const frame = (await screen.findByTitle(
+      "HTML 交互预览：demo.html",
+    )) as HTMLIFrameElement;
+    expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+    expect(frame).toHaveAttribute(
+      "src",
+      "http://lolicode-html.localhost/document",
+    );
+    expect(vi.mocked(agentFilesApi.readHtmlDependency).mock.calls).toEqual([
+      ["lc:session", "demo/demo.html", "../styles/Q 版.css"],
+      ["lc:session", "demo/demo.html", "run.js"],
+    ]);
+    const send = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    fireEvent.load(frame);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
+      {
+        type: "lolicode:html-preview",
+        html: content,
+        assets: [
+          {
+            kind: "stylesheet",
+            reference: "../styles/Q%20版.css?v=2",
+            text: "/* dependency */",
+          },
+          {
+            kind: "script",
+            reference: "run.js#main",
+            text: "/* dependency */",
+          },
+        ],
+      },
+      "*",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "静态预览" }));
+    expect(frame).not.toBeInTheDocument();
   });
 
   it("ignores a late preview result after another file replaces the panel", async () => {

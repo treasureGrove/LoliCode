@@ -38,6 +38,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   parseTavernRichMessage,
+  tavernActionMarkdown,
   toggleTavernReadAloud,
   useTavernBranches,
   useTavernReadAloudStatus,
@@ -315,6 +316,9 @@ export const TavernTranscript = memo(function TavernTranscript({
             : message.text;
 
         const parsed = parseTavernRichMessage(activeRawText);
+        const actionMarkdown = user
+          ? undefined
+          : tavernActionMarkdown(parsed.content);
 
         let precedingUserText = "";
         if (!user) {
@@ -479,10 +483,10 @@ export const TavernTranscript = memo(function TavernTranscript({
                       </button>
                     </div>
                   </div>
-                ) : parsed.isRichMarkdown ? (
+                ) : parsed.isRichMarkdown || actionMarkdown !== undefined ? (
                   <div className="tavern-rich-markdown text-body">
                     <Markdown
-                      content={parsed.content}
+                      content={actionMarkdown ?? parsed.content}
                       loading={false}
                       cacheKey={`${message.id}:${activeVersionIdx}`}
                       disableLink={false}

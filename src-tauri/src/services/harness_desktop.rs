@@ -18,13 +18,15 @@ use super::{
     harness_preview::HarnessPreview,
     harness_questions::{answer_for_question, question_from_params},
     harness_runtime::{
-        native_read_request, read_cold_session_markdown, read_cold_session_native, HarnessClient,
-        HarnessEvent, HarnessHostRequest, HarnessNativeSubscription, HarnessRuntime,
-        MARKDOWN_MISSING, NATIVE_MISSING,
+        native_read_request, read_cold_session_markdown, read_cold_session_native,
+        read_cold_session_native_image, HarnessClient, HarnessEvent, HarnessHostRequest,
+        HarnessNativeSubscription, HarnessRuntime, MARKDOWN_MISSING, NATIVE_IMAGE_UNAVAILABLE,
+        NATIVE_MISSING, NATIVE_READ_FAILED,
     },
     harness_secretary::{HarnessSecretary, SecretaryCommand, SecretarySidebar, WorkerAction},
     harness_sessions::activity,
     harness_snapshot::{is_live_message, HarnessSnapshotProjection},
+    harness_workspace::authorized_directory,
     inprocess_agent::InprocessAgentState,
     native_mcp::NativeMcpTools,
 };
@@ -394,6 +396,7 @@ pub(super) fn sync_snapshot(profile: &Path, id: &str) -> Result<Option<AgentSnap
 struct VerifiedSessionRead {
     owner_id: String,
     owner_root: PathBuf,
+    owner_project: String,
     sdk_id: String,
     child: Option<String>,
     controls: Option<mpsc::Sender<Control>>,
@@ -474,7 +477,7 @@ impl HarnessDesktop {
             flight
                 .plugins
                 .as_ref()
-                .is_some_and(|active| active != selection)
+                .is_some_and(|active| active != &selection.clone().for_policy(flight.policy))
         })
     }
 
@@ -511,22 +514,27 @@ impl HarnessDesktop {
         app: &AppHandle,
         carrier: &InprocessAgentState,
         id: &str,
+        require_root: bool,
     ) -> Result<VerifiedSessionRead, String> {
         let profile = config::get_app_config_dir();
         let selected_root = private_root(&profile, id).ok_or("无效的 Harness 会话编号")?;
         let id_for_paths = id.to_owned();
-        let (owner, owner_root) = tokio::task::spawn_blocking(move || {
+        let (owner, owner_root, legacy) = tokio::task::spawn_blocking(move || {
             let migration = HarnessMigration::new(&profile)?;
-            if migration.receipt(&id_for_paths)?.is_some()
-                || migration.find_legacy(&id_for_paths)?.is_some()
-            {
+            let legacy = migration.receipt(&id_for_paths)?.is_some()
+                || migration.find_legacy(&id_for_paths)?.is_some();
+            if legacy && !require_root {
                 return Err(LEGACY_MARKDOWN.into());
             }
             let profile = canonical_project(&profile.to_string_lossy())?;
-            let owner = read_worker_owner(&selected_root, &id_for_paths).unwrap_or(id_for_paths);
+            let worker_owner = read_worker_owner(&selected_root, &id_for_paths);
+            if require_root && worker_owner.is_some() {
+                return Err("无效的 Harness 根会话".into());
+            }
+            let owner = worker_owner.unwrap_or(id_for_paths);
             let owner_root = private_root(&profile, &owner).ok_or("无效的 Harness 会话归属")?;
             let owner_root = existing_markdown_directory(&owner_root)?;
-            Ok::<_, String>((owner, owner_root))
+            Ok::<_, String>((owner, owner_root, legacy))
         })
         .await
         .map_err(|_| "无法验证 Harness 会话归属")??;
@@ -534,6 +542,16 @@ impl HarnessDesktop {
             .call("getSessionMetadata", json!({"sessionId": &owner}), false)
             .await?;
         crate::commands::agent_dispatch::check_project(app, &metadata.project_path)?;
+        if require_root
+            && metadata
+                .coordination
+                .is_some_and(|link| link.role == "worker")
+        {
+            return Err("无效的 Harness 根会话".into());
+        }
+        if legacy {
+            return Err(LEGACY_MARKDOWN.into());
+        }
         let owner_root = owner_root.ok_or(MARKDOWN_MISSING)?;
         let record_file = owner_root.join("desktop.json");
         let flight = self
@@ -582,6 +600,7 @@ impl HarnessDesktop {
         Ok(VerifiedSessionRead {
             owner_id: owner,
             owner_root,
+            owner_project: metadata.project_path,
             sdk_id,
             child,
             controls,
@@ -598,7 +617,7 @@ impl HarnessDesktop {
         root: Option<&str>,
     ) -> Result<VerifiedSessionRead, String> {
         let Some(root) = root else {
-            return self.verified_read_context(app, carrier, id).await;
+            return self.verified_read_context(app, carrier, id, false).await;
         };
         let sdk_id = id
             .strip_prefix("lc:")
@@ -610,7 +629,9 @@ impl HarnessDesktop {
         if id == root {
             return Err("当前会话不是自己的子代理".into());
         }
-        let mut context = self.verified_read_context(app, carrier, root).await?;
+        let mut context = self
+            .verified_read_context(app, carrier, root, false)
+            .await?;
         if context.owner_id != root || context.child.is_some() {
             return Err("无效的 Harness 根会话".into());
         }
@@ -621,13 +642,33 @@ impl HarnessDesktop {
         Ok(context)
     }
 
+    pub(super) async fn reasoning_translation_history(
+        &self,
+        app: &AppHandle,
+        carrier: &InprocessAgentState,
+        id: &str,
+    ) -> Result<Option<(String, PathBuf)>, String> {
+        let context = match self.verified_read_context(app, carrier, id, true).await {
+            Ok(context) => context,
+            Err(error) if matches!(error.as_str(), MARKDOWN_MISSING | LEGACY_MARKDOWN) => {
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        };
+        match verified_sessions_directory(context.owner_root, MARKDOWN_MISSING).await {
+            Ok(directory) => Ok(Some((context.sdk_id, directory))),
+            Err(error) if error == MARKDOWN_MISSING => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     pub(crate) async fn read_session_markdown(
         &self,
         app: &AppHandle,
         carrier: &InprocessAgentState,
         id: &str,
     ) -> Result<String, String> {
-        let context = self.verified_read_context(app, carrier, id).await?;
+        let context = self.verified_read_context(app, carrier, id, false).await?;
         if let Some(controls) = &context.controls {
             let child = context.child.clone();
             let response = tokio::time::timeout(
@@ -694,7 +735,7 @@ impl HarnessDesktop {
                 }),
             )
             .await
-            .map_err(|_| "读取原生会话超时，请重试")?;
+            .map_err(|_| "读取会话记录超时，请重试")?;
             match response {
                 Some(Ok(Some(mut value))) => {
                     if root.is_none() {
@@ -703,8 +744,11 @@ impl HarnessDesktop {
                     }
                     return Ok(value);
                 }
-                Some(Err(error)) => return Err(error),
-                Some(Ok(None)) | None => {}
+                Some(Err(error)) if error != NATIVE_READ_FAILED => return Err(error),
+                Some(Err(_)) | Some(Ok(None)) | None => {
+                    // Startup and retirement can overlap a history request.
+                    // Reopen the committed journal through the passive reader.
+                }
             }
         }
         if let Some(reader) = &context.warm_reader {
@@ -712,15 +756,19 @@ impl HarnessDesktop {
                 .owner_id
                 .strip_prefix("lc:")
                 .ok_or("无效的 Harness 会话归属")?;
-            if let Some(mut value) = reader
+            match reader
                 .read_session_native(owner, context.child.as_deref(), &live_request)
-                .await?
+                .await
             {
-                if root.is_none() {
-                    value["messageAliases"] =
-                        to_value(self.native_aliases_for_context(context).await?)?;
+                Ok(Some(mut value)) => {
+                    if root.is_none() {
+                        value["messageAliases"] =
+                            to_value(self.native_aliases_for_context(context).await?)?;
+                    }
+                    return Ok(value);
                 }
-                return Ok(value);
+                Err(error) if error != NATIVE_READ_FAILED => return Err(error),
+                Ok(None) | Err(_) => {}
             }
         }
         let sessions =
@@ -739,6 +787,43 @@ impl HarnessDesktop {
         Ok(value)
     }
 
+    pub(crate) async fn read_session_native_image(
+        &self,
+        app: &AppHandle,
+        carrier: &InprocessAgentState,
+        id: &str,
+        event_seq: u64,
+        block_index: u32,
+    ) -> Result<Value, String> {
+        let context = self
+            .verified_read_context(app, carrier, id, true)
+            .await
+            .map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())?;
+        let selected_project = PathBuf::from(&context.owner_project);
+        let project =
+            tokio::task::spawn_blocking(move || canonical_project(&context.owner_project))
+                .await
+                .map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())?
+                .map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())?;
+        let remote = carrier.remote_projects(&app.state::<AppState>()).await;
+        if remote.owns(&selected_project) || remote.owns(&project) {
+            return Err(NATIVE_IMAGE_UNAVAILABLE.into());
+        }
+        let sessions = verified_sessions_directory(context.owner_root, NATIVE_IMAGE_UNAVAILABLE)
+            .await
+            .map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())?;
+        let paths = HarnessPaths::resolve(app).map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())?;
+        read_cold_session_native_image(
+            &paths,
+            &sessions,
+            &context.sdk_id,
+            &project,
+            event_seq,
+            block_index,
+        )
+        .await
+    }
+
     pub(crate) async fn read_native_message_aliases(
         &self,
         app: &AppHandle,
@@ -746,7 +831,7 @@ impl HarnessDesktop {
         id: &str,
     ) -> Result<BTreeMap<String, String>, String> {
         let context = self
-            .verified_read_context(app, carrier, id)
+            .verified_read_context(app, carrier, id, false)
             .await
             .map_err(native_alias_context_error)?;
         self.native_aliases_for_context(context).await
@@ -1785,10 +1870,12 @@ impl HarnessDesktop {
         let paths = HarnessPaths::resolve(app)?;
         let accounts = crate::commands::agent_dispatch::accounts(app).await?;
         let plugins = local_interactive.then(|| {
-            PluginSelection::load(&profile).unwrap_or_else(|error| {
-                log::warn!("{error}");
-                PluginSelection::default()
-            })
+            PluginSelection::load(&profile)
+                .unwrap_or_else(|error| {
+                    log::warn!("{error}");
+                    PluginSelection::default()
+                })
+                .for_policy(policy)
         });
         let mut desktop = self.0.lock().await;
         if desktop.closing {
@@ -1809,6 +1896,14 @@ impl HarnessDesktop {
                 return Err("请先等待后台作业结束，再执行此命令".into());
             }
             active.permission_selection.check_queue(&native.session)?;
+            if active
+                .plugins
+                .as_ref()
+                .is_some_and(PluginSelection::has_cua)
+                && !plugins.as_ref().is_some_and(PluginSelection::has_cua)
+            {
+                return Err("电脑操作已关闭，请先结束原有后台作业，再发送新消息。".into());
+            }
             if active.model != model || active.project != project || active.policy != policy {
                 return Err("模型或工作区已更改。请先结束后台作业，再按新设置发送消息。".into());
             }
@@ -1966,6 +2061,7 @@ impl HarnessDesktop {
                 profile,
                 root,
                 project,
+                execution_directory: None,
                 paths,
                 plugins,
                 model,
@@ -3541,6 +3637,7 @@ struct Turn<'a> {
     profile: PathBuf,
     root: PathBuf,
     project: PathBuf,
+    execution_directory: Option<PathBuf>,
     paths: HarnessPaths,
     plugins: Option<PluginSelection>,
     model: String,
@@ -3822,15 +3919,14 @@ async fn run_turn(
         turn.record.lock().await.secretary.reset_live_projection();
         let exists = turn.record.lock().await.root_created;
         let session = json!({"sessionId": sdk_id});
+        let mut directory = None;
         if reused {
             // This Agent is already owned by this connection. SDK resume and
             // tool registrations are one-time operations, not per-turn hooks.
         } else if exists {
             client.request("session/resume", session.clone()).await?;
         } else {
-            client
-                .request("session/working-directory/get", session.clone())
-                .await?;
+            directory = Some(client.request("session/working-directory/get", session.clone()).await?);
         }
         log::info!(target: "lolicode::harness_prepare", "stage=session_open elapsed_ms={}", preparing_since.elapsed().as_millis());
         if let Some(context) = context.filter(|text| !reused && !text.trim().is_empty()) {
@@ -3849,14 +3945,27 @@ async fn run_turn(
         if let Some(receipt) = &receipt {
             migration.commit(receipt)?;
         }
-        let workspace = json!({"policy":turn.policy,"skills":turn.skills,"memory":memory});
         if !reused {
+            let workspace = json!({
+                "policy": turn.policy, "skills": turn.skills, "memory": memory,
+                "restoreLegacyDirectory": exists && turn.remote_tools.is_none(),
+            });
             client
                 .request(
                     "lolicode/session/configure-workspace",
                     json!({"sessionId": sdk_id, "workspace": workspace}),
                 )
                 .await?;
+        }
+        // Read after admission, including on reused sessions. Never infer a local
+        // delivery path from historical model-selected directories.
+        if turn.remote_tools.is_none() {
+            let current = match directory {
+                Some(value) => value,
+                None => client.request("session/working-directory/get", session.clone()).await?,
+            };
+            turn.execution_directory = current["cwd"].as_str()
+                .and_then(|cwd| authorized_directory(&turn.project, Path::new(cwd)));
         }
         if turn
             .record
@@ -4292,7 +4401,9 @@ async fn publish_web_preview(turn: &Turn<'_>) {
         let receipt = saved.snapshot.preview.clone();
         let working_directory = receipt.as_ref().and_then(|receipt| {
             if receipt.session_id == turn.id {
-                Some(turn.project.clone())
+                turn.execution_directory
+                    .as_deref()
+                    .and_then(|cwd| authorized_directory(&turn.project, cwd))
             } else {
                 saved.secretary.child_execution_root(&receipt.session_id)
             }
@@ -5259,8 +5370,18 @@ async fn apply_event(
                         }
                     }
                 }
-                checkpoint |= notification["method"] == "subagent.finished";
-                checkpoint |= notification["method"] == "lolicode/secretary.report";
+                checkpoint |= matches!(
+                    notification["method"].as_str(),
+                    Some(
+                        "subagent.finished"
+                            | "lolicode/secretary.report"
+                            | "lolicode/subagent.directory"
+                    )
+                ) || (notification["method"] == "session.event"
+                    && matches!(
+                        notification["params"]["event"]["type"].as_str(),
+                        Some("workspace-root/change" | "working-directory/change")
+                    ));
                 if notification["method"] == "subagent.started" {
                     if let Some(child) = notification["params"]["childSessionId"].as_str() {
                         let public = format!("lc:{child}");
@@ -5307,7 +5428,7 @@ async fn apply_event(
                     if source == sdk_id {
                         Some(PreviewSource {
                             session_id: turn.id.into(),
-                            working_directory: turn.project.clone(),
+                            working_directory: turn.execution_directory.clone()?,
                         })
                     } else {
                         secretary.preview_source(source)
@@ -5867,6 +5988,7 @@ mod native_message_alias_tests {
         let context = |stored_aliases| VerifiedSessionRead {
             owner_id: owner.clone(),
             owner_root: directory.path().to_owned(),
+            owner_project: String::new(),
             sdk_id: owner.trim_start_matches("lc:").to_owned(),
             child: None,
             controls: None,

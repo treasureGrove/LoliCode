@@ -27,11 +27,16 @@ const pdfMocks = vi.hoisted(() => ({
   destroy: vi.fn(),
   cleanup: vi.fn(),
   cancel: vi.fn(),
+  renderText: vi.fn(),
+  cancelText: vi.fn(),
   options: { workerSrc: "" },
 }));
 vi.mock("pdfjs-dist", () => ({
   getDocument: pdfMocks.getDocument,
   GlobalWorkerOptions: pdfMocks.options,
+  TextLayer: function () {
+    return { render: pdfMocks.renderText, cancel: pdfMocks.cancelText };
+  },
 }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({
   default: "/local/pdf.worker.mjs",
@@ -104,6 +109,8 @@ beforeEach(() => {
   pdfMocks.destroy.mockReset().mockResolvedValue(undefined);
   pdfMocks.cleanup.mockReset();
   pdfMocks.cancel.mockReset();
+  pdfMocks.renderText.mockReset().mockResolvedValue(undefined);
+  pdfMocks.cancelText.mockReset();
   pdfMocks.render.mockReset().mockImplementation(() => ({
     promise: Promise.resolve(),
     cancel: pdfMocks.cancel,
@@ -114,6 +121,7 @@ beforeEach(() => {
       height: 800 * scale,
     }),
     render: pdfMocks.render,
+    streamTextContent: () => new ReadableStream(),
     cleanup: pdfMocks.cleanup,
   });
   pdfMocks.getDocument.mockReset().mockImplementation(() => ({
@@ -124,6 +132,20 @@ beforeEach(() => {
 });
 
 describe("Office document viewer", () => {
+  it("previews a local document outside the workspace without reporting its selection", async () => {
+    const path = "D:/external/report.docx";
+    vi.mocked(agentDocumentsApi.open).mockResolvedValue({
+      ...document(),
+      path,
+      localOnly: true,
+    });
+    viewer(path);
+    expect(await screen.findByText("First paragraph")).toBeVisible();
+    expect(screen.getByText("本地预览")).toBeVisible();
+    expect(agentDocumentsApi.open).toHaveBeenCalledWith("lc:session", path);
+    expect(agentDocumentsApi.report).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["draft#2.docx", "draft#2.docx", ""],
     ["draft.pdf#2.docx", "draft.pdf#2.docx", ""],
@@ -594,6 +616,7 @@ describe("Office document viewer", () => {
     await waitFor(() => expect(pdfMocks.render).toHaveBeenCalled());
     const canvas = await screen.findByLabelText("PDF 第 2 页");
     await waitFor(() => expect(canvas).toBeVisible());
+    await waitFor(() => expect(pdfMocks.renderText).toHaveBeenCalled());
     expect(pdfMocks.getPage).toHaveBeenLastCalledWith(2);
     expect(pdfMocks.getDocument).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -652,6 +675,31 @@ describe("Office document viewer", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("PDF 第 1 页")).toBeVisible(),
     );
+  });
+
+  it("keeps a continuous PDF page list in the sidebar and follows scrolling", async () => {
+    vi.mocked(agentDocumentsApi.open).mockResolvedValue(
+      document("pdf", [section("page:1", "First PDF page"), section("page:2", "Second PDF page")]),
+    );
+    const original = Object.getOwnPropertyDescriptor(window.document, "elementFromPoint");
+    try {
+      const { container } = render(<AgentDocumentViewer sessionId="lc:session" path="report.pdf" embedded />);
+      expect(await screen.findByLabelText("PDF 第 1 页")).toBeVisible();
+      const second = container.querySelector('[data-pdf-page="2"]')!;
+      expect(second).toBeVisible();
+      expect(pdfMocks.getPage).not.toHaveBeenCalledWith(2);
+      Object.defineProperty(window.document, "elementFromPoint", {
+        configurable: true,
+        value: () => second,
+      });
+      fireEvent.scroll(screen.getByLabelText("PDF 页面"));
+      await waitFor(() => expect(screen.getByLabelText("PDF 第 2 页")).toBeVisible());
+      expect(screen.getByRole("combobox", { name: "页码" })).toHaveValue("1");
+      expect(agentDocumentsApi.pdf).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) Object.defineProperty(window.document, "elementFromPoint", original);
+      else Reflect.deleteProperty(window.document, "elementFromPoint");
+    }
   });
 
   it("zooms the actual PDF viewport without reloading document bytes", async () => {

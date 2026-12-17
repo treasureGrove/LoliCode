@@ -28,12 +28,30 @@ pub fn emit() {
     let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let root = manifest.parent().expect("repository root");
     let mut files = BTreeSet::from([
+        ".node-version".into(),
+        "src/features/agent/agentRunErrors.json".into(),
         "src-tauri/build.rs".into(),
         "src-tauri/native_contract.rs".into(),
         "src-tauri/Cargo.toml".into(),
         "src-tauri/Cargo.lock".into(),
         "crates/lolicode-agent/Cargo.toml".into(),
     ]);
+    let runtime = "packages/lolicode-harness-runtime";
+    for entry in fs::read_dir(root.join(runtime)).expect("read Harness contract inputs") {
+        let entry = entry.expect("read Harness adapter");
+        let name = entry.file_name().into_string().expect("UTF-8 Harness path");
+        if matches!(name.as_str(), "package.json" | "package-lock.json")
+            || [".mjs", ".yml", ".yaml"]
+                .iter()
+                .any(|ext| name.ends_with(ext))
+        {
+            assert!(
+                entry.file_type().unwrap().is_file(),
+                "invalid Harness contract input"
+            );
+            files.insert(format!("{runtime}/{name}"));
+        }
+    }
     collect(root, "src-tauri/src", "rs", &mut files);
     collect(root, "src-tauri/capabilities", "json", &mut files);
     collect(root, "crates/lolicode-agent/src", "rs", &mut files);

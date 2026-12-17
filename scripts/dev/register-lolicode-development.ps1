@@ -188,7 +188,8 @@ foreach ($taskRelativeFile in @($taskManifest.files) + @('development-build.json
     $taskVerifyHash = $taskRelativeFile -match '\.(exe|dll|node|ps1)$' -or
         $taskRelativeFile -match '(^|[\\/])[^\\/]+\.mjs$' -and $taskRelativeFile -notmatch 'node_modules' -or
         $taskRelativeFile -match '(^|[\\/])(development-build|runtime-manifest)\.json$' -or
-        $taskRelativeFile -match 'node_modules[\\/]@deepseek-ai[\\/]dsh[\\/](lib[\\/]bin\.js|package\.json)$'
+        $taskRelativeFile -match 'node_modules[\\/]@deepseek-ai[\\/]dsh[\\/](lib[\\/]bin\.js|package\.json)$' -or
+        $taskRelativeFile -match 'node_modules[\\/]@deepseek-ai[\\/]dsh-deepseek-chat-import[\\/](lib[\\/]index\.js|package\.json)$'
     if (Copy-DevelopmentFile $taskSourceFile $taskDestinationFile $taskVerifyHash) { $taskCopiedFiles++ }
 }
 Remove-EmptyDevelopmentRuntimeDirectories $taskInstallDirectory

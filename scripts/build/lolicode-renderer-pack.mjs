@@ -56,8 +56,10 @@ export function officialRendererURL(raw) {
 }
 export async function nativeContractFiles(repository) {
   const files = new Set([
+    ".node-version",
     "src-tauri/build.rs",
     "src-tauri/native_contract.rs",
+    "src/features/agent/agentRunErrors.json",
     "src-tauri/Cargo.toml",
     "src-tauri/Cargo.lock",
     "crates/lolicode-agent/Cargo.toml",
@@ -71,6 +73,15 @@ export async function nativeContractFiles(repository) {
       if (e.isDirectory()) await collect(name, extension);
       else if (e.name.endsWith("." + extension)) files.add(name);
     }
+  }
+  // These adapters ship inside the native app, outside a renderer update.
+  const runtime = "packages/lolicode-harness-runtime";
+  for (const entry of await readdir(path.join(repository, runtime), {
+    withFileTypes: true,
+  })) {
+    if (!/\.(mjs|ya?ml)$|^package(-lock)?\.json$/.test(entry.name)) continue;
+    if (!entry.isFile()) throw Error("Invalid Harness contract input");
+    files.add(runtime + "/" + entry.name);
   }
   await collect("src-tauri/src", "rs");
   await collect("src-tauri/capabilities", "json");

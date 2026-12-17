@@ -583,6 +583,12 @@ export interface AgentHarnessPluginCatalog {
     description: string;
     version: string;
     enabled: boolean;
+    mcpConfig?: {
+      mcpServers: Record<
+        string,
+        { command: string; args: string[]; env: Record<string, string> }
+      >;
+    };
   }[];
   pendingReload: boolean;
 }

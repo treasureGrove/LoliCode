@@ -668,7 +668,6 @@
       "downloadProgress": "Update download"
     },
     "manualUpdateOnly": "Test build · manual updates",
-    "forkAttribution": "Based on CC Switch · MIT · Jason Young",
     "title": "Settings",
     "general": {
       "checkAppUpdates": "Check for LoliCode updates on startup",
