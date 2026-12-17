@@ -1,6 +1,9 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "i18next";
 import { AppDataRecovery } from "@/components/AppDataRecovery";
+import en from "@/i18n/locales/en.json";
+import ja from "@/i18n/locales/ja.json";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -86,5 +89,64 @@ describe("data directory recovery", () => {
     );
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(mocks.relaunch).not.toHaveBeenCalled();
+  });
+
+  describe("localization", () => {
+    afterEach(async () => {
+      i18n.removeResourceBundle("en", "translation");
+      i18n.removeResourceBundle("ja", "translation");
+      i18n.addResourceBundle("en", "translation", {}, true, true);
+      await i18n.changeLanguage("zh");
+    });
+
+    it("renders localized copy, dialog title, and inline code tokens in English and Japanese", async () => {
+      i18n.addResourceBundle("en", "translation", en, true, true);
+      i18n.addResourceBundle("ja", "translation", ja, true, true);
+      mocks.open.mockResolvedValue(null);
+
+      await i18n.changeLanguage("en");
+      const { rerender } = render(
+        <AppDataRecovery
+          path="app_paths.json"
+          error="invalid config"
+          invalidConfiguration
+        />,
+      );
+      expect(
+        screen.getByRole("heading", {
+          name: en.appDataRecovery.titleInvalidConfig,
+        }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("lolicode.db").tagName).toBe("CODE");
+      expect(screen.getByText("config.json").tagName).toBe("CODE");
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: en.appDataRecovery.chooseAndRestart,
+        }),
+      );
+      await waitFor(() =>
+        expect(mocks.open).toHaveBeenCalledWith(
+          expect.objectContaining({ title: en.appDataRecovery.dialogTitle }),
+        ),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", {
+            name: en.appDataRecovery.chooseAndRestart,
+          }),
+        ).toBeEnabled(),
+      );
+
+      await act(async () => {
+        await i18n.changeLanguage("ja");
+      });
+      rerender(<AppDataRecovery path="D:/missing" error="missing" />);
+      expect(
+        screen.getByRole("heading", { name: ja.appDataRecovery.titleMissingDir }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: ja.appDataRecovery.exit }),
+      ).toBeInTheDocument();
+    });
   });
 });

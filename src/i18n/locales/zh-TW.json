@@ -2899,6 +2899,19 @@
     "openConfigDir": "開啟設定目錄",
     "quit": "結束"
   },
+  "appDataRecovery": {
+    "dialogTitle": "選擇原 LoliCode 資料目錄",
+    "titleInvalidConfig": "無法讀取資料目錄設定",
+    "titleMissingDir": "找不到原本的資料目錄",
+    "descriptionInvalidConfig": "LoliCode 無法確認上次使用的資料目錄，因此暫停啟動，避免建立一份空資料庫讓專案、管道和 API Key 看起來遺失。本次啟動沒有清除舊資料。",
+    "descriptionMissingDir": "LoliCode 偵測到上次使用的資料目錄目前無法使用，因此暫停啟動，避免建立一份空資料庫讓專案、管道和 API Key 看起來遺失。本次啟動沒有清除舊資料。",
+    "pathLabelInvalidConfig": "需要復原的路徑設定檔",
+    "pathLabelMissingDir": "上次使用的位置",
+    "reconnectHint": "如果資料碟或同步目錄暫時未連線，請先連線後重啟。也可以選擇包含 {{dbFile}}、舊版資料庫或 {{configFile}} 的原資料目錄。",
+    "backupNotice": "選擇後會先備份目前的路徑設定檔，再儲存原資料目錄。專案、管道和 Key 不會被遷移或清空。",
+    "chooseAndRestart": "選擇原資料目錄並重啟",
+    "exit": "結束"
+  },
   "errors": {
     "usage_query_failed": "用量查詢失敗",
     "configLoadFailedTitle": "設定載入失敗",

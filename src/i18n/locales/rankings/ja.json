@@ -65,5 +65,39 @@
     "online": "サーバーの日次データ"
   },
   "sourceAvailability": "今回は {{total}} ソース中 {{available}} 件に検証可能な結果があります。欠損値はスコアに含みません。",
-  "missingSourceResult": "検証可能な結果は未取得"
+  "missingSourceResult": "検証可能な結果は未取得",
+  "sectionsLabel": "ランキング分類",
+  "sections": {
+    "overview": "概要",
+    "strength": "総合性能",
+    "value": "コスパ",
+    "ability": "能力"
+  },
+  "comingSoon": "近日公開",
+  "value": {
+    "title": "コスパ",
+    "subtitle": "モデルの品質と相対コストを比較",
+    "chartTitle": "品質とコスト",
+    "chartSummary": "取得日 {{date}} · {{count}} 件の複数ソース掲載モデル · 左上ほど高コスパ",
+    "chartAriaLabel": "モデルの品質とコストの散布図",
+    "qualityPercentile": "品質パーセンタイル",
+    "costPercentile": "コストパーセンタイル",
+    "costAxisTitle": "コストパーセンタイル · 低いほど安価",
+    "pointLabel": "{{name}}、コスト {{cost}}、品質 {{quality}}",
+    "legend": "破線はコスパ最前線を接続 · 同一提供元の通常点は同色 · 淡い領域はコスト 50 未満・品質 50 超",
+    "frontierTitle": "コスパ最前線",
+    "modelDataLabel": "モデルデータ",
+    "modelSummary": "品質 {{quality}} · コスト {{cost}} · {{total}} ソース中 {{coverage}} 件に掲載",
+    "measurementSummary": "{{configuration}} · 元のスコア {{score}} · ${{cost}}",
+    "noData": "このソースのデータなし",
+    "sourceCost": {
+      "aa": "加重タスクあたりコスト",
+      "livebench": "成功タスクあたりコスト",
+      "arena": "タスクあたりコスト中央値（公開フロンティア表）"
+    },
+    "methodologyTitle": "計算方法",
+    "methodologyOverview": "モデルと提供元ごとに統合し、各ソースのスコアとコストが対になる元の評価設定を保持します。各ソースでスコアとコストを個別に順位付けし、最小値を 0、最大値を 100 に換算します（同点は平均順位）。掲載対象は 2 ソース以上あるモデルとし、両軸とも利用可能なソースの等重み平均を用います。ハイライトされた最前線モデルは、コストが同等以下かつ品質が同等以上（うち少なくとも一方が厳密に優位）の他モデルに支配されていません。",
+    "methodologyNotes": "コストパーセンタイル 0 は対象モデル内で最も安価な位置を示します。AA はウェブページ付属のモデル標本、LiveBench は 2026-11-06 のスコア・コスト表、Arena は公開済みの Text フロンティアモデルとセント単位表示のコストを使用しているため同値が生じる場合があります。各ソースのタスク内容や推論レベルは異なることがあり、本ページは取得時点のスナップショットを表示しています。",
+    "openSourceFailed": "ソースページを開けませんでした"
+  }
 }

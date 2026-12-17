@@ -2898,6 +2898,19 @@
     "openConfigDir": "設定フォルダを開く",
     "quit": "終了"
   },
+  "appDataRecovery": {
+    "dialogTitle": "元の LoliCode データディレクトリを選択",
+    "titleInvalidConfig": "データディレクトリの設定を読み込めません",
+    "titleMissingDir": "元のデータディレクトリが見つかりません",
+    "descriptionInvalidConfig": "LoliCode は前回使用したデータディレクトリを確認できなかったため、空のデータベースが作成されてプロジェクト・チャネル・API Key が失われたように見えるのを防ぐため起動を一時停止しました。今回の起動で既存データは削除されていません。",
+    "descriptionMissingDir": "LoliCode は前回使用したデータディレクトリが現在利用できないことを検出したため、空のデータベースが作成されてプロジェクト・チャネル・API Key が失われたように見えるのを防ぐため起動を一時停止しました。今回の起動で既存データは削除されていません。",
+    "pathLabelInvalidConfig": "復旧が必要なパス設定ファイル",
+    "pathLabelMissingDir": "前回使用した場所",
+    "reconnectHint": "データドライブや同期フォルダが一時的に未接続の場合は、接続してから再起動してください。{{dbFile}}、旧バージョンのデータベース、または {{configFile}} を含む元のデータディレクトリを選択することもできます。",
+    "backupNotice": "選択すると、現在のパス設定ファイルをバックアップしてから元のデータディレクトリを保存します。プロジェクト・チャネル・API Key が移動されたり消去されたりすることはありません。",
+    "chooseAndRestart": "元のデータディレクトリを選択して再起動",
+    "exit": "終了"
+  },
   "errors": {
     "usage_query_failed": "利用状況の取得に失敗しました",
     "configLoadFailedTitle": "設定の読み込みに失敗しました",

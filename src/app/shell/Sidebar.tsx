@@ -98,7 +98,7 @@ interface SidebarProps {
 /** The same navigation surrounds the workspace tree and other application pages. */
 export function Sidebar(props: SidebarProps) {
   const layoutId = useId();
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(["translation", "rankings"]);
   const chinese = (i18n?.resolvedLanguage ?? i18n?.language ?? "").startsWith("zh");
   const status = useSidebarStatus();
   const { hasUpdate } = useUpdate();
@@ -186,14 +186,20 @@ export function Sidebar(props: SidebarProps) {
               props.onSelectRankingsSection && (
               <nav
                 className="lolicode-sidebar-rankings"
-                aria-label={chinese ? "榜单分类" : "Ranking sections"}
+                aria-label={t(
+                  "rankings:sectionsLabel",
+                  chinese ? "榜单分类" : "Ranking sections",
+                )}
               >
                 {RANKING_ITEMS.map(({ section, icon, label }) => (
                   <NavItem
                     key={section}
                     selected={props.rankingsSection === section}
                     icon={icon}
-                    label={label[chinese ? 0 : 1]}
+                    label={t(
+                      `rankings:sections.${section}`,
+                      label[chinese ? 0 : 1],
+                    )}
                     onClick={() => props.onSelectRankingsSection?.(section)}
                   />
                 ))}

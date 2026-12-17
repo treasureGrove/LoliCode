@@ -65,5 +65,39 @@
     "online": "Daily server snapshot"
   },
   "sourceAvailability": "Verified results are available from {{available}}/{{total}} sources. Missing results do not contribute to scores.",
-  "missingSourceResult": "No verified result available"
+  "missingSourceResult": "No verified result available",
+  "sectionsLabel": "Ranking sections",
+  "sections": {
+    "overview": "Overview",
+    "strength": "Overall strength",
+    "value": "Value",
+    "ability": "Capabilities"
+  },
+  "comingSoon": "Coming soon",
+  "value": {
+    "title": "Value",
+    "subtitle": "Compare model quality against relative cost",
+    "chartTitle": "Quality vs. Cost",
+    "chartSummary": "Collected on {{date}} · {{count}} multi-source models · Closer to top-left is better",
+    "chartAriaLabel": "Scatter plot of model quality versus cost",
+    "qualityPercentile": "Quality percentile",
+    "costPercentile": "Cost percentile",
+    "costAxisTitle": "Cost percentile · Lower is cheaper",
+    "pointLabel": "{{name}}, cost {{cost}}, quality {{quality}}",
+    "legend": "Dashed line connects the value frontier · Same provider shares color · Shaded region marks cost < 50 and quality > 50",
+    "frontierTitle": "Value frontier",
+    "modelDataLabel": "Model data",
+    "modelSummary": "Quality {{quality}} · Cost {{cost}} · Covered by {{coverage}}/{{total}} sources",
+    "measurementSummary": "{{configuration}} · Raw score {{score}} · ${{cost}}",
+    "noData": "No data from this source",
+    "sourceCost": {
+      "aa": "Weighted cost per task",
+      "livebench": "Cost per successful task",
+      "arena": "Median cost per task (public frontier table)"
+    },
+    "methodologyTitle": "Methodology",
+    "methodologyOverview": "Models are merged by model and provider while keeping each source's paired score and cost configuration. Each source independently ranks scores and costs from 0 (lowest) to 100 (highest), using average ranks for ties. Models require at least two sources, and both axes use the equal-weight average across available sources. Highlighted frontier points are not dominated by any model with equal-or-lower cost and equal-or-higher quality (strictly better on at least one axis).",
+    "methodologyNotes": "A cost percentile of 0 represents the lowest cost in the cohort. Artificial Analysis uses the model sample bundled with its webpage, LiveBench uses its 2026-11-06 score and cost tables, and Arena uses published Text frontier models with costs rounded to cents (which may tie). Task sets and reasoning tiers can differ across sources. This page displays a collected snapshot.",
+    "openSourceFailed": "Could not open the source page"
+  }
 }

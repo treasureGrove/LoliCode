@@ -36,12 +36,21 @@ export function DiscoveryPage({
   kind: DiscoveryKind;
   rankingsSection?: RankingsSection;
 }) {
+  const { t } = useTranslation("rankings");
   if (kind !== "rankings") return <FreeAiDirectoryPage />;
   switch (rankingsSection) {
     case "overview":
-      return <RankingComingSoon title="总览" />;
+      return (
+        <RankingComingSoon
+          title={t("sections.overview", { defaultValue: "总览" })}
+        />
+      );
     case "ability":
-      return <RankingComingSoon title="能力" />;
+      return (
+        <RankingComingSoon
+          title={t("sections.ability", { defaultValue: "能力" })}
+        />
+      );
     case "value":
       return <RankingValuePage />;
     case "strength":

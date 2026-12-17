@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { TrendingUp } from "lucide-react";
 import { AppPageHeader } from "@/app/shell/AppPageHeader";
 import { settingsApi } from "@/lib/api/settings";
@@ -41,6 +42,7 @@ const sourceEntries = Object.entries(valueSources) as [
 ][];
 
 export function RankingValuePage() {
+  const { t } = useTranslation("rankings");
   const [selectedId, setSelectedId] = useState(frontier[0]?.id);
   const tooltipId = useId();
   const [hovered, setHovered] = useState<{
@@ -73,12 +75,13 @@ export function RankingValuePage() {
     });
   }
   const selected = points.find((point) => point.id === selectedId);
+  const methodologyTitle = t("value.methodologyTitle", "计算方法");
 
   return (
     <>
       <AppPageHeader
-        title="性价比"
-        subtitle="比较模型质量与相对成本"
+        title={t("value.title", "性价比")}
+        subtitle={t("value.subtitle", "比较模型质量与相对成本")}
         icon={<TrendingUp size={20} />}
       />
       <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
@@ -87,13 +90,24 @@ export function RankingValuePage() {
             className="lc-value-card"
             aria-labelledby="value-chart-title"
           >
-            <h2 id="value-chart-title">质量与成本</h2>
+            <h2 id="value-chart-title">
+              {t("value.chartTitle", "质量与成本")}
+            </h2>
             <p className="text-sm text-fg-3">
-              采集于 {valueSnapshot.collectedAt} · {points.length} 个跨来源模型
-              · 越靠左上越有优势
+              {t("value.chartSummary", {
+                date: valueSnapshot.collectedAt,
+                count: points.length,
+                defaultValue:
+                  "采集于 {{date}} · {{count}} 个跨来源模型 · 越靠左上越有优势",
+              })}
             </p>
-            <div className="lc-value-chart" aria-label="模型质量与成本散点图">
-              <span className="lc-value-y-title">质量百分位</span>
+            <div
+              className="lc-value-chart"
+              aria-label={t("value.chartAriaLabel", "模型质量与成本散点图")}
+            >
+              <span className="lc-value-y-title">
+                {t("value.qualityPercentile", "质量百分位")}
+              </span>
               <div className="lc-value-plot">
                 <div className="lc-value-favorable-region" aria-hidden="true" />
                 <svg
@@ -134,7 +148,13 @@ export function RankingValuePage() {
                       className="lc-value-point"
                       data-frontier={point.frontier}
                       aria-pressed={point.id === selectedId}
-                      aria-label={`${point.name}，成本 ${point.cost.toFixed(1)}，质量 ${point.quality.toFixed(1)}`}
+                      aria-label={t("value.pointLabel", {
+                        name: point.name,
+                        cost: point.cost.toFixed(1),
+                        quality: point.quality.toFixed(1),
+                        defaultValue:
+                          "{{name}}，成本 {{cost}}，质量 {{quality}}",
+                      })}
                       aria-describedby={
                         hovered?.id === point.id ? tooltipId : undefined
                       }
@@ -160,13 +180,19 @@ export function RankingValuePage() {
                     />
                   ))}
               </div>
-              <div className="lc-value-x-title">成本百分位 · 越低越便宜</div>
+              <div className="lc-value-x-title">
+                {t("value.costAxisTitle", "成本百分位 · 越低越便宜")}
+              </div>
             </div>
             <p className="mb-3 text-xs text-fg-3">
-              虚线连接性价比前沿 · 同厂商普通点同色 · 浅色区域为成本低于
-              50、质量高于 50
+              {t(
+                "value.legend",
+                "虚线连接性价比前沿 · 同厂商普通点同色 · 浅色区域为成本低于 50、质量高于 50",
+              )}
             </p>
-            <h3 className="mb-2 text-sm font-semibold">性价比前沿</h3>
+            <h3 className="mb-2 text-sm font-semibold">
+              {t("value.frontierTitle", "性价比前沿")}
+            </h3>
             <div className="flex flex-wrap gap-2">
               {frontier.map((point) => (
                 <button
@@ -184,13 +210,19 @@ export function RankingValuePage() {
           {selected && (
             <section
               className="lc-value-card"
-              aria-label="模型数据"
+              aria-label={t("value.modelDataLabel", "模型数据")}
               aria-live="polite"
             >
               <h2>{selected.name}</h2>
               <p className="text-sm text-fg-3">
-                质量 {selected.quality.toFixed(1)} · 成本{" "}
-                {selected.cost.toFixed(1)} · 覆盖 {selected.coverage}/3 个来源
+                {t("value.modelSummary", {
+                  quality: selected.quality.toFixed(1),
+                  cost: selected.cost.toFixed(1),
+                  coverage: selected.coverage,
+                  total: sourceEntries.length,
+                  defaultValue:
+                    "质量 {{quality}} · 成本 {{cost}} · 覆盖 {{coverage}}/{{total}} 个来源",
+                })}
               </p>
               <dl className="lc-value-measurements">
                 {sourceEntries.map(([id, source]) => {
@@ -201,15 +233,21 @@ export function RankingValuePage() {
                       <dd>
                         {row ? (
                           <>
-                            {row.configuration} · 原始分 {row.score} · $
-                            {id === "arena"
-                              ? row.cost.toFixed(2)
-                              : row.cost.toPrecision(3)}
+                            {t("value.measurementSummary", {
+                              configuration: row.configuration,
+                              score: row.score,
+                              cost:
+                                id === "arena"
+                                  ? row.cost.toFixed(2)
+                                  : row.cost.toPrecision(3),
+                              defaultValue:
+                                "{{configuration}} · 原始分 {{score}} · ${{cost}}",
+                            })}
                             <br />
-                            {source.cost}
+                            {t(`value.sourceCost.${id}`, source.cost)}
                           </>
                         ) : (
-                          "暂无这组数据"
+                          t("value.noData", "暂无这组数据")
                         )}
                       </dd>
                     </div>
@@ -218,18 +256,19 @@ export function RankingValuePage() {
               </dl>
             </section>
           )}
-          <section className="lc-value-card" aria-label="计算方法">
-            <h2>计算方法</h2>
+          <section className="lc-value-card" aria-label={methodologyTitle}>
+            <h2>{methodologyTitle}</h2>
             <p className="text-sm leading-relaxed text-fg-2">
-              按模型和厂商合并，保留各来源成绩与成本配对的原始配置。每个来源先对成绩、成本分别排名，最低换算为
-              0、最高换算为
-              100，并列取平均名次。模型至少有两个来源，两个坐标分别取可用来源的等权平均。高亮点没有被成本更低或相同且质量更高或相同的模型支配，比较时至少一项需严格更优。
+              {t(
+                "value.methodologyOverview",
+                "按模型和厂商合并，保留各来源成绩与成本配对的原始配置。每个来源先对成绩、成本分别排名，最低换算为 0、最高换算为 100，并列取平均名次。模型至少有两个来源，两个坐标分别取可用来源的等权平均。高亮点没有被成本更低或相同且质量更高或相同的模型支配，比较时至少一项需严格更优。",
+              )}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-fg-2">
-              成本百分位为 0 表示样本中的最低成本位置。AA
-              采用网页随附的模型样本，LiveBench 采用 2026-11-06
-              成绩及成本表，Arena 采用已公开的 Text
-              前沿模型和按美分显示的成本，可能并列。各来源任务和推理档位可能不同。页面使用采集快照。
+              {t(
+                "value.methodologyNotes",
+                "成本百分位为 0 表示样本中的最低成本位置。AA 采用网页随附的模型样本，LiveBench 采用 2026-11-06 成绩及成本表，Arena 采用已公开的 Text 前沿模型和按美分显示的成本，可能并列。各来源任务和推理档位可能不同。页面使用采集快照。",
+              )}
             </p>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
               {sourceEntries.map(([id, source]) => (
@@ -240,7 +279,11 @@ export function RankingValuePage() {
                   onClick={() =>
                     void settingsApi
                       .openExternal(source.url)
-                      .catch(() => toast.error("无法打开来源页面"))
+                      .catch(() =>
+                        toast.error(
+                          t("value.openSourceFailed", "无法打开来源页面"),
+                        ),
+                      )
                   }
                 >
                   {source.name}
@@ -264,11 +307,11 @@ export function RankingValuePage() {
             </div>
             <dl className="rankings-chart-tooltip-sources">
               <div>
-                <dt>成本百分位</dt>
+                <dt>{t("value.costPercentile", "成本百分位")}</dt>
                 <dd>{hoveredPoint.cost.toFixed(1)} / 100</dd>
               </div>
               <div>
-                <dt>质量百分位</dt>
+                <dt>{t("value.qualityPercentile", "质量百分位")}</dt>
                 <dd>{hoveredPoint.quality.toFixed(1)} / 100</dd>
               </div>
             </dl>
@@ -280,6 +323,7 @@ export function RankingValuePage() {
 }
 
 export function RankingComingSoon({ title }: { title: string }) {
+  const { t } = useTranslation("rankings");
   return (
     <>
       <AppPageHeader title={title} />
@@ -287,7 +331,7 @@ export function RankingComingSoon({ title }: { title: string }) {
         id="main-content"
         className="grid min-h-0 flex-1 place-items-center text-fg-3"
       >
-        敬请期待
+        {t("comingSoon", "敬请期待")}
       </main>
     </>
   );

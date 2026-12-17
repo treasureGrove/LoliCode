@@ -18,6 +18,8 @@ import {
 import { settingsApi } from "@/lib/api/settings";
 import { toast } from "@/lib/toast";
 import zh from "@/i18n/locales/rankings/zh.json";
+import en from "@/i18n/locales/rankings/en.json";
+import ja from "@/i18n/locales/rankings/ja.json";
 import { RANKINGS_CACHE_KEY } from "@/lib/query/aiRankings";
 
 vi.mock("@/lib/api/settings", () => ({
@@ -370,5 +372,52 @@ describe("single composite AI ranking chart", () => {
     expect(
       screen.getByRole("group", { name: zh.chartTitle }),
     ).toBeInTheDocument();
+  });
+
+  it("localizes value and coming-soon ranking sections across languages", async () => {
+    const user = userEvent.setup();
+    i18n.addResourceBundle("en", "rankings", en, true, true);
+    i18n.addResourceBundle("ja", "rankings", ja, true, true);
+
+    await i18n.changeLanguage("en");
+    const { rerender } = render(
+      <DiscoveryPage kind="rankings" rankingsSection="value" />,
+    );
+    expect(
+      screen.getByRole("heading", { name: en.value.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: en.value.chartTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: en.value.frontierTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: en.value.methodologyTitle }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(en.value.costAxisTitle)).toBeInTheDocument();
+
+    vi.mocked(settingsApi.openExternal).mockRejectedValueOnce(
+      new Error("unavailable"),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Artificial Analysis" }),
+    );
+    expect(toast.error).toHaveBeenCalledWith(en.value.openSourceFailed);
+
+    rerender(<DiscoveryPage kind="rankings" rankingsSection="overview" />);
+    expect(
+      screen.getByRole("heading", { name: en.sections.overview }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(en.comingSoon)).toBeInTheDocument();
+
+    await act(async () => {
+      await i18n.changeLanguage("ja");
+    });
+    rerender(<DiscoveryPage kind="rankings" rankingsSection="ability" />);
+    expect(
+      screen.getByRole("heading", { name: ja.sections.ability }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(ja.comingSoon)).toBeInTheDocument();
   });
 });

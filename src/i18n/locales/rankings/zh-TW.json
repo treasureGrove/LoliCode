@@ -65,5 +65,39 @@
     "online": "伺服器每日快照"
   },
   "sourceAvailability": "本次 {{available}}/{{total}} 來源有可核驗成績，缺失項不參與計分。",
-  "missingSourceResult": "暫無可核驗成績"
+  "missingSourceResult": "暫無可核驗成績",
+  "sectionsLabel": "榜單分類",
+  "sections": {
+    "overview": "總覽",
+    "strength": "綜合實力",
+    "value": "性價比",
+    "ability": "能力"
+  },
+  "comingSoon": "敬請期待",
+  "value": {
+    "title": "性價比",
+    "subtitle": "比較模型品質與相對成本",
+    "chartTitle": "品質與成本",
+    "chartSummary": "採集於 {{date}} · {{count}} 個跨來源模型 · 越靠左上越有優勢",
+    "chartAriaLabel": "模型品質與成本散點圖",
+    "qualityPercentile": "品質百分位",
+    "costPercentile": "成本百分位",
+    "costAxisTitle": "成本百分位 · 越低越便宜",
+    "pointLabel": "{{name}}，成本 {{cost}}，品質 {{quality}}",
+    "legend": "虛線連接性價比前沿 · 同廠商普通點同色 · 淺色區域為成本低於 50、品質高於 50",
+    "frontierTitle": "性價比前沿",
+    "modelDataLabel": "模型資料",
+    "modelSummary": "品質 {{quality}} · 成本 {{cost}} · 涵蓋 {{coverage}}/{{total}} 個來源",
+    "measurementSummary": "{{configuration}} · 原始分數 {{score}} · ${{cost}}",
+    "noData": "暫無這組資料",
+    "sourceCost": {
+      "aa": "加權每任務成本",
+      "livebench": "每成功任務成本",
+      "arena": "每任務成本中位數（公開前沿表）"
+    },
+    "methodologyTitle": "計算方法",
+    "methodologyOverview": "按模型和廠商合併，保留各來源成績與成本配對的原始設定。每個來源先對成績、成本分別排名，最低換算為 0、最高換算為 100，並列取平均名次。模型至少有兩個來源，兩個座標分別取可用來源的等權平均。高光點沒有被成本更低或相同且品質更高或相同的模型支配，比較時至少一項需嚴格更優。",
+    "methodologyNotes": "成本百分位為 0 表示樣本中的最低成本位置。AA 採用網頁隨附的模型樣本，LiveBench 採用 2026-11-06 成績及成本表，Arena 採用已公開的 Text 前沿模型和按美分顯示的成本，可能並列。各來源任務和推理檔位可能不同。頁面使用採集快照。",
+    "openSourceFailed": "無法開啟來源頁面"
+  }
 }

@@ -2900,6 +2900,19 @@
     "openConfigDir": "打开配置目录",
     "quit": "退出"
   },
+  "appDataRecovery": {
+    "dialogTitle": "选择原 LoliCode 数据目录",
+    "titleInvalidConfig": "无法读取数据目录配置",
+    "titleMissingDir": "找不到原来的数据目录",
+    "descriptionInvalidConfig": "LoliCode 无法确认上次使用的数据目录，因此暂停启动，避免创建一份空数据库让项目、渠道和 API Key 看起来丢失。本次启动没有清除旧数据。",
+    "descriptionMissingDir": "LoliCode 检测到上次使用的数据目录当前不可用，因此暂停启动，避免创建一份空数据库让项目、渠道和 API Key 看起来丢失。本次启动没有清除旧数据。",
+    "pathLabelInvalidConfig": "需要恢复的路径配置文件",
+    "pathLabelMissingDir": "上次使用的位置",
+    "reconnectHint": "如果数据盘或同步目录暂时未连接，请先连接后重启。也可以选择包含 {{dbFile}}、旧版数据库或 {{configFile}} 的原数据目录。",
+    "backupNotice": "选择后会先备份当前路径配置文件，再保存原数据目录。项目、渠道和 Key 不会被迁移或清空。",
+    "chooseAndRestart": "选择原数据目录并重启",
+    "exit": "退出"
+  },
   "errors": {
     "usage_query_failed": "用量查询失败",
     "configLoadFailedTitle": "配置加载失败",

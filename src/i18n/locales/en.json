@@ -2903,6 +2903,19 @@
     "openConfigDir": "Open config folder",
     "quit": "Quit"
   },
+  "appDataRecovery": {
+    "dialogTitle": "Select original LoliCode data directory",
+    "titleInvalidConfig": "Unable to read data directory configuration",
+    "titleMissingDir": "Original data directory not found",
+    "descriptionInvalidConfig": "LoliCode could not verify the data directory used last time, so startup was paused to avoid creating an empty database that makes your projects, channels, and API keys appear missing. No existing data was erased during this launch.",
+    "descriptionMissingDir": "LoliCode detected that the data directory used last time is currently unavailable, so startup was paused to avoid creating an empty database that makes your projects, channels, and API keys appear missing. No existing data was erased during this launch.",
+    "pathLabelInvalidConfig": "Path configuration file to recover",
+    "pathLabelMissingDir": "Last used location",
+    "reconnectHint": "If your data drive or synced folder is temporarily disconnected, reconnect it and restart. You can also select the original data directory containing {{dbFile}}, a legacy database, or {{configFile}}.",
+    "backupNotice": "After selecting, the current path configuration file will be backed up first before saving the original data directory. Your projects, channels, and API keys will not be moved or cleared.",
+    "chooseAndRestart": "Select original data directory & restart",
+    "exit": "Quit"
+  },
   "errors": {
     "usage_query_failed": "Usage query failed",
     "configLoadFailedTitle": "Configuration Load Failed",

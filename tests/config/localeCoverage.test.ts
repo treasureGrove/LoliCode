@@ -3,6 +3,10 @@ import en from "@/i18n/locales/en.json";
 import ja from "@/i18n/locales/ja.json";
 import zhTW from "@/i18n/locales/zh-TW.json";
 import zh from "@/i18n/locales/zh.json";
+import rankingsEn from "@/i18n/locales/rankings/en.json";
+import rankingsJa from "@/i18n/locales/rankings/ja.json";
+import rankingsZhTW from "@/i18n/locales/rankings/zh-TW.json";
+import rankingsZh from "@/i18n/locales/rankings/zh.json";
 
 type TranslationTree = Record<string, unknown>;
 
@@ -46,10 +50,19 @@ const piReference = new Map(
 const piProductReferences = new Map(
   [...reference].filter(([, value]) => /\bPi\b/.test(value)),
 );
+const appDataRecoveryReference = new Map(
+  [...reference].filter(([key]) => key.startsWith("appDataRecovery.")),
+);
+const rankingsReference = flattenStrings(rankingsEn);
 const locales = [
   ["zh", zh],
   ["ja", ja],
   ["zh-TW", zhTW],
+] as const;
+const rankingsLocales = [
+  ["zh", rankingsZh],
+  ["ja", rankingsJa],
+  ["zh-TW", rankingsZhTW],
 ] as const;
 
 describe("locale coverage", () => {
@@ -89,6 +102,52 @@ describe("locale coverage", () => {
       });
 
       expect(missingMentions).toEqual([]);
+    },
+  );
+
+  it.each(locales)(
+    "covers every appDataRecovery translation key and variable in %s",
+    (_name, tree) => {
+      const translations = flattenStrings(tree as TranslationTree);
+      const missing = [...appDataRecoveryReference.keys()].filter(
+        (key) => !translations.has(key),
+      );
+      const mismatched = [...appDataRecoveryReference].flatMap(
+        ([key, expected]) => {
+          const actual = translations.get(key);
+          return actual !== undefined &&
+            interpolationVariables(actual).join("\0") !==
+              interpolationVariables(expected).join("\0")
+            ? [key]
+            : [];
+        },
+      );
+
+      expect(appDataRecoveryReference.size).toBeGreaterThan(0);
+      expect(missing).toEqual([]);
+      expect(mismatched).toEqual([]);
+    },
+  );
+
+  it.each(rankingsLocales)(
+    "covers every rankings translation key and variable in %s",
+    (_name, tree) => {
+      const translations = flattenStrings(tree as TranslationTree);
+      const missing = [...rankingsReference.keys()].filter(
+        (key) => !translations.has(key),
+      );
+      const mismatched = [...rankingsReference].flatMap(([key, expected]) => {
+        const actual = translations.get(key);
+        return actual !== undefined &&
+          interpolationVariables(actual).join("\0") !==
+            interpolationVariables(expected).join("\0")
+          ? [key]
+          : [];
+      });
+
+      expect(rankingsReference.size).toBeGreaterThan(0);
+      expect(missing).toEqual([]);
+      expect(mismatched).toEqual([]);
     },
   );
 });
