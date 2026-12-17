@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import art.treasuregrove.lolicode.mobile.data.RemoteAssistanceViewer
+import art.treasuregrove.lolicode.mobile.data.ClipboardAction
 
 internal fun desktopHardwareKey(keyCode: Int, unicode: Int, shift: Boolean): DesktopKey? {
     val code = when (keyCode) {
@@ -35,10 +36,25 @@ internal fun desktopHardwareKey(keyCode: Int, unicode: Int, shift: Boolean): Des
     return if (code != null) DesktopKey(code, shift) else if (unicode in 32..126) desktopKey(unicode.toChar()) else null
 }
 
+internal fun desktopEditShortcut(keyCode: Int): ClipboardAction? = when (keyCode) {
+    KeyEvent.KEYCODE_A -> ClipboardAction.SelectAll
+    KeyEvent.KEYCODE_C -> ClipboardAction.Copy
+    KeyEvent.KEYCODE_V -> ClipboardAction.Paste
+    KeyEvent.KEYCODE_Z -> ClipboardAction.Undo
+    KeyEvent.KEYCODE_Y -> ClipboardAction.Redo
+    else -> null
+}
+
 internal fun Modifier.desktopHardwareKeys(viewer: RemoteAssistanceViewer): Modifier = onPreviewKeyEvent {
     val event = it.nativeKeyEvent
-    if (event.isAltPressed || event.isCtrlPressed || event.isMetaPressed || event.isFunctionPressed || event.isSymPressed) {
+    if (event.isAltPressed || event.isMetaPressed || event.isFunctionPressed || event.isSymPressed) {
         return@onPreviewKeyEvent false
+    }
+    if (event.isCtrlPressed) {
+        val shortcut = desktopEditShortcut(event.keyCode) ?: return@onPreviewKeyEvent false
+        if (event.isShiftPressed || !viewer.state.value.clipboardAvailable) return@onPreviewKeyEvent false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) viewer.requestClipboard(shortcut)
+        return@onPreviewKeyEvent true
     }
     val key = desktopHardwareKey(event.keyCode, event.unicodeChar, event.isShiftPressed) ?: return@onPreviewKeyEvent false
     when (event.action) {
@@ -62,8 +78,8 @@ internal fun desktopMouseWheelStep(deltaY: Float): Int = when {
 
 internal fun Modifier.desktopMouse(
     viewer: RemoteAssistanceViewer, videoWidth: Int, videoHeight: Int, extended: Boolean,
-    pointer: MutableState<DesktopPoint>,
-): Modifier = pointerInput(viewer, videoWidth, videoHeight, extended) {
+    pointer: MutableState<DesktopPoint>, viewport: DesktopViewport,
+): Modifier = pointerInput(viewer, videoWidth, videoHeight, extended, viewport) {
     val touchSlop = viewConfiguration.touchSlop
     awaitPointerEventScope {
         var press: DesktopMousePress? = null
@@ -72,7 +88,7 @@ internal fun Modifier.desktopMouse(
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.type == PointerType.Mouse && !it.isConsumed } ?: continue
             val position = change.position
-            val point = desktopPoint(position.x, position.y, size.width, size.height, videoWidth, videoHeight)
+            val point = desktopPoint(position.x, position.y, size.width, size.height, videoWidth, videoHeight, viewport)
             if (point != null) pointer.value = point
             when (event.type) {
                 PointerEventType.Press -> {

@@ -141,7 +141,7 @@ pub async fn remote_assistance_account_set_account_login(
     return state.set_remote_assistance_account_login(&app, enabled, move |account_id| {
         confirm_local_assistance(
             window,
-            format!("允许通过设备登录验证的同账号设备直接控制这台电脑。只在此 Windows 用户已登录并解锁时允许查看屏幕和使用键鼠。连接时无需再次确认。\n\nLoliCode 账号 ID：{account_id}\n\n可在远程桌面设置中关闭，或按 Ctrl+Shift+F11 结束当前控制。"),
+            format!("允许通过设备登录验证的同账号设备直接控制这台电脑。只在此 Windows 用户已登录并解锁时允许查看屏幕、使用键鼠、读取或覆盖剪贴板文字和图片，以及开启系统声音传输（默认关闭）。连接时无需再次确认。\n\n每次收发文件均需在本机选择文件或保存位置，单个文件最大 32 MiB。\n\nLoliCode 账号 ID：{account_id}\n\n可在远程桌面设置中关闭，或按 Ctrl+Shift+F11 结束当前控制。"),
             false,
         )
     }).await;
@@ -231,7 +231,7 @@ async fn confirm_elevated_device(
 ) -> bool {
     let name = device_name.chars().filter(|c| !c.is_control() && !matches!(*c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')).collect::<String>();
     let prompt = format!(
-        "仅在这台 Windows 电脑已登录且解锁时，允许以下设备直接查看屏幕并使用鼠标和键盘。连接时将无需再次确认。\n\n设备：{name}\n设备 ID：{device_id}\n设备指纹：{fingerprint}\n\n每次只授权一台设备。可在远程桌面设置中撤销，也可按 Ctrl+Shift+F11 结束当前控制。"
+        "仅在这台 Windows 电脑已登录且解锁时，允许以下设备直接查看屏幕、使用键鼠、读取或覆盖剪贴板文字和图片，以及开启系统声音传输（默认关闭）。连接时将无需再次确认。\n\n每次收发文件均需在本机选择文件或保存位置，单个文件最大 32 MiB。\n\n设备：{name}\n设备 ID：{device_id}\n设备指纹：{fingerprint}\n\n每次只授权一台设备。可在远程桌面设置中撤销，也可按 Ctrl+Shift+F11 结束当前控制。"
     );
     confirm_local_assistance(main, prompt, true).await
 }

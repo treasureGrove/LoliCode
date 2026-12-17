@@ -213,6 +213,40 @@
   display: none;
 }
 
+.remote-clipboard-menu {
+  display: grid;
+  width: min(340px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  gap: 5px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.remote-clipboard-menu > button {
+  height: auto;
+  min-height: 36px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px;
+  text-align: start;
+  white-space: normal;
+}
+
+.remote-clipboard-menu [role="group"] {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.remote-clipboard-menu [role="group"] button {
+  flex: 1;
+  padding-inline: 6px;
+}
+
+.remote-clipboard-menu [role="status"] {
+  min-height: 18px;
+}
+
 .remote-desktop-quality {
   color: var(--text-2);
   font-size: 12px;

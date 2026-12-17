@@ -9,6 +9,13 @@ export interface InboundVideoSample {
   frames: number | null;
 }
 
+export interface OutboundVideoSample {
+  id: string;
+  timestamp: number;
+  captured: number | null;
+  encoded: number;
+}
+
 const number = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
@@ -25,6 +32,57 @@ function delta(current: number | null, previous: number | null): number | null {
   return current !== null && previous !== null && current >= previous
     ? current - previous
     : null;
+}
+
+export function readHostVideoStats(
+  report: RTCStatsReport,
+  captured: number | null,
+  previous?: OutboundVideoSample,
+) {
+  const outbound = Array.from(report.values()).find(
+    (entry) =>
+      entry.type === "outbound-rtp" &&
+      (entry.kind ?? entry.mediaType) === "video" &&
+      number(entry.framesEncoded) !== null,
+  );
+  if (
+    !outbound ||
+    typeof outbound.id !== "string" ||
+    number(outbound.timestamp) === null
+  )
+    return;
+  const sample: OutboundVideoSample = {
+    id: outbound.id,
+    timestamp: outbound.timestamp,
+    captured,
+    encoded: outbound.framesEncoded,
+  };
+  const elapsed =
+    previous?.id === sample.id ? sample.timestamp - previous.timestamp : 0;
+  const recent = previous && elapsed > 0 && elapsed <= 30_000;
+  const captureDelta = recent
+    ? delta(sample.captured, previous.captured)
+    : null;
+  const encodeDelta = recent ? delta(sample.encoded, previous.encoded) : null;
+  const limit = outbound.qualityLimitationReason;
+  return {
+    sample,
+    captureFps: metric(
+      "fps",
+      captureDelta === null ? null : (1000 * captureDelta) / elapsed,
+    ),
+    encodeFps: metric(
+      "fps",
+      encodeDelta === null ? null : (1000 * encodeDelta) / elapsed,
+    ),
+    limit:
+      limit === "cpu" ||
+      limit === "bandwidth" ||
+      limit === "other" ||
+      limit === "none"
+        ? limit
+        : null,
+  };
 }
 
 export function readStreamStats(
@@ -46,6 +104,9 @@ export function readStreamStats(
     })
     .sort(
       (left, right) =>
+        // A retired SSRC may have far more lifetime bytes than the new one.
+        (number(right.lastPacketReceivedTimestamp) ?? 0) -
+          (number(left.lastPacketReceivedTimestamp) ?? 0) ||
         (number(right.bytesReceived) ?? 0) - (number(left.bytesReceived) ?? 0),
     )[0];
   const videoTransport = video ? report.get(video.transportId) : undefined;
@@ -110,8 +171,9 @@ export function readStreamStats(
     jitterMs: metric("jitterMs", jitter === null ? null : jitter * 1_000),
     fps: metric(
       "fps",
-      number(video?.framesPerSecond) ??
-        (decoded === null ? null : (decoded * 1_000) / elapsed),
+      decoded === null
+        ? number(video?.framesPerSecond)
+        : (decoded * 1_000) / elapsed,
     ),
   };
   return { path, stats, sample };

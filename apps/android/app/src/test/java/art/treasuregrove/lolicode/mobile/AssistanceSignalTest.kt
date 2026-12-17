@@ -1,5 +1,8 @@
 package art.treasuregrove.lolicode.mobile
 
+import art.treasuregrove.lolicode.mobile.data.AssistanceIcePlan
+import art.treasuregrove.lolicode.mobile.data.AssistanceIceServer
+import art.treasuregrove.lolicode.mobile.data.candidateAllowed
 import art.treasuregrove.lolicode.mobile.protocol.AssistanceSignalCipher
 import art.treasuregrove.lolicode.mobile.protocol.assistanceSignalUrl
 import art.treasuregrove.lolicode.mobile.protocol.decodeBase64
@@ -13,12 +16,41 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AssistanceSignalTest {
     private val invite = "lcra1.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
     private val room = "1329798a21d47ca523f6ad2995ea10f7d15858e3d7aa39f8b8a36250cdf38a60"
+
+    @Test fun selectsOnlyTheCurrentTurnTierAndRejectsSkippedOrLegacyEpochs() {
+        val old = AssistanceIceServer(listOf("turn:legacy.example.com"), "guest", "fixture")
+        val tiers = AssistanceIceServer.parseTiers(wireJson.parseToJsonElement("""[
+            {"urls":["turn:primary.example.com"],"username":"guest","credential":"primary"},
+            {"urls":["turn:fallback.example.com"],"username":"guest","credential":"fallback"}
+        ]"""))
+        val legacy = AssistanceIcePlan(listOf(old), emptyList())
+        val upgraded = AssistanceIcePlan(listOf(old), tiers)
+        assertEquals(1, legacy.lastEpoch)
+        assertEquals(listOf(old), legacy.serversFor(1))
+        assertFalse(legacy.acceptsOffer(1, 2))
+        assertEquals(2, upgraded.lastEpoch)
+        assertTrue(upgraded.acceptsOffer(null, 0))
+        assertTrue(upgraded.acceptsOffer(0, 1))
+        assertTrue(upgraded.acceptsOffer(1, 2))
+        assertFalse(upgraded.acceptsOffer(0, 2))
+        assertFalse(upgraded.acceptsOffer(1, 1))
+        assertEquals(listOf(tiers[0]), upgraded.serversFor(1))
+        assertEquals(listOf(tiers[1]), upgraded.serversFor(2))
+        assertEquals(10_000L, upgraded.negotiationTimeout(1))
+        assertTrue(candidateAllowed("candidate:1 1 udp 1 203.0.113.1 50000 typ relay", 2))
+        assertFalse(candidateAllowed("candidate:1 1 udp 1 203.0.113.1 50000 typ host", 2))
+        assertThrows(IllegalArgumentException::class.java) {
+            AssistanceIceServer.parseTiers(wireJson.parseToJsonElement("[]"))
+        }
+    }
 
     @Test fun opensDesktopFramesInOrderAndRejectsReplay() {
         val cipher = AssistanceSignalCipher.parse(invite)

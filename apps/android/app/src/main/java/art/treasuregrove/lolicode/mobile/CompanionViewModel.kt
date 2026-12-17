@@ -129,12 +129,28 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private var pickingDesktopFile = false
+
+    internal fun desktopFilePicker(open: Boolean) {
+        pickingDesktopFile = open
+        // Activity results may be delivered during super.onStart(), just before foreground().
+        if (!open && !visible) viewModelScope.launch {
+            yield()
+            if (!visible && !pickingDesktopFile) stopDesktopAssistancePolling()
+        }
+    }
+
     fun background() {
         visible = false
         invalidateDirectory()
         accountPoll?.cancel(); accountPoll = null
         accountJob?.cancel(); accountJob = null
-        stopDesktopAssistancePolling()
+        // A system document picker temporarily covers the viewer. Keep only the active
+        // assistance registration until the selection returns or its timeout fires.
+        if (pickingDesktopFile) {
+            assistancePoll?.cancel()
+            assistancePoll = null
+        } else stopDesktopAssistancePolling()
         disconnect()
         mutable.update { it.copy(relayReady = false, desktopOnline = false, hostVerified = false, transport = null, connection = "前台连接已暂停；电脑任务继续执行") }
     }

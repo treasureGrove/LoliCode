@@ -14,12 +14,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppPageHeader } from "@/app/shell/AppPageHeader";
 import {
+  legacyStreamQualityModes,
   newInvite,
   streamQualityMode,
   type Role,
+  type StreamFormat,
   type StreamStats,
 } from "./protocol";
 import { AccountAssistanceRoster } from "./AccountAssistanceRoster";
+import {
+  canUseClipboard,
+  RemoteClipboardControls,
+  useRemoteClipboard,
+} from "./RemoteClipboardControls";
+import { RemoteMediaControls } from "./RemoteMediaControls";
 import {
   assistanceAccountApi,
   type AccountAssistanceConnection,
@@ -32,6 +40,92 @@ import {
 import "./remote-assistance.css";
 
 const pointerButtons = ["left", "middle", "right"] as const;
+const dragThresholdPx = 4;
+
+interface DesktopPress {
+  pointerId: number;
+  clientX: number;
+  clientY: number;
+  point: { x: number; y: number };
+  stream: MediaStream | null;
+}
+
+function CaptureFormatControls({
+  snapshot,
+  change,
+}: {
+  snapshot: AssistanceSnapshot;
+  change: (format: StreamFormat) => void;
+}) {
+  const { t } = useTranslation("remoteAssistance");
+  const options = snapshot.streamOptions;
+  const current = options?.current;
+  if (!current || !options) return null;
+  const sizes = options.formats.filter(({ fps }) => fps === current.fps);
+  const frameRates = options.formats.filter(
+    ({ resolution }) => resolution === current.resolution,
+  );
+  const disabled =
+    !snapshot.channelReady ||
+    !!snapshot.formatPending ||
+    !!snapshot.qualityPending;
+  return (
+    <>
+      <label
+        className="remote-desktop-quality"
+        title={`${current.width} × ${current.height}`}
+      >
+        <span>{t("telemetry.captureResolution")}</span>
+        <select
+          value={current.resolution}
+          disabled={disabled}
+          onChange={(event) => {
+            const format = sizes.find(
+              ({ resolution }) => resolution === event.target.value,
+            );
+            if (format) change(format);
+          }}
+        >
+          {sizes.map(({ resolution }) => (
+            <option key={resolution} value={resolution}>
+              {resolution === "original"
+                ? t("telemetry.captureOriginal")
+                : resolution}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="remote-desktop-quality">
+        <span>{t("telemetry.captureFps")}</span>
+        <select
+          value={current.fps}
+          disabled={disabled}
+          onChange={(event) => {
+            const format = frameRates.find(
+              ({ fps }) => fps === Number(event.target.value),
+            );
+            if (format) change(format);
+          }}
+        >
+          {frameRates.map(({ fps }) => (
+            <option key={fps} value={fps}>
+              {fps} fps
+            </option>
+          ))}
+        </select>
+      </label>
+      {(snapshot.formatPending || snapshot.formatRejected) && (
+        <p role="status" className="text-caption text-fg-2">
+          {t(
+            snapshot.formatPending
+              ? "telemetry.captureApplying"
+              : "telemetry.captureRejected",
+          )}
+        </p>
+      )}
+    </>
+  );
+}
 
 function screenPoint(
   video: HTMLVideoElement,
@@ -70,12 +164,19 @@ export function RemoteAssistancePanel() {
   const [peerName, setPeerName] = useState<string>();
   const [snapshot, setSnapshot] = useState<AssistanceSnapshot | null>(null);
   const session = useRef<RemoteAssistanceSession>();
+  const clipboard = useRemoteClipboard(session);
+  const { reset: resetClipboard } = clipboard;
   const accountRequest = useRef<string>();
   const video = useRef<HTMLVideoElement>(null);
+  const press = useRef<DesktopPress>();
   const inviteField = useRef<HTMLInputElement>(null);
   const active = snapshot && snapshot.phase !== "ended";
   const screen = snapshot?.stream;
   const accountViewer = Boolean(accountRequest.current);
+
+  const cancelPress = useCallback(() => {
+    press.current = undefined;
+  }, []);
 
   useEffect(() => {
     if (video.current) video.current.srcObject = screen ?? null;
@@ -101,15 +202,17 @@ export function RemoteAssistancePanel() {
         ]
       : [];
     window.addEventListener("pagehide", end);
+    window.addEventListener("blur", cancelPress);
     return () => {
       for (const pending of unlisten) void pending.then((stop) => stop?.());
       window.removeEventListener("pagehide", end);
+      window.removeEventListener("blur", cancelPress);
       const current = session.current;
       session.current = undefined;
       current?.end();
       finishAccountRequest();
     };
-  }, [finishAccountRequest]);
+  }, [finishAccountRequest, cancelPress]);
 
   const controlling = snapshot?.control;
   useEffect(() => {
@@ -122,6 +225,7 @@ export function RemoteAssistancePanel() {
       const point = screenPoint(player, event.clientX, event.clientY);
       if (!point) return;
       event.preventDefault();
+      if (press.current) return;
       const now = performance.now();
       if (now - lastWheel < 60) return;
       lastWheel = now;
@@ -148,6 +252,8 @@ export function RemoteAssistancePanel() {
           turn: false,
           canControl: false,
           control: false,
+          clipboardAvailable: false,
+          extendedInput: false,
           channelReady: false,
           controlRequested: false,
           qualityMode: null,
@@ -162,6 +268,15 @@ export function RemoteAssistancePanel() {
       const next = new RemoteAssistanceSession(role, {
         update(value) {
           if (session.current !== next) return;
+          if (!canUseClipboard(value)) resetClipboard();
+          if (
+            value.phase !== "connected" ||
+            !value.control ||
+            !value.channelReady ||
+            !value.extendedInput ||
+            value.stream !== press.current?.stream
+          )
+            cancelPress();
           setSnapshot(value);
           if (value.phase === "approval" || value.phase === "ended")
             setInvite("");
@@ -176,7 +291,7 @@ export function RemoteAssistancePanel() {
       setBusy(false);
       void next.connect(options);
     },
-    [finishAccountRequest],
+    [finishAccountRequest, resetClipboard, cancelPress],
   );
 
   const connectAccount = useCallback(
@@ -426,6 +541,13 @@ export function RemoteAssistancePanel() {
                   >
                     <div className="remote-desktop-actions">
                       <div className="remote-desktop-input-actions">
+                        {canUseClipboard(snapshot) && (
+                          <RemoteClipboardControls {...clipboard} />
+                        )}
+                        <RemoteMediaControls
+                          session={session}
+                          snapshot={snapshot}
+                        />
                         {snapshot.role === "host" && (
                           <>
                             {snapshot.controlRequested && (
@@ -509,7 +631,8 @@ export function RemoteAssistancePanel() {
                           disabled={
                             !snapshot.channelReady ||
                             !snapshot.qualityMode ||
-                            !!snapshot.qualityPending
+                            !!snapshot.qualityPending ||
+                            !!snapshot.formatPending
                           }
                           onChange={(event) => {
                             const parsed = streamQualityMode.safeParse(
@@ -524,12 +647,16 @@ export function RemoteAssistancePanel() {
                               {t("telemetry.qualityUnknown")}
                             </option>
                           )}
-                          <option value="auto">{t("telemetry.auto")}</option>
-                          {(["2m", "4m", "8m"] as const).map((mode) => (
+                          {(
+                            snapshot.streamOptions?.bitrates ??
+                            legacyStreamQualityModes
+                          ).map((mode) => (
                             <option key={mode} value={mode}>
-                              {t("telemetry.cap", {
-                                amount: mode.slice(0, -1),
-                              })}
+                              {mode === "auto"
+                                ? t("telemetry.auto")
+                                : t("telemetry.cap", {
+                                    amount: mode.slice(0, -1),
+                                  })}
                             </option>
                           ))}
                         </select>
@@ -544,6 +671,12 @@ export function RemoteAssistancePanel() {
                           )}
                         </p>
                       )}
+                      <CaptureFormatControls
+                        snapshot={snapshot}
+                        change={(format) =>
+                          void session.current?.changeFormat(format)
+                        }
+                      />
                     </div>
                     <dl
                       className="remote-desktop-network"
@@ -570,6 +703,20 @@ export function RemoteAssistancePanel() {
                           <dd>{statValue(metric)}</dd>
                         </div>
                       ))}
+                      {snapshot.encoder && (
+                        <div title={snapshot.encoder.implementation}>
+                          <dt>{t("media.encoder")}</dt>
+                          <dd>
+                            {snapshot.encoder.codec}
+                            {snapshot.encoder.efficient === true
+                              ? " · " + t("media.efficient")
+                              : ""}
+                            {snapshot.encoder.msPerFrame !== undefined
+                              ? " · " + snapshot.encoder.msPerFrame + " ms"
+                              : ""}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </div>
                 )}
@@ -579,14 +726,18 @@ export function RemoteAssistancePanel() {
                     <video
                       ref={video}
                       autoPlay
-                      muted
+                      muted={
+                        snapshot.role !== "viewer" || snapshot.audio !== "on"
+                      }
                       playsInline
+                      draggable={false}
                       aria-label={t("stream")}
                       tabIndex={snapshot.control ? 0 : undefined}
                       className="remote-desktop-video focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                       onPointerMove={(event) => {
                         if (
                           !snapshot.control ||
+                          press.current ||
                           event.pointerType !== "mouse" ||
                           document.activeElement !== event.currentTarget
                         )
@@ -605,6 +756,7 @@ export function RemoteAssistancePanel() {
                       onPointerDown={(event) => {
                         if (!snapshot.control || event.pointerType !== "mouse")
                           return;
+                        cancelPress();
                         const point = screenPoint(
                           event.currentTarget,
                           event.clientX,
@@ -613,17 +765,84 @@ export function RemoteAssistancePanel() {
                         const button = pointerButtons[event.button];
                         if (!point || !button) return;
                         event.preventDefault();
-                        event.currentTarget.focus();
+                        event.currentTarget.focus({ preventScroll: true });
+                        // The host applies a complete drag in one batch. Older
+                        // peers still expect a click on pointer-down.
+                        if (button === "left" && snapshot.extendedInput) {
+                          event.currentTarget.setPointerCapture(
+                            event.pointerId,
+                          );
+                          press.current = {
+                            pointerId: event.pointerId,
+                            clientX: event.clientX,
+                            clientY: event.clientY,
+                            point,
+                            stream: screen,
+                          };
+                          return;
+                        }
                         session.current?.sendInput({
                           type: "click",
                           ...point,
                           button,
                         });
                       }}
+                      onPointerUp={(event) => {
+                        const start = press.current;
+                        if (!start || event.pointerId !== start.pointerId)
+                          return;
+                        cancelPress();
+                        if (
+                          event.button !== 0 ||
+                          !snapshot.control ||
+                          !snapshot.extendedInput ||
+                          document.activeElement !== event.currentTarget
+                        )
+                          return;
+                        const origin = screenPoint(
+                          event.currentTarget,
+                          start.clientX,
+                          start.clientY,
+                        );
+                        if (
+                          origin?.x !== start.point.x ||
+                          origin.y !== start.point.y
+                        )
+                          return;
+                        const end = screenPoint(
+                          event.currentTarget,
+                          event.clientX,
+                          event.clientY,
+                        );
+                        if (!end) return;
+                        const distance = Math.hypot(
+                          event.clientX - start.clientX,
+                          event.clientY - start.clientY,
+                        );
+                        session.current?.sendInput(
+                          distance < dragThresholdPx
+                            ? { type: "click", ...start.point, button: "left" }
+                            : {
+                                type: "drag",
+                                ...start.point,
+                                toX: end.x,
+                                toY: end.y,
+                              },
+                        );
+                      }}
+                      onPointerCancel={cancelPress}
+                      onLostPointerCapture={cancelPress}
+                      onBlur={cancelPress}
+                      onResize={cancelPress}
                       onContextMenu={(event) => {
                         if (snapshot.control) event.preventDefault();
                       }}
                       onKeyDown={(event) => {
+                        if (
+                          canUseClipboard(snapshot) &&
+                          clipboard.shortcut(event)
+                        )
+                          return;
                         if (
                           !snapshot.control ||
                           event.ctrlKey ||
@@ -718,7 +937,11 @@ export function RemoteAssistancePanel() {
                       )}
                     {snapshot.role === "viewer" && snapshot.control && (
                       <p className="text-caption text-fg-2">
-                        {t("viewerControlHelp")}
+                        {t(
+                          snapshot.extendedInput
+                            ? "viewerDragHelp"
+                            : "viewerControlHelp",
+                        )}
                       </p>
                     )}
                     {!snapshot.turn && snapshot.phase !== "connecting" && (

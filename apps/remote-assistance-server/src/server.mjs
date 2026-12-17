@@ -1,8 +1,11 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 
 export const androidViewerOrigin = 'https://remote-assistance.android.lolicode.com';
+const turnTiersProtocol = 'lolicode-turn-tiers-v1';
+const resumeProtocol = 'lolicode-viewer-resume-v1';
+const resumeWindowMs = 12_000;
 
 const wireLimit = 32 * 1024;
 const signalDataLimit = 28_000;
@@ -51,14 +54,18 @@ function accountTicketExpiry(secret, { ticket, role, room }) {
   return timingSafeEqual(expected, Buffer.from(match[2], 'base64url')) ? expires : null;
 }
 
+function turnServer(urls, secret, roomId, role, lifetimeMs) {
+  const expires = Math.ceil((Date.now() + lifetimeMs) / 1000);
+  const username = `${expires}:${roomId}:${role}`;
+  const credential = createHmac('sha1', secret).update(username).digest('base64');
+  return { urls, username, credential };
+}
+
 function iceServers(config, roomId, role, lifetimeMs) {
   const servers = [];
   if (config.stunUrls.length) servers.push({ urls: config.stunUrls });
   if (config.turnUrls.length) {
-    const expires = Math.ceil((Date.now() + lifetimeMs) / 1000);
-    const username = `${expires}:${roomId}:${role}`;
-    const credential = createHmac('sha1', config.turnSecret).update(username).digest('base64');
-    servers.push({ urls: config.turnUrls, username, credential });
+    servers.push(turnServer(config.turnUrls, config.turnSecret, roomId, role, lifetimeMs));
   }
   return servers;
 }
@@ -110,6 +117,7 @@ export function createSignalingServer(config, timings = defaultTimings) {
     if (rooms.get(room.id) !== room) return;
     rooms.delete(room.id);
     clearTimeout(room.expiry);
+    clearTimeout(room.resume?.timer);
     closeSocket(room.host, code, reason);
     closeSocket(room.viewer, code, reason);
   }
@@ -161,13 +169,48 @@ export function createSignalingServer(config, timings = defaultTimings) {
     });
     if (paired) {
       const ready = { type: 'peer-ready', ...lease(room) };
-      send(room.host, ready);
-      send(room.viewer, ready);
+      if (resumable.has(room.viewer)) {
+        room.resume = { token: randomBytes(32), sent: 0, received: 0, history: [], bytes: 0 };
+      }
+      const useTiers = config.turnTiers?.length === 2
+        && room.host.protocol === turnTiersProtocol && room.viewer.protocol === turnTiersProtocol;
+      for (const peerRole of ['host', 'viewer']) {
+        const turnTiers = useTiers ? config.turnTiers.map(({ urls, secret }) => (
+          turnServer(urls, secret, id, peerRole, timings.activeMs + minute)
+        )) : null;
+        const resumeToken = peerRole === 'viewer' ? room.resume?.token.toString('base64url') : undefined;
+        send(room[peerRole], { ...ready, resumeToken, ...(turnTiers ? { turnTiers } : {}) });
+      }
     }
     return room;
   }
 
+  // Only an existing Android viewer can rebind its signaling socket. Keep
+  // original expiry, room budgets and the encrypted signal sequence intact.
+  function resumeViewer(ws, message) {
+    const room = rooms.get(message.room);
+    const state = room?.resume;
+    const received = message.received;
+    if (!resumable.has(ws) || !state || Object.keys(message).length !== 4 ||
+        !isBase64Url(message.token, 32, 32) ||
+        !timingSafeEqual(Buffer.from(message.token, 'base64url'), state.token) ||
+        room.host.readyState !== WebSocket.OPEN || performance.now() >= room.expiryDeadline ||
+        !Number.isSafeInteger(received) || received < state.sent - state.history.length || received > state.sent) {
+      return reject(ws, 'room_unavailable');
+    }
+    const previous = room.viewer;
+    room.viewer = ws;
+    clearTimeout(state.timer);
+    state.timer = null;
+    state.token = randomBytes(32);
+    closeSocket(previous, 4003, 'replaced');
+    send(ws, { type: 'resumed', token: state.token.toString('base64url'), received: state.received });
+    for (const { frame } of state.history.slice(received - state.sent + state.history.length)) send(ws, frame);
+    return room;
+  }
+
   function forward(ws, room, message, bytes) {
+    if (ws !== room.viewer && ws !== room.host) return;
     const now = performance.now();
     if (now - room.budgetStart >= minute) {
       room.budgetStart = now;
@@ -179,14 +222,30 @@ export function createSignalingServer(config, timings = defaultTimings) {
     if (room.messages > signalLimit || room.bytes > signalByteLimit) return reject(ws, 'rate_limited');
     if (!isSignal(message)) return reject(ws, 'invalid_signal');
     const peer = ws === room.host ? room.viewer : room.host;
+    const state = room.resume;
+    if (state && ws === room.host) {
+      // Bound replay by bytes and count. The server only sees sealed messages.
+      state.sent++;
+      state.history.push({ frame: message, bytes });
+      state.bytes += bytes;
+      while (state.bytes > queuedLimit || state.history.length > 128) {
+        state.bytes -= state.history.shift().bytes;
+      }
+      if (state.timer && peer.readyState !== WebSocket.OPEN) return;
+    }
     if (peer?.readyState !== WebSocket.OPEN || rooms.get(room.id) !== room) return reject(ws, 'not_paired');
     if (peer.bufferedAmount + bytes > queuedLimit) return reject(ws, 'slow_peer');
     send(peer, message);
+    if (state && ws === room.viewer) state.received++;
   }
 
   const seenPong = new WeakSet();
+  const resumable = new WeakSet();
   sockets.on('connection', (ws, request) => {
     const viewerOnly = request.headers.origin === androidViewerOrigin;
+    if (viewerOnly && request.headers['sec-websocket-protocol']?.split(',').some(p => p.trim() === resumeProtocol)) {
+      resumable.add(ws);
+    }
     let room;
     const joinTimer = timer(() => reject(ws, 'join_timeout'), timings.joinMs);
     seenPong.add(ws);
@@ -203,14 +262,17 @@ export function createSignalingServer(config, timings = defaultTimings) {
       }
       if (!room) {
         clearTimeout(joinTimer);
-        room = join(ws, message, viewerOnly);
+        room = message?.type === 'resume' ? resumeViewer(ws, message) : join(ws, message, viewerOnly);
       } else {
         forward(ws, room, message, data.length);
       }
     });
-    ws.once('close', () => {
+    ws.once('close', (code) => {
       clearTimeout(joinTimer);
-      if (room) endRoom(room, 4001, 'peer_left');
+      if (!room || rooms.get(room.id) !== room || (room.viewer !== ws && room.host !== ws)) return;
+      if (code === 1006 && room.viewer === ws && room.resume) {
+        room.resume.timer = timer(() => endRoom(room, 4001, 'peer_left'), timings.resumeMs ?? resumeWindowMs);
+      } else endRoom(room, 4001, 'peer_left');
     });
   });
 
@@ -248,7 +310,10 @@ export function createSignalingServer(config, timings = defaultTimings) {
     server,
     close() {
       clearInterval(heartbeat);
-      for (const room of rooms.values()) clearTimeout(room.expiry);
+      for (const room of rooms.values()) {
+        clearTimeout(room.expiry);
+        clearTimeout(room.resume?.timer);
+      }
       rooms.clear();
       usedRooms.clear();
       for (const ws of sockets.clients) ws.terminate();

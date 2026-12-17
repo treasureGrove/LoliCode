@@ -48,6 +48,10 @@ export function readConfig(env = process.env) {
   const turnSecret = env.REMOTE_ASSISTANCE_TURN_SECRET ?? '';
   const stunUrls = list(env.REMOTE_ASSISTANCE_STUN_URLS);
   const turnUrls = list(env.REMOTE_ASSISTANCE_TURN_URLS);
+  const turnTiers = ['PRIMARY', 'FALLBACK'].map((tier) => ({
+    urls: list(env[`REMOTE_ASSISTANCE_TURN_${tier}_URLS`]),
+    secret: env[`REMOTE_ASSISTANCE_TURN_${tier}_SECRET`] ?? '',
+  }));
   const origins = env.REMOTE_ASSISTANCE_ALLOWED_ORIGINS === undefined
     ? developmentOrigins : list(env.REMOTE_ASSISTANCE_ALLOWED_ORIGINS);
 
@@ -74,6 +78,18 @@ export function readConfig(env = process.env) {
   ))) {
     throw new Error('TURN needs URLs, a distinct TURN secret, and authenticated room creation');
   }
+  const tiered = turnTiers.some(({ urls, secret }) => urls.length || secret);
+  if (tiered) {
+    const existingSecrets = [accessToken, accountTicketSecret, turnSecret].filter(Boolean);
+    const tierSecrets = turnTiers.map(({ secret }) => secret);
+    const tierUrls = turnTiers.flatMap(({ urls }) => urls);
+    for (const { urls } of turnTiers) validateIceUrls(urls, 'TURN');
+    if ((!accessToken && !accountTicketSecret) || turnTiers.some(({ urls, secret }) => !urls.length || !/^[!-~]{32,256}$/.test(secret))
+      || new Set([...existingSecrets, ...tierSecrets]).size !== existingSecrets.length + tierSecrets.length
+      || new Set(tierUrls).size !== tierUrls.length || tierUrls.some((url) => turnUrls.includes(url))) {
+      throw new Error('Ordered TURN needs two separate URL groups and secrets, plus authenticated room creation');
+    }
+  }
 
-  return { host, port, origins, stunUrls, turnUrls, turnSecret, accessToken, accountTicketSecret };
+  return { host, port, origins, stunUrls, turnUrls, turnSecret, turnTiers: tiered ? turnTiers : [], accessToken, accountTicketSecret };
 }

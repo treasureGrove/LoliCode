@@ -1,6 +1,8 @@
 package art.treasuregrove.lolicode.mobile.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -38,11 +40,20 @@ data class AssistanceViewerState(
     val path: AssistanceViewerPath? = null,
     val controlEnabled: Boolean = false,
     val extendedControl: Boolean = false,
+    val clipboardAvailable: Boolean = false,
+    val clipboardBusy: Boolean = false,
+    val transferAvailable: Boolean = false,
+    val audio: AssistanceAudio = AssistanceAudio(),
     val controlRequestPending: Boolean = false,
+    val localCursorAcknowledged: Boolean = false,
     val metrics: AssistanceStreamStats = AssistanceStreamStats(),
+    val hostVideoStats: AssistanceHostVideoStats? = null,
     val quality: AssistanceQuality? = null,
     val pendingQuality: AssistanceQuality? = null,
     val qualityNotice: AssistanceQualityNotice? = null,
+    val streamOptions: AssistanceStreamOptions? = null,
+    val pendingFormat: AssistanceCaptureFormat? = null,
+    val formatNotice: AssistanceQualityNotice? = null,
     val displays: AssistanceDisplayList? = null,
     val pendingDisplay: String? = null,
     val displayNotice: AssistanceDisplayNotice? = null,
@@ -50,16 +61,63 @@ data class AssistanceViewerState(
     val error: String? = null,
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
-)
+) {
+    internal val bitrateChoices: List<AssistanceQuality>
+        get() = streamOptions?.bitrates ?: AssistanceQuality.legacy
+}
 
 enum class AssistanceQualityNotice { Rejected, TimedOut }
 
-internal data class AssistanceControlGrant(val enabled: Boolean = false, val extended: Boolean = false) {
+internal enum class AssistanceCursorMode(val wire: String) {
+    Video("video"), Local("local");
+
+    fun toWire() = buildJsonObject { put("type", "cursor-mode"); put("mode", wire) }
+
+    companion object {
+        fun read(frame: JsonObject): AssistanceCursorMode? {
+            if (frame.keys != setOf("type", "mode") || frame["type"] != JsonPrimitive("cursor-mode")) return null
+            return entries.firstOrNull { frame["mode"] == JsonPrimitive(it.wire) }
+        }
+    }
+}
+
+internal class AssistanceCursorSelection {
+    private var requested = AssistanceCursorMode.Video
+    private var acknowledged = AssistanceCursorMode.Video
+    private var requestAfterRevocation = false
+
+    fun pending(wantLocal: Boolean): AssistanceCursorMode? {
+        val target = if (wantLocal) AssistanceCursorMode.Local else AssistanceCursorMode.Video
+        return target.takeIf { it != requested || (wantLocal && requestAfterRevocation) }
+    }
+
+    fun sent(mode: AssistanceCursorMode) {
+        requested = mode
+        acknowledged = AssistanceCursorMode.Video
+        requestAfterRevocation = false
+    }
+
+    fun acknowledge(mode: AssistanceCursorMode) {
+        if (mode == AssistanceCursorMode.Video || (!requestAfterRevocation && mode == requested)) acknowledged = mode
+    }
+
+    fun revoke() {
+        acknowledged = AssistanceCursorMode.Video
+        requestAfterRevocation = true
+    }
+
+    fun showsLocal(wantLocal: Boolean) = wantLocal && requested == AssistanceCursorMode.Local &&
+        acknowledged == AssistanceCursorMode.Local
+}
+
+internal data class AssistanceControlGrant(
+    val enabled: Boolean = false, val extended: Boolean = false, val clipboardNonce: String? = null,
+) {
     fun receive(message: String): AssistanceControlGrant? = when (message) {
         "input-enabled" -> AssistanceControlGrant(enabled = true)
         "input-disabled" -> AssistanceControlGrant()
         "input-capabilities:drag,text" -> copy(extended = enabled)
-        else -> null
+        else -> clipboardGrant(message)?.let { if (enabled && clipboardNonce == null) copy(clipboardNonce = it) else this }
     }
 
     fun available(connected: Boolean, channelOpen: Boolean): AssistanceControlGrant =
@@ -80,7 +138,9 @@ internal fun validAssistanceText(text: String): Boolean {
 }
 
 /** Receive-only WebRTC for a user-selected remote assistance session. */
-class RemoteAssistanceViewer(context: Context) : AutoCloseable {
+class RemoteAssistanceViewer(
+    context: Context, private val pickerChanged: (Boolean) -> Unit = {},
+) : AutoCloseable {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val mutableState = MutableStateFlow(AssistanceViewerState())
@@ -91,6 +151,9 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
     private var factory: PeerConnectionFactory? = null
     private var closed = false
     private var suppressLocalInput = false
+    internal var pickingDocument = false
+        private set
+    private var preferLocalCursor = false
 
     fun connect(server: String, invite: String, room: String? = null, ticket: String? = null) = ui {
         if (closed) return@ui
@@ -136,6 +199,7 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
         try {
             surface.init(eglContext(), events)
             surface.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+            surface.setEnableHardwareScaler(true)
             renderer = surface
             running?.round?.video?.addSink(surface)
         } catch (_: RuntimeException) {
@@ -164,9 +228,10 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
         if (toX !in 0.0..1.0 || toY !in 0.0..1.0 || (x == toX && y == toY)) return
         sendAt("drag", x, y) { put("toX", toX); put("toY", toY) }
     }
-    fun sendText(text: String) {
-        if (!validAssistanceText(text)) return
-        ui { running?.round?.sendInput(buildJsonObject { put("type", "text"); put("text", text) }) }
+    fun sendText(text: String, complete: (Boolean) -> Unit = {}) = ui {
+        complete(validAssistanceText(text) && running?.round?.sendInput(
+            buildJsonObject { put("type", "text"); put("text", text) },
+        ) == true)
     }
     fun sendKey(code: String, shift: Boolean = false) {
         if (!keyPattern.matches(code)) return
@@ -175,11 +240,52 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
     fun end() = ui { finish() }
 
-    fun setLocalViewOnly(enabled: Boolean) = ui { suppressLocalInput = enabled }
+    fun setLocalViewOnly(enabled: Boolean) = ui {
+        suppressLocalInput = enabled
+        if (enabled) {
+            running?.round?.cancelClipboard()
+            running?.round?.transfers?.cancel()
+            running?.round?.requestAudio(false)
+        }
+        running?.round?.refreshCursorMode()
+    }
+
+    internal fun documentPicker(open: Boolean) {
+        if (pickingDocument == open) return
+        if (open) running?.round?.requestAudio(false)
+        pickingDocument = open
+        pickerChanged(open)
+    }
+
+    internal suspend fun transfer(
+        kind: TransferKind, prepare: (suspend (java.io.File) -> String)?,
+        save: suspend (java.io.File, String) -> Unit, progress: (Int) -> Unit,
+    ) {
+        val round = running?.round ?: throw TransferFailure(TransferIssue.Denied)
+        val grant = round.transferGrant() ?: throw TransferFailure(TransferIssue.Denied)
+        val link = round.transfers ?: throw TransferFailure(TransferIssue.Unavailable)
+        link.exchange(grant, app.cacheDir, kind, prepare, save, progress)
+    }
+
+    internal fun requestClipboard(
+        action: ClipboardAction, text: String? = null, complete: (ClipboardReply) -> Unit = {},
+    ) = ui {
+        val round = running?.round
+        if (round == null) complete(ClipboardReply(ClipboardIssue.Denied))
+        else round.requestClipboard(action, text, complete)
+    }
+
+    fun setPointerCursor(preferred: Boolean) = ui {
+        preferLocalCursor = preferred
+        running?.round?.refreshCursorMode()
+    }
 
     fun requestControl() = ui { running?.round?.requestControl() }
+    fun requestAudio(enabled: Boolean) = ui { running?.round?.requestAudio(enabled) }
 
     fun requestQuality(mode: AssistanceQuality) = ui { running?.round?.requestQuality(mode) }
+
+    fun requestFormat(format: AssistanceCaptureFormat) = ui { running?.round?.requestFormat(format) }
 
     fun requestDisplay(id: String) = ui { running?.round?.requestDisplay(id) }
 
@@ -231,11 +337,32 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
         private var socket: WebSocket? = null
         private var joined = false
         private var paired = false
+        private var tierProtocol = false
         private var ice = emptyList<AssistanceIceServer>()
+        private var icePlan = AssistanceIcePlan(emptyList(), emptyList())
         private var expiry: Runnable? = null
         var round: Round? = null
             private set
         private val queuedFrames = AtomicInteger()
+        private val handoff = AssistanceHandoff()
+        private lateinit var request: Request
+        private var reconnecting = false
+        private var attempts = 0
+        private var activeNetwork: Network? = null
+        private val reconnect = Runnable {
+            if (running === this && reconnecting) guarded { openSocket() }
+        }
+        private val giveUp = Runnable { if (running === this && reconnecting) finish("signalUnavailable") }
+        private val networks = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (running !== this@Connection) return
+                val previous = activeNetwork
+                activeNetwork = network
+                if (previous != null && previous != network && paired && handoff.enabled) {
+                    retrySocket(immediate = true)
+                }
+            }
+        }
 
         private fun schedule(delay: Long, error: String) {
             expiry?.let(main::removeCallbacks)
@@ -244,31 +371,59 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
         fun start(url: String) {
             schedule(10_000, "signalUnavailable")
-            val request = Request.Builder().url(url).header("Origin", origin).build()
+            request = Request.Builder().url(url).header("Origin", origin)
+                .header("Sec-WebSocket-Protocol", "$assistanceTurnTiersProtocol, $viewerResumeProtocol").build()
+            runCatching { app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networks, main) }
+            openSocket()
+        }
+
+        private fun retrySocket(immediate: Boolean = false) {
+            if (!handoff.enabled || !paired) return finish("signalUnavailable")
+            if (!reconnecting) {
+                reconnecting = true
+                attempts = 0
+                main.postDelayed(giveUp, 11_000)
+            }
+            socket?.cancel()
+            socket = null
+            main.removeCallbacks(reconnect)
+            main.postDelayed(reconnect, if (immediate) 0L else 250L shl attempts++.coerceAtMost(3))
+        }
+
+        private fun openSocket() {
             socket = http.newWebSocket(request, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = post {
+                    if (webSocket !== socket) return@post
+                    if (reconnecting) {
+                        send(buildJsonObject {
+                            put("type", "resume"); put("room", room)
+                            put("token", handoff.credential()); put("received", handoff.received)
+                        }.toString())
+                        return@post
+                    }
+                    tierProtocol = response.header("Sec-WebSocket-Protocol") == assistanceTurnTiersProtocol
                     send(buildJsonObject { put("type", "join"); put("room", room); put("role", "viewer"); ticket?.let { put("ticket", it) } }.toString())
                 }
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     if (queuedFrames.incrementAndGet() > 160 || text.length > ASSISTANCE_SIGNAL_MAX_BYTES) {
                         queuedFrames.decrementAndGet()
                         webSocket.cancel()
-                        post { finish("handshakeFailed") }
+                        post { if (webSocket === socket) finish("handshakeFailed") }
                         return
                     }
                     main.post {
                         queuedFrames.decrementAndGet()
-                        if (running === this@Connection) guarded { receive(text) }
+                        if (running === this@Connection && webSocket === socket) guarded { receive(text) }
                     }
                 }
-                override fun onMessage(webSocket: WebSocket, bytes: ByteString) = post { finish("handshakeFailed") }
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) = post { if (webSocket === socket) finish("handshakeFailed") }
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                     webSocket.close(1000, null)
-                    post { finish(when (code) { 4001 -> "peerLeft"; 4002 -> "expired"; else -> "signalUnavailable" }) }
+                    post { if (webSocket === socket) finish(when (code) { 4001 -> "peerLeft"; 4002 -> "expired"; else -> "signalUnavailable" }) }
                 }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     response?.body?.close()
-                    post { finish("signalUnavailable") }
+                    post { if (webSocket === socket) retrySocket() }
                 }
             })
         }
@@ -296,13 +451,25 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                 }
                 "peer-ready" -> {
                     require(joined && !paired)
+                    if (frame.containsKey("resumeToken")) handoff.enable(frame.requiredString("resumeToken"))
+                    val tiers = frame["turnTiers"]
+                    require(tiers == null || tierProtocol)
+                    icePlan = AssistanceIcePlan(ice, AssistanceIceServer.parseTiers(tiers))
                     paired = true
                     schedule(frame.long("ttlMs").coerceIn(0, 3_600_000), "expired")
-                    sendSignal(buildJsonObject { put("type", "hello") })
+                    sendSignal(buildJsonObject { put("type", "hello"); put("mediaV1", true) })
+                }
+                "resumed" -> {
+                    require(paired && reconnecting)
+                    val missing = handoff.resume(frame.requiredString("token"), frame.long("received"))
+                    reconnecting = false
+                    main.removeCallbacks(giveUp)
+                    missing.forEach(::send)
                 }
                 "signal" -> {
-                    require(paired)
+                    require(paired && !reconnecting)
                     receiveSignal(cipher.open(frame))
+                    handoff.delivered()
                 }
                 else -> error("unsupported signaling frame")
             }
@@ -310,12 +477,12 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
         private fun receiveSignal(message: JsonObject) {
             val epoch = message.long("epoch")
-            require(epoch in 0L..1L)
+            require(epoch in 0L..icePlan.lastEpoch.toLong())
             val current = round
             if (current != null && epoch < current.epoch) return
             when (message.requiredString("type")) {
                 "description" -> {
-                    require(if (epoch == 0L) current == null else current?.epoch == 0 && hasTurn())
+                    require(icePlan.acceptsOffer(current?.epoch, epoch.toInt()))
                     val description = message["description"]?.jsonObject ?: error("missing description")
                     val sdp = description.requiredString("sdp")
                     require(description.requiredString("type") == "offer")
@@ -324,7 +491,7 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                     val next = Round(this, epoch.toInt(), sdp)
                     round = next
                     mutableState.value = AssistanceViewerState(phase = if (epoch == 0L) AssistanceViewerPhase.NEGOTIATING else AssistanceViewerPhase.FALLBACK)
-                    next.start(ice.flatMap { it.forEpoch(next.epoch) })
+                    next.start(icePlan.serversFor(next.epoch).flatMap { it.forEpoch(next.epoch) })
                 }
                 "candidate" -> {
                     require(current != null && epoch == current.epoch.toLong())
@@ -334,13 +501,22 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             }
         }
 
-        fun hasTurn(): Boolean = ice.any { it.urls.any { url -> url.startsWith("turn:") || url.startsWith("turns:") } }
+        fun hasTurn() = icePlan.lastEpoch > 0
+        fun canRetry(epoch: Int) = epoch < icePlan.lastEpoch
+        fun negotiationTimeout(epoch: Int) = icePlan.negotiationTimeout(epoch)
 
         private fun send(frame: String) { check(socket?.send(frame) == true) }
-        fun sendSignal(message: JsonObject) = send(cipher.seal(message))
+        fun sendSignal(message: JsonObject) {
+            val sealed = cipher.seal(message)
+            handoff.record(sealed)
+            if (!reconnecting && socket?.send(sealed) != true) retrySocket()
+        }
 
         fun dispose() {
             expiry?.let(main::removeCallbacks)
+            main.removeCallbacks(reconnect)
+            main.removeCallbacks(giveUp)
+            runCatching { app.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networks) }
             round?.dispose()
             round = null
             socket?.let { if (!it.close(1000, null)) it.cancel() }
@@ -352,6 +528,15 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
     private inner class Round(private val owner: Connection, val epoch: Int, private val offer: String) {
         private var peer: PeerConnection? = null
         private var channel: DataChannel? = null
+        var transfers: AssistanceTransferLink? = null
+            private set
+        private var sound: AudioTrack? = null
+        private val soundTimeout = Runnable {
+            if (active() && mutableState.value.audio.pending) {
+                requestAudio(false)
+                setAudio(mutableState.value.audio.stop(failure = true))
+            }
+        }
         var video: VideoTrack? = null
             private set
         private var remoteDescriptionSet = false
@@ -365,12 +550,21 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
         private var granted = false
         private val offered = AtomicReference(AssistanceControlGrant())
         private var extended = false
+        private var clipboardNonce: String? = null
+        private var clipboardSequence = 0
+        private val awaitingClipboard = AtomicReference<ClipboardRequest?>()
+        private var clipboardCompletion: ((ClipboardReply) -> Unit)? = null
+        private val clipboardTimeout = Runnable { cancelClipboard(ClipboardIssue.Timeout) }
         private var timeout: Runnable? = null
         private var stats: Runnable? = null
         private var statsGeneration = 0
         private val sampler = AssistanceStatsSampler()
+        private val streamSync = AssistanceStreamSync()
         private var controlRequestTimeout: Runnable? = null
+        private var cursorMode = AssistanceCursorSelection()
+        private var cursorRetry: Runnable? = null
         private var qualityRequestTimeout: Runnable? = null
+        private var formatRequestTimeout: Runnable? = null
         private var displayTimeout: Runnable? = null
         private var displayAwaitingFrame: AssistanceDisplay? = null
         private var displayFrameSink: VideoSink? = null
@@ -390,14 +584,14 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
         fun start(ice: List<PeerConnection.IceServer>) {
             val config = PeerConnection.RTCConfiguration(ice).apply {
                 sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-                continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
+                continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
                 iceTransportsType = if (epoch == 0) PeerConnection.IceTransportsType.ALL else PeerConnection.IceTransportsType.RELAY
             }
             val current = peerFactory().createPeerConnection(config, observer) ?: error("peer unavailable")
             peer = current
             current.setAudioRecording(false)
             current.setAudioPlayout(false)
-            schedule(if (epoch == 0) 12_000 else 20_000)
+            schedule(owner.negotiationTimeout(epoch))
             current.setRemoteDescription(sdpObserver(set = {
                 remoteDescriptionSet = true
                 incoming.forEach { check(current.addIceCandidate(it)) }
@@ -444,7 +638,17 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
         private val observer = object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
-            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = Unit
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = post {
+                if (state == PeerConnection.IceConnectionState.FAILED && !waitingFallback) {
+                    connected = false
+                    offered.set(AssistanceControlGrant())
+                    updateGrant(false)
+                    resetPeerDetails()
+                    mutableState.value = mutableState.value.copy(path = null,
+                        phase = if (epoch == 0) AssistanceViewerPhase.NEGOTIATING else AssistanceViewerPhase.FALLBACK)
+                    schedule(0)
+                }
+            }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
@@ -481,7 +685,16 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                 if (localDescriptionSent) publishCandidate(candidate) else outgoing.add(candidate)
             }
             override fun onTrack(transceiver: RtpTransceiver) = post {
-                val track = transceiver.receiver.track() as? VideoTrack ?: return@post
+                val track = transceiver.receiver.track()
+                if (track is AudioTrack) {
+                    track.setEnabled(false)
+                    if (sound == null) {
+                        sound = track
+                        setAudio(mutableState.value.audio)
+                    }
+                    return@post
+                }
+                if (track !is VideoTrack) return@post
                 if (video != null) return@post
                 video = track
                 renderer?.let(track::addSink)
@@ -489,9 +702,15 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             }
             override fun onDataChannel(incoming: DataChannel) {
                 main.post {
-                    if (!active() || channel != null || incoming.label() != channelLabel) {
-                        runCatching { incoming.close(); incoming.dispose() }
-                    } else guarded { attachChannel(incoming) }
+                    when {
+                        active() && incoming.label() == channelLabel && channel == null -> guarded { attachChannel(incoming) }
+                        active() && incoming.label() == transferChannelLabel && transfers == null -> guarded {
+                            transfers = AssistanceTransferLink(incoming, ::clipboardAllowed) { open ->
+                                if (active()) mutableState.value = mutableState.value.copy(transferAvailable = open)
+                            }
+                        }
+                        else -> runCatching { incoming.close(); incoming.dispose() }
+                    }
                 }
             }
         }
@@ -507,10 +726,10 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             timeout?.let(main::removeCallbacks)
             timeout = Runnable {
                 if (active() && !connected) guarded {
-                    if (epoch == 0 && owner.hasTurn()) {
+                    if (owner.canRetry(epoch)) {
                         waitingFallback = true
                         mutableState.value = mutableState.value.copy(phase = AssistanceViewerPhase.FALLBACK, path = null)
-                        owner.sendSignal(buildJsonObject { put("type", "retry"); put("epoch", 0) })
+                        owner.sendSignal(buildJsonObject { put("type", "retry"); put("epoch", epoch) })
                         timeout = Runnable { if (active() && !connected) finish("connectionFailed") }
                             .also { main.postDelayed(it, 25_000) }
                     } else finish(if (owner.hasTurn()) "connectionFailed" else "noRelay")
@@ -520,15 +739,13 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
         private fun pollStats() {
             stats?.let(main::removeCallbacks)
+            streamSync.poll(SystemClock.uptimeMillis(), connected, mutableState.value.quality)?.let(::sendChannel)
             val generation = statsGeneration
             peer?.getStats { report ->
                 post {
                     if (!connected || generation != statsGeneration) return@post
-                    val pairs = selectedPairs(report)
-                    val metrics = sampler.sample(inboundVideo(report), pairs.firstNotNullOfOrNull {
-                        (it.members["currentRoundTripTime"] as? Number)?.toDouble()
-                    })
-                    mutableState.value = mutableState.value.copy(path = selectedPath(report, pairs), metrics = metrics)
+                    val (path, metrics) = sampler.sample(report) ?: return@post
+                    mutableState.value = mutableState.value.copy(path = path, metrics = metrics)
                     if (mutableState.value.quality != null) sendChannel(metrics.toWire().toString())
                 }
             }
@@ -538,8 +755,15 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
         private fun attachChannel(incoming: DataChannel) {
             channel = incoming
             val scheduled = AtomicBoolean()
+            val grantRevoked = AtomicBoolean()
+            val latestCursor = AtomicReference<AssistanceCursorMode?>()
+            val scheduledCursor = AtomicBoolean()
+            val latestHostVideoStats = AtomicReference<AssistanceHostVideoStats?>()
+            val scheduledHostVideoStats = AtomicBoolean()
             val latestQuality = AtomicReference<QualityReport?>()
             val scheduledQuality = AtomicBoolean()
+            val latestOptions = AtomicReference<AssistanceStreamOptions?>()
+            val scheduledOptions = AtomicBoolean()
             val latestDisplays = AtomicReference<AssistanceDisplayList?>()
             val scheduledDisplays = AtomicBoolean()
             incoming.registerObserver(object : DataChannel.Observer {
@@ -549,19 +773,68 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                         applyOfferedGrant()
                     } else if (incoming.state() != DataChannel.State.CONNECTING) {
                         offered.set(AssistanceControlGrant())
+                        latestCursor.set(null)
+                        latestHostVideoStats.set(null)
                         latestQuality.set(null)
+                        latestOptions.set(null)
                         latestDisplays.set(null)
                         updateGrant(false)
                         resetPeerDetails()
                     }
                 }
                 override fun onMessage(buffer: DataChannel.Buffer) {
-                    if (buffer.binary || buffer.data.remaining() !in 13..AssistanceDisplayList.maxMessageBytes) return
+                    if (buffer.binary || buffer.data.remaining() !in 13..clipboardFrameMaxBytes) return
+                    if (buffer.data.remaining() > AssistanceDisplayList.maxMessageBytes && awaitingClipboard.get() == null) return
                     val bytes = ByteArray(buffer.data.remaining())
                     buffer.data.duplicate().get(bytes)
-                    val message = bytes.toString(Charsets.UTF_8)
+                    val message = runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull() ?: return
+                    if (message.startsWith(clipboardPrefix)) {
+                        val request = awaitingClipboard.get() ?: return
+                        val reply = request.decode(message) ?: return
+                        if (awaitingClipboard.compareAndSet(request, null)) post {
+                            if (request.id != clipboardSequence) return@post
+                            if (channel === incoming && clipboardAllowed(request.grant)) finishClipboard(reply)
+                            else cancelClipboard()
+                        }
+                        return
+                    }
+                    if (bytes.size > AssistanceDisplayList.maxMessageBytes) return
+                    if (message == "audio-capability-v1" || (message.length <= 48 && message.startsWith("audio-v1:"))) {
+                        post {
+                            if (channel === incoming && incoming.state() == DataChannel.State.OPEN) {
+                                val current = mutableState.value.audio
+                                val next = current.response(message, transferGrant())
+                                if (next != current) setAudio(next)
+                            }
+                        }
+                        return
+                    }
                     if (message.startsWith('{')) {
                         val frame = runCatching { wireJson.parseToJsonElement(message).jsonObject }.getOrNull() ?: return
+                        if (frame["type"] == JsonPrimitive("cursor-mode")) {
+                            val mode = AssistanceCursorMode.read(frame) ?: return
+                            latestCursor.set(mode)
+                            if (scheduledCursor.compareAndSet(false, true)) post {
+                                scheduledCursor.set(false)
+                                val value = latestCursor.getAndSet(null)
+                                if (value != null && channel === incoming && incoming.state() == DataChannel.State.OPEN && connected) {
+                                    cursorMode.acknowledge(value)
+                                    updateCursorVisibility()
+                                }
+                            }
+                            return
+                        }
+                        if (frame["type"] == JsonPrimitive("host-video-stats")) {
+                            val stats = AssistanceHostVideoStats.read(frame) ?: return
+                            latestHostVideoStats.set(stats)
+                            if (scheduledHostVideoStats.compareAndSet(false, true)) post {
+                                scheduledHostVideoStats.set(false)
+                                val value = latestHostVideoStats.getAndSet(null)
+                                if (value != null && channel === incoming && incoming.state() == DataChannel.State.OPEN &&
+                                    (connected || !wasConnected)) mutableState.value = mutableState.value.copy(hostVideoStats = value)
+                            }
+                            return
+                        }
                         if (frame["type"] == JsonPrimitive("display-list")) {
                             val displays = AssistanceDisplayList.read(frame) ?: return
                             latestDisplays.set(displays)
@@ -573,7 +846,18 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                             }
                             return
                         }
-                        val quality = QualityReport.read(message) ?: return
+                        if (frame["type"] == JsonPrimitive("stream-options")) {
+                            val options = AssistanceStreamOptions.read(frame) ?: return
+                            latestOptions.set(options)
+                            if (scheduledOptions.compareAndSet(false, true)) post {
+                                scheduledOptions.set(false)
+                                val value = latestOptions.getAndSet(null)
+                                if (value != null && channel === incoming && incoming.state() == DataChannel.State.OPEN &&
+                                    (connected || !wasConnected)) updateStreamOptions(value)
+                            }
+                            return
+                        }
+                        val quality = QualityReport.read(frame) ?: return
                         latestQuality.set(quality)
                         if (scheduledQuality.compareAndSet(false, true)) post {
                             scheduledQuality.set(false)
@@ -584,10 +868,14 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                         return
                     }
                     if (AssistanceControlGrant().receive(message) == null) return
+                    if (message == "input-disabled") grantRevoked.set(true)
                     offered.updateAndGet { grant -> grant.receive(message) ?: grant }
                     if (scheduled.compareAndSet(false, true)) post {
                         scheduled.set(false)
-                        if (channel === incoming) applyOfferedGrant()
+                        if (channel === incoming) {
+                            if (grantRevoked.getAndSet(false)) cursorMode.revoke()
+                            applyOfferedGrant()
+                        }
                     }
                 }
             })
@@ -595,15 +883,51 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
         private fun applyOfferedGrant() {
             val grant = offered.get().available(connected, channel?.state() == DataChannel.State.OPEN)
-            updateGrant(grant.enabled, grant.extended)
+            updateGrant(grant.enabled, grant.extended, grant.clipboardNonce)
         }
 
-        private fun updateGrant(enabled: Boolean, additionalInput: Boolean = false) {
+        private fun updateGrant(enabled: Boolean, additionalInput: Boolean = false, nonce: String? = null) {
+            if (!enabled && granted) cursorMode.revoke()
+            if (nonce != clipboardNonce) {
+                cancelClipboard()
+                transfers?.cancel()
+                setAudio(mutableState.value.audio.stop())
+            }
+            clipboardNonce = nonce
             granted = enabled
             extended = enabled && additionalInput
             controlRequestTimeout?.let(main::removeCallbacks)
             controlRequestTimeout = null
-            mutableState.value = mutableState.value.copy(controlEnabled = enabled, extendedControl = extended, controlRequestPending = false)
+            mutableState.value = mutableState.value.copy(
+                controlEnabled = enabled, extendedControl = extended, controlRequestPending = false,
+                clipboardAvailable = enabled && nonce != null,
+            )
+            refreshCursorMode()
+        }
+
+        private fun wantsLocalCursor() = preferLocalCursor && granted && offered.get().enabled && !suppressLocalInput
+
+        private fun updateCursorVisibility() {
+            val visible = cursorMode.showsLocal(wantsLocalCursor())
+            if (mutableState.value.localCursorAcknowledged != visible) {
+                mutableState.value = mutableState.value.copy(localCursorAcknowledged = visible)
+            }
+        }
+
+        fun refreshCursorMode(retry: Boolean = true) {
+            cursorRetry?.let(main::removeCallbacks)
+            cursorRetry = null
+            updateCursorVisibility()
+            val mode = cursorMode.pending(wantsLocalCursor()) ?: return
+            val current = channel ?: return
+            if (sendChannel(mode.toWire().toString())) {
+                cursorMode.sent(mode)
+                updateCursorVisibility()
+            } else if (retry && connected && current.state() == DataChannel.State.OPEN) {
+                cursorRetry = Runnable {
+                    if (active() && channel === current) refreshCursorMode(retry = false)
+                }.also { main.postDelayed(it, 250) }
+            }
         }
 
         private fun updateQuality(report: QualityReport) {
@@ -616,15 +940,34 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             )
         }
 
+        private fun updateStreamOptions(options: AssistanceStreamOptions) {
+            formatRequestTimeout?.let(main::removeCallbacks)
+            formatRequestTimeout = null
+            mutableState.value = mutableState.value.copy(
+                streamOptions = options,
+                pendingFormat = null,
+                formatNotice = if (options.accepted) null else AssistanceQualityNotice.Rejected,
+            )
+        }
+
         private fun resetPeerDetails() {
             statsGeneration++
+            setAudio(mutableState.value.audio.stop())
             sampler.reset()
+            streamSync.reset()
+            cursorRetry?.let(main::removeCallbacks)
+            cursorRetry = null
+            cursorMode = AssistanceCursorSelection()
             qualityRequestTimeout?.let(main::removeCallbacks)
             qualityRequestTimeout = null
+            formatRequestTimeout?.let(main::removeCallbacks)
+            formatRequestTimeout = null
             cancelDisplayTimeout()
             stopDisplayFrameWatch()
             mutableState.value = mutableState.value.copy(
-                metrics = AssistanceStreamStats(), quality = null, pendingQuality = null, qualityNotice = null,
+                localCursorAcknowledged = false,
+                metrics = AssistanceStreamStats(), hostVideoStats = null, quality = null, pendingQuality = null, qualityNotice = null,
+                streamOptions = null, pendingFormat = null, formatNotice = null,
                 displays = null, pendingDisplay = null, displayNotice = null, displayInputPaused = false,
             )
         }
@@ -639,7 +982,8 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
 
         fun requestQuality(mode: AssistanceQuality) {
             val snapshot = mutableState.value
-            if (snapshot.quality == null || snapshot.quality == mode || snapshot.pendingQuality != null) return
+            if (snapshot.quality == null || snapshot.quality == mode || snapshot.pendingQuality != null ||
+                mode !in snapshot.bitrateChoices) return
             val request = buildJsonObject { put("type", "stream-quality-request"); put("mode", mode.wire) }
             if (!sendChannel(request.toString())) return
             mutableState.value = snapshot.copy(pendingQuality = mode, qualityNotice = null)
@@ -650,15 +994,34 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             }.also { main.postDelayed(it, 8_000) }
         }
 
+        fun requestFormat(format: AssistanceCaptureFormat) {
+            val snapshot = mutableState.value
+            val options = snapshot.streamOptions ?: return
+            if (format !in options.formats || options.current?.format == format || snapshot.pendingFormat != null ||
+                snapshot.pendingDisplay != null || snapshot.displayInputPaused) return
+            if (!sendChannel(format.toRequest().toString())) return
+            cancelClipboard()
+            transfers?.cancel()
+            mutableState.value = mutableState.value.copy(pendingFormat = format, formatNotice = null)
+            formatRequestTimeout = Runnable {
+                if (active()) mutableState.value = mutableState.value.copy(
+                    pendingFormat = null, formatNotice = AssistanceQualityNotice.TimedOut,
+                )
+            }.also { main.postDelayed(it, 8_000) }
+        }
+
         fun requestDisplay(id: String) {
             val snapshot = mutableState.value
             val displays = snapshot.displays ?: return
-            if (snapshot.pendingDisplay != null || (displays.selected == id && !snapshot.displayInputPaused) ||
+            if (snapshot.pendingFormat != null || snapshot.pendingDisplay != null ||
+                (displays.selected == id && !snapshot.displayInputPaused) ||
                 displays.displays.none { it.id == id }) return
             val request = buildJsonObject { put("type", "display-select"); put("id", id) }
             if (!sendChannel(request.toString())) return
             stopDisplayFrameWatch()
-            mutableState.value = snapshot.copy(pendingDisplay = id, displayNotice = null, displayInputPaused = true)
+            cancelClipboard()
+            transfers?.cancel()
+            mutableState.value = mutableState.value.copy(pendingDisplay = id, displayNotice = null, displayInputPaused = true)
             scheduleDisplayTimeout()
         }
 
@@ -675,6 +1038,8 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
                 displayNotice = if (failed) AssistanceDisplayNotice.Rejected else null,
             )
             if (waitForFrame) {
+                cancelClipboard()
+                transfers?.cancel()
                 displayAwaitingFrame = active
                 watchDisplayFrame()
                 scheduleDisplayTimeout()
@@ -725,6 +1090,64 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             displayTimeout = null
         }
 
+        fun requestAudio(enabled: Boolean) {
+            val audio = mutableState.value.audio
+            val nonce = transferGrant()
+            if (!enabled) {
+                if (audio.playing || audio.pending) {
+                    setAudio(audio.stop())
+                    clipboardNonce?.takeIf { offered.get().clipboardNonce == it }?.let { sendChannel("audio-v1:$it:off") }
+                }
+                return
+            }
+            if (nonce == null || audio.request() == audio) return
+            if (sendChannel("audio-v1:$nonce:on")) {
+                setAudio(audio.request())
+                main.postDelayed(soundTimeout, 12_000)
+            } else setAudio(audio.stop(failure = true))
+        }
+
+        private fun setAudio(state: AssistanceAudio) {
+            if (!state.pending) main.removeCallbacks(soundTimeout)
+            val play = state.playing && transferGrant() != null && sound != null
+            sound?.setEnabled(play)
+            peer?.setAudioPlayout(play)
+            mutableState.value = mutableState.value.copy(audio = state)
+        }
+
+        fun transferGrant() = clipboardNonce?.takeIf(::clipboardAllowed)
+
+        private fun clipboardAllowed(nonce: String): Boolean {
+            val state = mutableState.value
+            return active() && connected && granted && !suppressLocalInput && !pickingDocument && !state.displayInputPaused &&
+                state.pendingFormat == null && state.videoWidth > 0 && state.videoHeight > 0 &&
+                channel?.state() == DataChannel.State.OPEN && clipboardNonce == nonce && offered.get().clipboardNonce == nonce
+        }
+
+        fun requestClipboard(action: ClipboardAction, text: String?, complete: (ClipboardReply) -> Unit) {
+            val nonce = clipboardNonce
+            if (nonce == null || !clipboardAllowed(nonce)) return complete(ClipboardReply(ClipboardIssue.Denied))
+            if (clipboardCompletion != null) return complete(ClipboardReply(ClipboardIssue.Unavailable))
+            val request = ClipboardRequest(nonce, ++clipboardSequence, action)
+            val wire = request.encode(text) ?: return complete(ClipboardReply(text?.let(::clipboardTextIssue) ?: ClipboardIssue.Invalid))
+            clipboardCompletion = complete
+            awaitingClipboard.set(request)
+            mutableState.value = mutableState.value.copy(clipboardBusy = true)
+            main.postDelayed(clipboardTimeout, 5_000)
+            if (!runCatching { sendChannel(wire) }.getOrDefault(false)) cancelClipboard(ClipboardIssue.Unavailable)
+        }
+
+        fun cancelClipboard(issue: ClipboardIssue = ClipboardIssue.Denied) = finishClipboard(ClipboardReply(issue))
+
+        private fun finishClipboard(reply: ClipboardReply) {
+            val complete = clipboardCompletion ?: return
+            main.removeCallbacks(clipboardTimeout)
+            awaitingClipboard.set(null)
+            clipboardCompletion = null
+            mutableState.value = mutableState.value.copy(clipboardBusy = false)
+            complete(reply)
+        }
+
         private fun sendChannel(message: String): Boolean {
             val current = channel ?: return false
             if (!connected || current.state() != DataChannel.State.OPEN || current.bufferedAmount() > 2048) return false
@@ -732,30 +1155,41 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
             return current.send(DataChannel.Buffer(data, false))
         }
 
-        fun sendInput(frame: JsonObject) {
-            val current = channel ?: return
+        fun sendInput(frame: JsonObject): Boolean {
+            val current = channel ?: return false
             val offeredGrant = offered.get()
-            if (suppressLocalInput || mutableState.value.displayInputPaused || !connected || !granted || !offeredGrant.enabled ||
-                current.state() != DataChannel.State.OPEN || current.bufferedAmount() > 2048) return
+            if (suppressLocalInput || pickingDocument || mutableState.value.displayInputPaused || !connected || !granted || !offeredGrant.enabled ||
+                current.state() != DataChannel.State.OPEN || current.bufferedAmount() > 2048) return false
             val now = SystemClock.uptimeMillis()
             val type = frame.requiredString("type")
-            if ((type == "drag" || type == "text") && (!extended || !offeredGrant.extended)) return
+            if ((type == "drag" || type == "text") && (!extended || !offeredGrant.extended)) return false
             if (type == "move") {
-                if (now - lastMove < 35) return
+                if (now - lastMove < pointerMoveIntervalMs) return false
                 lastMove = now
             }
             val data = ByteBuffer.wrap(frame.toString().toByteArray(Charsets.UTF_8))
             if (!current.send(DataChannel.Buffer(data, false))) {
                 offered.set(AssistanceControlGrant())
                 updateGrant(false)
+                return false
             }
+            return true
         }
 
         fun dispose() {
+            cancelClipboard()
+            main.removeCallbacks(soundTimeout)
+            sound?.setEnabled(false)
+            sound = null
+            peer?.setAudioPlayout(false)
+            transfers?.dispose()
+            transfers = null
             timeout?.let(main::removeCallbacks)
             stats?.let(main::removeCallbacks)
             controlRequestTimeout?.let(main::removeCallbacks)
+            cursorRetry?.let(main::removeCallbacks)
             qualityRequestTimeout?.let(main::removeCallbacks)
+            formatRequestTimeout?.let(main::removeCallbacks)
             cancelDisplayTimeout()
             stopDisplayFrameWatch()
             renderer?.let { view -> video?.removeSink(view); view.clearImage() }
@@ -774,36 +1208,73 @@ class RemoteAssistanceViewer(context: Context) : AutoCloseable {
     private companion object {
         const val origin = "https://remote-assistance.android.lolicode.com"
         const val channelLabel = "remote-assistance-input-v1"
+        const val pointerMoveIntervalMs = 12L
         val keyPattern = Regex("(?:Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(?:Up|Right|Down|Left)|Backspace|Delete|End|Enter|Escape|Home|PageDown|PageUp|Space|Tab|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash)")
         val http = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS)
             .followRedirects(false).followSslRedirects(false).build()
     }
 }
 
+private const val assistanceTurnTiersProtocol = "lolicode-turn-tiers-v1"
 private val relayCandidate = Regex("\\btyp\\s+relay\\b", RegexOption.IGNORE_CASE)
-private fun candidateAllowed(candidate: String, epoch: Int) = relayCandidate.containsMatchIn(candidate) == (epoch == 1)
+internal fun candidateAllowed(candidate: String, epoch: Int) = relayCandidate.containsMatchIn(candidate) == (epoch > 0)
 
-private fun validateOffer(sdp: String, epoch: Int) {
+internal fun validateOffer(sdp: String, epoch: Int) {
     require(sdp.length in 1..18_000 && '\u0000' !in sdp)
     val lines = sdp.lineSequence().toList()
     require(lines.size <= 512 && lines.firstOrNull() == "v=0")
     val media = lines.filter { it.startsWith("m=") }
-    require(media.count { it.startsWith("m=video ") } == 1 && media.size <= 2 &&
-        media.all { it.startsWith("m=video ") || it.startsWith("m=application ") })
+    require(media.size <= 3 && media.count { it.startsWith("m=video ") } == 1 &&
+        media.count { it.startsWith("m=audio ") } <= 1 && media.count { it.startsWith("m=application ") } <= 1 &&
+        media.all { it.startsWith("m=video ") || it.startsWith("m=audio ") || it.startsWith("m=application ") })
     require(lines.filter { it.startsWith("a=candidate:") }.all { candidateAllowed(it, epoch) })
 }
 
-private data class AssistanceIceServer(val urls: List<String>, val username: String?, val credential: String?) {
+internal class AssistanceIcePlan(
+    private val legacy: List<AssistanceIceServer>,
+    private val tiers: List<AssistanceIceServer>,
+) {
+    val lastEpoch = when {
+        tiers.isNotEmpty() -> tiers.size
+        legacy.any(AssistanceIceServer::hasTurn) -> 1
+        else -> 0
+    }
+
+    fun acceptsOffer(previousEpoch: Int?, epoch: Int) =
+        epoch in 0..lastEpoch && epoch == (previousEpoch?.plus(1) ?: 0)
+
+    fun serversFor(epoch: Int) = if (epoch == 0 || tiers.isEmpty()) legacy else listOf(tiers[epoch - 1])
+
+    fun negotiationTimeout(epoch: Int): Long = when {
+        epoch == 0 -> 5_000
+        epoch == 1 && lastEpoch == 2 -> 10_000
+        else -> 20_000
+    }
+}
+
+internal data class AssistanceIceServer(val urls: List<String>, val username: String?, val credential: String?) {
+    fun hasTurn() = urls.any { it.startsWith("turn:") || it.startsWith("turns:") }
+
     fun forEpoch(epoch: Int): List<PeerConnection.IceServer> {
         val selected = urls.filter { if (epoch == 0) it.startsWith("stun:") || it.startsWith("stuns:") else it.startsWith("turn:") || it.startsWith("turns:") }
         if (selected.isEmpty()) return emptyList()
         val builder = PeerConnection.IceServer.builder(selected)
-        if (epoch == 1) builder.setUsername(checkNotNull(username)).setPassword(checkNotNull(credential))
+        if (epoch > 0) builder.setUsername(checkNotNull(username)).setPassword(checkNotNull(credential))
         return listOf(builder.createIceServer())
     }
 
     companion object {
         private val urlFormat = Regex("(?:stuns?|turns?):(?:[A-Za-z0-9_.-]+|\\[[A-Fa-f0-9:]+])(?::[0-9]{1,5})?(?:\\?transport=(?:udp|tcp))?")
+
+        fun parseTiers(raw: JsonElement?): List<AssistanceIceServer> {
+            if (raw == null) return emptyList()
+            val tiers = raw as? JsonArray ?: error("invalid TURN tiers")
+            require(tiers.size == 2)
+            val servers = tiers.map { parse(it.jsonObject) }
+            val urls = servers.flatMap { it.urls }
+            require(urls.distinct().size == urls.size && urls.all { it.startsWith("turn:") || it.startsWith("turns:") })
+            return servers
+        }
 
         fun parse(value: JsonObject): AssistanceIceServer {
             val urls = when (val raw = value["urls"]) {
@@ -818,38 +1289,4 @@ private data class AssistanceIceServer(val urls: List<String>, val username: Str
             return AssistanceIceServer(urls, username, password)
         }
     }
-}
-
-private fun selectedPairs(report: RTCStatsReport): List<RTCStats> = report.statsMap.values
-    .filter { it.type == "transport" }
-    .mapNotNull { (it.members["selectedCandidatePairId"] as? String)?.let(report.statsMap::get) }
-    .distinctBy { it.id }
-
-private fun inboundVideo(report: RTCStatsReport): InboundAssistanceVideo? {
-    val video = report.statsMap.values.asSequence().filter { stats ->
-        stats.type == "inbound-rtp" && (stats.members["kind"] ?: stats.members["mediaType"]) == "video"
-    }.maxByOrNull { (it.members["framesDecoded"] as? Number)?.toLong() ?: -1 } ?: return null
-    val values = video.members
-    return InboundAssistanceVideo(
-        id = "${video.id}/${values["ssrc"]}", timestampUs = video.timestampUs,
-        bytes = (values["bytesReceived"] as? Number)?.toLong(),
-        received = (values["packetsReceived"] as? Number)?.toLong(),
-        lost = (values["packetsLost"] as? Number)?.toLong(),
-        frames = (values["framesDecoded"] as? Number)?.toLong(),
-        fps = (values["framesPerSecond"] as? Number)?.toDouble(),
-        jitterSeconds = (values["jitter"] as? Number)?.toDouble(),
-    )
-}
-
-private fun selectedPath(report: RTCStatsReport, pairs: List<RTCStats>): AssistanceViewerPath? {
-    val stats = report.statsMap
-    val directTypes = setOf("host", "srflx", "prflx")
-    var direct = false
-    for (pair in pairs) {
-        val local = (pair.members["localCandidateId"] as? String)?.let(stats::get)?.members?.get("candidateType")
-        val remote = (pair.members["remoteCandidateId"] as? String)?.let(stats::get)?.members?.get("candidateType")
-        if (local == "relay" || remote == "relay") return AssistanceViewerPath.RELAY
-        if (local in directTypes && remote in directTypes) direct = true
-    }
-    return if (direct) AssistanceViewerPath.DIRECT else null
 }

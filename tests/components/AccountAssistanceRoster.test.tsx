@@ -218,6 +218,49 @@ describe("desktop assistance account devices", () => {
     }
   });
 
+  it("uses the account-login switch for a host with inherited direct-control authorization", async () => {
+    const agent = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Windows");
+    const inherited = {
+      enabled: true,
+      available: true,
+      requiresDeviceAuthorization: false,
+      accountLoginAvailable: true,
+      accountLoginEnabled: true,
+      accountLoginConfigured: false,
+    };
+    api.unattended.mockResolvedValue(inherited);
+    api.presence.mockResolvedValue({
+      device: host,
+      devices: [host],
+      requests: [],
+    });
+    api.setAccountLogin.mockResolvedValue({
+      ...inherited,
+      enabled: false,
+      accountLoginEnabled: false,
+      accountLoginConfigured: true,
+    });
+    try {
+      render(<AccountAssistanceRoster onConnect={vi.fn()} />);
+      const toggle = await screen.findByRole("switch", {
+        name: "account.unattended",
+      });
+      expect(toggle).toBeChecked();
+      expect(toggle).toHaveAccessibleDescription("account.accountLoginHelp");
+      expect(
+        screen.queryByRole("button", { name: "account.enableAccountLogin" }),
+      ).toBeNull();
+      fireEvent.click(toggle);
+      await waitFor(() => expect(toggle).not.toBeChecked());
+      expect(api.setAccountLogin).toHaveBeenCalledWith(false);
+      expect(api.setUnattended).not.toHaveBeenCalled();
+    } finally {
+      agent.mockRestore();
+    }
+  });
+
   it("authorizes one online mobile device with native consent and lets the host revoke it", async () => {
     const agent = vi
       .spyOn(navigator, "userAgent", "get")

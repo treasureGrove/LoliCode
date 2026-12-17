@@ -37,9 +37,14 @@ fn worker_command(command: &str) -> bool {
             | "begin_remote_desktop_capture"
             | "remote_desktop_capture_frame"
             | "end_remote_desktop_capture"
+            | "begin_remote_desktop_audio"
+            | "remote_desktop_audio_chunk"
+            | "end_remote_desktop_audio"
             | "begin_remote_assistance_input"
             | "remote_assistance_input_status"
             | "send_remote_assistance_input"
+            | "remote_assistance_clipboard"
+            | "remote_assistance_transfer"
             | "end_remote_assistance_input"
     )
 }
@@ -110,6 +115,14 @@ mod tests {
         ));
         assert!(worker_command("remote_desktop_capture_frame"));
         assert!(worker_command("send_remote_assistance_input"));
+        assert!(worker_command("remote_assistance_clipboard"));
+        assert!(worker_command("remote_assistance_transfer"));
+        assert!(worker_command("begin_remote_desktop_audio"));
+        assert!(worker_command("remote_desktop_audio_chunk"));
+        assert!(worker_command("end_remote_desktop_audio"));
+        assert!(!worker_command("open_file_dialog"));
+        assert!(!worker_command("save_file_dialog"));
+        assert!(!worker_command("copy_text_to_clipboard"));
         assert!(!worker_command("remote_assistance_account_set_unattended"));
         assert!(!worker_command("remote_assistance_account_authorize_elevated_device"));
         assert!(!worker_command("remote_assistance_account_revoke_elevated_device"));

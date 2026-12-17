@@ -79,7 +79,9 @@ export async function inviteKeys(invite: string) {
 }
 
 type InviteKeys = Awaited<ReturnType<typeof inviteKeys>>;
-const epoch = z.union([z.literal(0), z.literal(1)]);
+const retryEpoch = z.union([z.literal(0), z.literal(1)]);
+const epoch = z.union([z.literal(0), z.literal(1), z.literal(2)]);
+export type SignalEpoch = z.infer<typeof epoch>;
 const description = z.object({
   type: z.enum(["offer", "answer"]),
   sdp: z.string().min(1).max(18_000),
@@ -91,8 +93,8 @@ const candidate = z.object({
   usernameFragment: z.string().max(256).nullable().optional(),
 });
 const signal = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hello") }),
-  z.object({ type: z.literal("retry"), epoch: z.literal(0) }),
+  z.object({ type: z.literal("hello"), mediaV1: z.literal(true).optional() }),
+  z.object({ type: z.literal("retry"), epoch: retryEpoch }),
   z.object({ type: z.literal("description"), epoch, description }),
   z.object({ type: z.literal("candidate"), epoch, candidate }),
 ]);
@@ -103,6 +105,37 @@ const iceServer = z.object({
   username: z.string().optional(),
   credential: z.string().optional(),
 });
+
+export const turnTiersProtocol = "lolicode-turn-tiers-v1";
+const turnUrl = z
+  .string()
+  .max(255)
+  .refine((url) => {
+    const parts =
+      /^turns?:(\[[\da-fA-F:]+\]|[\w.-]+)(?::(\d{1,5}))?(?:\?transport=(?:udp|tcp))?$/.exec(
+        url,
+      );
+    if (!parts || Number(parts[2] ?? 1) < 1 || Number(parts[2] ?? 1) > 65535)
+      return false;
+    try {
+      // The URL parser validates the IPv6 literal, which the TURN syntax regex leaves broad.
+      if (parts[1].startsWith("[")) new URL(`http://${parts[1]}`);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+const tierServer = z.strictObject({
+  urls: z.array(turnUrl).min(1).max(8),
+  username: z.string().regex(/^[!-~]{1,256}$/),
+  credential: z.string().regex(/^[!-~]{1,256}$/),
+});
+const turnTiers = z.tuple([tierServer, tierServer]).refine((tiers) => {
+  const urls = tiers.flatMap((tier) => tier.urls);
+  return new Set(urls).size === urls.length;
+});
+export type TurnTiers = z.infer<typeof turnTiers>;
+
 export const serverMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("joined"),
@@ -112,6 +145,7 @@ export const serverMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("peer-ready"),
     ttlMs: z.number().int().nonnegative(),
+    turnTiers: turnTiers.optional(),
   }),
   z.object({ type: z.literal("error"), code: z.string().max(64) }),
   z.object({
@@ -209,8 +243,69 @@ export const displayControlMessage = z.union([
 ]);
 export type DisplayControlMessage = z.infer<typeof displayControlMessage>;
 
-export const streamQualityMode = z.enum(["auto", "2m", "4m", "8m"]);
+export const legacyStreamQualityModes = ["auto", "2m", "4m", "8m"] as const;
+export const streamQualityMode = z.enum([
+  "auto",
+  "1m",
+  "2m",
+  "4m",
+  "8m",
+  "12m",
+  "20m",
+  "30m",
+]);
 export type StreamQualityMode = z.infer<typeof streamQualityMode>;
+
+const streamFormatFields = {
+  resolution: z.enum(["720p", "1080p", "original"]),
+  fps: z.union([z.literal(20), z.literal(30), z.literal(60), z.literal(144)]),
+};
+export const streamFormat = z.object(streamFormatFields).strict();
+export type StreamFormat = z.infer<typeof streamFormat>;
+const streamOptions = z
+  .object({
+    type: z.literal("stream-options"),
+    bitrates: z.array(streamQualityMode).min(1).max(8),
+    formats: z.array(streamFormat).max(12),
+    current: z
+      .object({
+        ...streamFormatFields,
+        width: z.number().int().min(1).max(32768),
+        height: z.number().int().min(1).max(32768),
+      })
+      .strict()
+      .nullable(),
+    accepted: z.boolean(),
+  })
+  .strict()
+  .refine(
+    ({ bitrates, formats, current }) =>
+      new Set(bitrates).size === bitrates.length &&
+      new Set(formats.map(({ resolution, fps }) => `${resolution}:${fps}`))
+        .size === formats.length &&
+      (current === null
+        ? formats.length === 0
+        : formats.some((format) => sameStreamFormat(format, current))),
+  );
+export type StreamOptions = z.infer<typeof streamOptions>;
+
+export const streamFormatFrame = z.union([
+  streamOptions,
+  z
+    .object({ type: z.literal("stream-format-request"), format: streamFormat })
+    .strict(),
+]);
+
+export const cursorModeFrame = z
+  .object({
+    type: z.literal("cursor-mode"),
+    mode: z.enum(["local", "video"]),
+  })
+  .strict();
+
+export function sameStreamFormat(left: StreamFormat, right: StreamFormat) {
+  return left.resolution === right.resolution && left.fps === right.fps;
+}
 
 export const streamStatsLimits = {
   rttMs: 60_000,

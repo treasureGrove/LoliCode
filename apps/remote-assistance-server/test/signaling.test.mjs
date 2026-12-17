@@ -22,11 +22,60 @@ async function fixture(t, env = {}, timings) {
   return `127.0.0.1:${service.server.address().port}`;
 }
 
-async function connect(address, options = {}) {
-  const ws = new WebSocket(`ws://${address}/signal`, { origin, ...options });
+async function connect(address, options = {}, protocol = []) {
+  const ws = new WebSocket(`ws://${address}/signal`, protocol, { origin, ...options });
   await once(ws, 'open');
   return ws;
 }
+
+test('ordered TURN is given only to a mutually capable authenticated pair, with separate role and tier credentials', async (t) => {
+  const primary = { urls: 'turn:primary.example.com:13478?transport=udp', secret: randomBytes(32).toString('hex') };
+  const fallback = { urls: 'turn:fallback.example.com:13478?transport=tcp', secret: randomBytes(32).toString('hex') };
+  const settings = { ...turnSettings,
+    REMOTE_ASSISTANCE_TURN_PRIMARY_URLS: primary.urls, REMOTE_ASSISTANCE_TURN_PRIMARY_SECRET: primary.secret,
+    REMOTE_ASSISTANCE_TURN_FALLBACK_URLS: fallback.urls, REMOTE_ASSISTANCE_TURN_FALLBACK_SECRET: fallback.secret };
+  const address = await fixture(t, settings);
+  const protocol = 'lolicode-turn-tiers-v1';
+
+  async function pair(viewerProtocol) {
+    const room = randomBytes(32).toString('hex');
+    const host = await connect(address, {}, protocol);
+    assert.equal(host.protocol, protocol);
+    const hostJoined = receive(host);
+    join(host, room, 'host', settings.REMOTE_ASSISTANCE_ACCESS_TOKEN);
+    const legacy = await hostJoined;
+    assert.equal(legacy.turnTiers, undefined);
+    assert.deepEqual(legacy.iceServers[1].urls, turnSettings.REMOTE_ASSISTANCE_TURN_URLS.split(','));
+    const viewer = await connect(address, { origin: androidViewerOrigin }, viewerProtocol);
+    const viewerReady = new Promise(resolve => viewer.on('message', data => {
+      const frame = JSON.parse(data.toString());
+      if (frame.type === 'peer-ready') resolve(frame);
+    }));
+    const hostReady = receive(host);
+    const viewerJoined = receive(viewer);
+    join(viewer, room, 'viewer');
+    assert.equal((await viewerJoined).turnTiers, undefined);
+    return { room, host: await hostReady, viewer: await viewerReady };
+  }
+
+  const capable = await pair(protocol);
+  for (const role of ['host', 'viewer']) {
+    for (const [index, { urls, secret }] of [primary, fallback].entries()) {
+      const entry = capable[role].turnTiers[index];
+      assert.deepEqual(entry.urls, [urls]);
+      assert.ok(entry.username.endsWith(`:${capable.room}:${role}`));
+      assert.equal(entry.credential, createHmac('sha1', secret).update(entry.username).digest('base64'));
+      assert.ok(!JSON.stringify(capable[role]).includes(secret));
+    }
+  }
+  assert.notEqual(capable.host.turnTiers[0].credential, capable.host.turnTiers[1].credential);
+  assert.notEqual(capable.host.turnTiers[0].credential, capable.viewer.turnTiers[0].credential);
+  const mixed = await pair([]);
+  assert.equal(mixed.host.turnTiers, undefined);
+  assert.equal(mixed.viewer.turnTiers, undefined);
+  assert.throws(() => readConfig({ ...settings, REMOTE_ASSISTANCE_TURN_FALLBACK_SECRET: primary.secret }), /Ordered TURN/);
+  assert.throws(() => readConfig({ ...settings, REMOTE_ASSISTANCE_TURN_FALLBACK_URLS: '' }), /Ordered TURN/);
+});
 
 function receive(ws) {
   return once(ws, 'message').then(([data]) => JSON.parse(data.toString()));
@@ -35,6 +84,81 @@ function receive(ws) {
 function join(ws, room, role, accessToken) {
   ws.send(JSON.stringify({ type: 'join', room, role, accessToken }));
 }
+
+const mobileProtocols = ['lolicode-turn-tiers-v1', 'lolicode-viewer-resume-v1'];
+async function pairedMobile(t, resumeMs = 12000) {
+  const address = await fixture(t, {}, { joinMs: 1000, pendingMs: 5000, activeMs: 10000, resumeMs });
+  const room = randomBytes(32).toString('hex');
+  const host = await connect(address);
+  join(host, room, 'host');
+  await receive(host);
+  const viewer = await connect(address, { origin: androidViewerOrigin }, mobileProtocols);
+  const ready = new Promise(resolve => viewer.on('message', raw => {
+    const msg = JSON.parse(raw);
+    if (msg.type === 'peer-ready') resolve(msg);
+  }));
+  const paired = receive(host);
+  join(viewer, room, 'viewer');
+  assert.equal((await paired).resumeToken, undefined);
+  const token = (await ready).resumeToken;
+  assert.match(token, /^[\w-]{43}$/);
+  return { address, room, host, viewer, token };
+}
+
+test('Android handoff keeps the room and replays only missing encrypted signals', async (t) => {
+  const { address, host, viewer, room, token } = await pairedMobile(t);
+  const frame = () => ({ type: 'signal', nonce: randomBytes(12).toString('base64url'), data: randomBytes(32).toString('base64url') });
+  host.send(JSON.stringify(frame()));
+  await receive(viewer);
+  viewer.send(JSON.stringify(frame()));
+  await receive(host);
+  viewer.terminate();
+  await once(viewer, 'close');
+  const missed = frame();
+  host.send(JSON.stringify(missed));
+  const mobile = await connect(address, { origin: androidViewerOrigin }, mobileProtocols);
+  const replies = [];
+  const replayed = new Promise(resolve => mobile.on('message', raw => {
+    replies.push(JSON.parse(raw));
+    if (replies.length === 2) resolve();
+  }));
+  const request = JSON.stringify({ type: 'resume', room, token, received: 1 });
+  mobile.send(request);
+  await replayed;
+  assert.equal(replies[0].type, 'resumed');
+  assert.equal(replies[0].received, 1);
+  assert.notEqual(replies[0].token, token);
+  assert.deepEqual(replies[1], missed);
+  const stale = await connect(address, { origin: androidViewerOrigin }, mobileProtocols);
+  stale.send(request);
+  assert.equal((await receive(stale)).code, 'room_unavailable');
+  const next = frame();
+  mobile.send(JSON.stringify(next));
+  assert.deepEqual(await receive(host), next);
+  mobile.close(1000);
+  assert.equal((await once(host, 'close'))[0], 4001);
+});
+
+test('only the opted-in Android viewer can replace a stale socket and no replay can exceed history', async (t) => {
+  const { address, room, token, host, viewer } = await pairedMobile(t);
+  for (const [where, received] of [[origin, 0], [androidViewerOrigin, 1]]) {
+    const stranger = await connect(address, { origin: where }, mobileProtocols);
+    stranger.send(JSON.stringify({ type: 'resume', room, token, received }));
+    assert.equal((await receive(stranger)).code, 'room_unavailable');
+  }
+  const replacement = await connect(address, { origin: androidViewerOrigin }, mobileProtocols);
+  const closed = once(viewer, 'close');
+  replacement.send(JSON.stringify({ type: 'resume', room, token, received: 0 }));
+  assert.equal((await receive(replacement)).type, 'resumed');
+  assert.equal((await closed)[0], 4003);
+  assert.equal(host.readyState, WebSocket.OPEN);
+});
+
+test('abnormal viewer loss has a bounded resume window', async (t) => {
+  const { host, viewer } = await pairedMobile(t, 60);
+  viewer.terminate();
+  assert.equal((await once(host, 'close'))[0], 4001);
+});
 
 function grantedJoin(ws, room, role, ticket) {
   ws.send(JSON.stringify({ type: 'join', room, role, ticket }));

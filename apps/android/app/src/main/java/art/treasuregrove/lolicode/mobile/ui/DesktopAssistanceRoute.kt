@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DesktopAssistanceRoute(model: CompanionViewModel, accountId: String?, onBack: () -> Unit) {
     val context = LocalContext.current
-    val viewer = remember(context) { RemoteAssistanceViewer(context.applicationContext) }
+    val viewer = remember(context, model) { RemoteAssistanceViewer(context.applicationContext, model::desktopFilePicker) }
     val session by viewer.state.collectAsStateWithLifecycle()
     val assistance by model.desktopAssistance.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -75,7 +75,7 @@ internal fun DesktopAssistanceRoute(model: CompanionViewModel, accountId: String
 
     DisposableEffect(viewer, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) leave()
+            if (event == Lifecycle.Event.ON_STOP && !viewer.pickingDocument) leave()
         }
         lifecycle.addObserver(observer)
         onDispose {

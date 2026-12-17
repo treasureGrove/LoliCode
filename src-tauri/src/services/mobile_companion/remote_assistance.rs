@@ -225,6 +225,7 @@ struct RemoteRuntime {
     incoming: BTreeMap<String, PendingIncoming>,
     notified_until: BTreeMap<String, u64>,
     unattended_enabled: bool,
+    unattended_preference_explicitly_enabled: bool,
     unattended_generation: u64,
     unattended_request: Option<UnattendedRequest>,
     consumed_login_grants: BTreeMap<[u8; 32], Instant>,
@@ -284,6 +285,7 @@ enum UnattendedHost {
 enum AccountLoginMode {
     Legacy,
     Required,
+    VerifiedWithLegacyPeer,
     Disabled,
     Unavailable,
 }
@@ -292,9 +294,17 @@ impl AccountLoginMode {
     fn permits(self, grant: &LoginGrant, legacy_permitted: bool) -> bool {
         match self {
             Self::Required => matches!(grant, LoginGrant::Verified(_)),
+            Self::VerifiedWithLegacyPeer => {
+                matches!(grant, LoginGrant::Verified(_))
+                    || (legacy_permitted && matches!(grant, LoginGrant::Absent))
+            }
             Self::Legacy => legacy_permitted && !matches!(grant, LoginGrant::Invalid),
             Self::Disabled | Self::Unavailable => false,
         }
+    }
+
+    fn allows_account_login(self) -> bool {
+        matches!(self, Self::Required | Self::VerifiedWithLegacyPeer)
     }
 }
 
@@ -718,13 +728,18 @@ impl MobileCompanionState {
         let (previous, was_visible, scope) = {
             let mut runtime = remote.runtime.lock().await;
             let host = unattended_host();
+            let preference_path = get_device_config_dir().join(UNATTENDED_PREFERENCE);
+            let preference = read_unattended_choice(&preference_path);
+            runtime.unattended_preference_explicitly_enabled = matches!(preference, Ok(Some(true)));
             let allow_unattended = account_id.as_deref().is_some_and(|id| {
-                matches!(
-                    account_login_mode(id, host),
-                    AccountLoginMode::Legacy | AccountLoginMode::Required
-                )
+                let (mode, _, _) = account_login_policy(
+                    id,
+                    host,
+                    runtime.unattended_preference_explicitly_enabled,
+                );
+                mode == AccountLoginMode::Legacy || mode.allows_account_login()
             }) && host != UnattendedHost::Unsupported
-                && read_unattended_preference(&get_device_config_dir().join(UNATTENDED_PREFERENCE));
+                && preference.is_ok_and(|choice| choice.unwrap_or(true));
             let Some((previous, was_visible)) =
                 runtime.change_account(account_id, allow_unattended)
             else {
@@ -818,6 +833,9 @@ impl MobileCompanionState {
         let (cleanup, setting, result) = {
             let mut runtime = self.0.account.remote.runtime.lock().await;
             let result = persist_unattended_preference(runtime.scope.as_ref(), enabled);
+            if result.is_ok() {
+                runtime.unattended_preference_explicitly_enabled = enabled;
+            }
             let scope = runtime.scope.clone();
             let setting = unattended_setting(&runtime);
             let cleanup = runtime
@@ -1008,16 +1026,20 @@ impl MobileCompanionState {
             return false;
         };
         let host = unattended_host();
-        let mode = account_login_mode(&scope.account_id, host);
+        let (mode, legacy_peer, _) = account_login_policy(
+            &scope.account_id,
+            host,
+            runtime.unattended_preference_explicitly_enabled,
+        );
         if host == UnattendedHost::Unsupported
-            || ((host == UnattendedHost::Elevated || mode == AccountLoginMode::Required)
+            || ((host == UnattendedHost::Elevated || mode.allows_account_login())
                 && !active_local_desktop())
         {
             return false;
         }
-        let legacy_permitted = mode == AccountLoginMode::Legacy
-            && (host == UnattendedHost::Standard
-                || runtime.elevated_binding_matches(Some(binding), read_elevated_binding()));
+        let legacy_permitted = (mode == AccountLoginMode::Legacy
+            && host == UnattendedHost::Standard)
+            || runtime.elevated_binding_matches(Some(binding), legacy_peer);
         mode.permits(&binding.login_grant, legacy_permitted)
     }
 
@@ -1625,12 +1647,16 @@ fn emit_remote_assistance(app: &AppHandle, event: &str, payload: impl Serialize 
     let _ = app.emit_to("main", event, payload);
 }
 
-fn read_unattended_preference(path: &Path) -> bool {
+fn read_unattended_choice(path: &Path) -> Result<Option<bool>, ()> {
     match fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or(false),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => true,
-        Err(_) => false,
+        Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|_| ()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(()),
     }
+}
+
+fn read_unattended_preference(path: &Path) -> bool {
+    read_unattended_choice(path).is_ok_and(|choice| choice.unwrap_or(true))
 }
 
 #[cfg(windows)]
@@ -1711,20 +1737,40 @@ fn account_login_preference(
     }
 }
 
-fn account_login_mode(account_id: &str, host: UnattendedHost) -> AccountLoginMode {
-    effective_account_login_mode(
-        account_login_preference(account_id, host),
+fn account_login_policy(
+    account_id: &str,
+    host: UnattendedHost,
+    unattended_preference_explicitly_enabled: bool,
+) -> (AccountLoginMode, Option<ElevatedBinding>, bool) {
+    let preference = account_login_preference(account_id, host);
+    let configured = !matches!(preference, Ok(None));
+    let legacy_peer = if !configured && host == UnattendedHost::Elevated {
+        read_elevated_binding().filter(|binding| binding.account_id == account_id)
+    } else {
+        None
+    };
+    let mode = effective_account_login_mode(
+        preference,
         host,
         remote_login_grant::issuer_available(),
-    )
+        unattended_preference_explicitly_enabled
+            && legacy_peer.as_ref().is_some_and(|peer| peer.enabled),
+    );
+    (mode, legacy_peer, configured)
 }
 
 fn effective_account_login_mode(
     preference: Result<Option<bool>, String>,
     host: UnattendedHost,
     issuer_available: bool,
+    previously_authorized: bool,
 ) -> AccountLoginMode {
     match preference {
+        Ok(None)
+            if host == UnattendedHost::Elevated && issuer_available && previously_authorized =>
+        {
+            AccountLoginMode::VerifiedWithLegacyPeer
+        }
         Ok(None) if host == UnattendedHost::Standard && issuer_available => {
             AccountLoginMode::Disabled
         }
@@ -1751,42 +1797,39 @@ fn save_account_login(account_id: &str, host: UnattendedHost, enabled: bool) -> 
 
 fn unattended_setting(runtime: &RemoteRuntime) -> RemoteAssistanceUnattendedSetting {
     let host = unattended_host();
-    let account_login = runtime
-        .scope
-        .as_ref()
-        .map(|scope| account_login_preference(&scope.account_id, host));
-    let account_login_configured = !matches!(account_login, None | Some(Ok(None)));
-    let account_login_enabled = matches!(account_login, Some(Ok(Some(true))));
     let account_login_available =
         host != UnattendedHost::Unsupported && remote_login_grant::issuer_available();
-    let mode = effective_account_login_mode(
-        account_login.unwrap_or(Ok(None)),
-        host,
-        account_login_available,
-    );
+    let (mode, legacy_peer, account_login_configured) = runtime
+        .scope
+        .as_ref()
+        .map(|scope| {
+            account_login_policy(
+                &scope.account_id,
+                host,
+                runtime.unattended_preference_explicitly_enabled,
+            )
+        })
+        .unwrap_or_else(|| {
+            (
+                effective_account_login_mode(Ok(None), host, account_login_available, false),
+                None,
+                false,
+            )
+        });
     let requires_device_authorization =
-        host == UnattendedHost::Elevated && !account_login_configured;
-    let authorized = if requires_device_authorization {
-        runtime
-            .scope
-            .as_ref()
-            .zip(read_elevated_binding())
-            .and_then(|(scope, binding)| {
-                (scope.account_id == binding.account_id).then_some(binding)
-            })
-    } else {
-        None
-    };
+        host == UnattendedHost::Elevated && mode == AccountLoginMode::Legacy;
     RemoteAssistanceUnattendedSetting {
         enabled: read_unattended_preference(&get_device_config_dir().join(UNATTENDED_PREFERENCE))
-            && matches!(mode, AccountLoginMode::Legacy | AccountLoginMode::Required)
-            && authorized.as_ref().is_none_or(|binding| binding.enabled),
+            && (mode == AccountLoginMode::Legacy || mode.allows_account_login())
+            && legacy_peer.as_ref().is_none_or(|binding| binding.enabled),
         available: host != UnattendedHost::Unsupported,
         requires_device_authorization,
-        account_login_enabled,
+        account_login_enabled: mode.allows_account_login(),
         account_login_available,
         account_login_configured,
-        authorized_device_id: authorized.map(|binding| binding.device_id),
+        authorized_device_id: legacy_peer
+            .filter(|_| requires_device_authorization)
+            .map(|binding| binding.device_id),
     }
 }
 
@@ -2084,35 +2127,58 @@ mod tests {
             expires_at: 1_900_000_090_000,
         });
         assert!(
-            !effective_account_login_mode(Ok(None), UnattendedHost::Standard, true)
+            !effective_account_login_mode(Ok(None), UnattendedHost::Standard, true, false)
                 .permits(&verified, true)
         );
         assert!(
-            effective_account_login_mode(Ok(None), UnattendedHost::Standard, false)
+            effective_account_login_mode(Ok(None), UnattendedHost::Standard, false, false)
                 .permits(&LoginGrant::Absent, true)
         );
         assert!(
-            effective_account_login_mode(Ok(None), UnattendedHost::Elevated, true)
+            effective_account_login_mode(Ok(None), UnattendedHost::Elevated, true, false)
                 .permits(&LoginGrant::Absent, true)
         );
         assert!(!AccountLoginMode::Legacy.permits(&LoginGrant::Invalid, true));
         assert!(!AccountLoginMode::Legacy.permits(&verified, false));
-        let enabled = effective_account_login_mode(Ok(Some(true)), UnattendedHost::Elevated, true);
+        let enabled =
+            effective_account_login_mode(Ok(Some(true)), UnattendedHost::Elevated, true, false);
         assert!(enabled.permits(&verified, false));
         assert!(!enabled.permits(&LoginGrant::Absent, true));
         assert!(!enabled.permits(&LoginGrant::Invalid, true));
         assert!(
-            !effective_account_login_mode(Ok(Some(false)), UnattendedHost::Elevated, true)
+            !effective_account_login_mode(Ok(Some(false)), UnattendedHost::Elevated, true, true)
                 .permits(&verified, true)
         );
         assert!(
-            !effective_account_login_mode(Ok(Some(true)), UnattendedHost::Elevated, false)
+            !effective_account_login_mode(Ok(Some(true)), UnattendedHost::Elevated, false, true)
                 .permits(&verified, true)
         );
         assert!(
-            !effective_account_login_mode(Err(INVALID.into()), UnattendedHost::Elevated, true)
+            !effective_account_login_mode(Err(INVALID.into()), UnattendedHost::Elevated, true, true)
                 .permits(&verified, true)
         );
+    }
+
+    #[test]
+    fn opted_in_elevated_host_accepts_newly_verified_devices_and_retains_its_pinned_peer() {
+        let verified = LoginGrant::Verified(VerifiedGrant {
+            digest: [42; 32],
+            expires_at: 1_900_000_090_000,
+        });
+        let host = UnattendedHost::Elevated;
+        let activated = effective_account_login_mode(Ok(None), host, true, true);
+        assert!(activated.allows_account_login());
+        assert!(activated.permits(&verified, false));
+        assert!(activated.permits(&LoginGrant::Absent, true));
+        assert!(!activated.permits(&LoginGrant::Absent, false));
+        assert!(!activated.permits(&LoginGrant::Invalid, true));
+
+        let fresh = effective_account_login_mode(Ok(None), host, true, false);
+        assert!(!fresh.allows_account_login());
+        assert!(!fresh.permits(&verified, false));
+        let issuer_missing = effective_account_login_mode(Ok(None), host, false, true);
+        assert!(!issuer_missing.allows_account_login());
+        assert!(!issuer_missing.permits(&verified, false));
     }
 
     #[test]
@@ -2430,6 +2496,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("machine").join(UNATTENDED_PREFERENCE);
         let mut runtime = RemoteRuntime::default();
+        assert_eq!(read_unattended_choice(&path), Ok(None));
         assert!(read_unattended_preference(&path));
         assert!(!runtime.unattended_enabled);
 
@@ -2450,6 +2517,7 @@ mod tests {
         assert!(!restored.unattended_enabled);
 
         write_json_file_private(&path, &true).unwrap();
+        assert_eq!(read_unattended_choice(&path), Ok(Some(true)));
         assert!(read_unattended_preference(&path));
         fs::write(&path, b"unfinished").unwrap();
         assert!(!read_unattended_preference(&path));

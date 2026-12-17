@@ -46,6 +46,39 @@ pub enum Button {
     Right,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AssistanceClipboardAction {
+    Read,
+    Write,
+    Paste,
+    Copy,
+    CopyRead,
+    SelectAll,
+    Undo,
+    Redo,
+    #[serde(other)]
+    Invalid,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AssistanceTransferAction {
+    PickFile,
+    SaveFile,
+    ReadImage,
+    WriteImage,
+    Cancel,
+    #[serde(other)]
+    Invalid,
+}
+
+#[derive(serde::Serialize)]
+pub struct AssistanceTransferPayload {
+    name: String,
+    data: String,
+}
+
 #[tauri::command]
 pub async fn begin_remote_assistance_input(
     window: WebviewWindow,
@@ -123,6 +156,76 @@ pub async fn send_remote_assistance_input(
 }
 
 #[tauri::command]
+pub async fn remote_assistance_clipboard(
+    window: WebviewWindow,
+    state: State<'_, MobileCompanionState>,
+    token: String,
+    action: AssistanceClipboardAction,
+    text: Option<String>,
+) -> Result<Option<String>, String> {
+    #[cfg(windows)]
+    {
+        authorize_remote_media(&window, &state, &token).await?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+        let task = tokio::task::spawn_blocking(move || {
+            windows::clipboard::transfer(&window, &token, action, text.as_deref(), deadline)
+        });
+        // A clipboard owner may stall Windows delayed rendering. Stop waiting and
+        // discard any later read result without blocking the session's input queue.
+        let result = if matches!(
+            action,
+            AssistanceClipboardAction::Read | AssistanceClipboardAction::CopyRead
+        ) {
+            tokio::time::timeout_at(deadline.into(), task)
+                .await
+                .map_err(|_| "unavailable")?
+        } else {
+            task.await
+        };
+        result.map_err(|_| "unavailable")?.map_err(String::from)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, state, token, action, text);
+        Err("unavailable".into())
+    }
+}
+
+#[cfg(windows)]
+pub(crate) async fn authorize_remote_media(
+    window: &WebviewWindow,
+    state: &MobileCompanionState,
+    token: &str,
+) -> Result<windows::RemoteMediaGrant, String> {
+    if let Some(request_id) = windows::unattended_request(window, token).map_err(|_| "denied")? {
+        if !state.remote_assistance_allows_unattended(&request_id).await {
+            let _ = windows::end(window, token);
+            return Err("denied".into());
+        }
+    }
+    windows::RemoteMediaGrant::new(window, token)
+}
+
+#[tauri::command]
+pub async fn remote_assistance_transfer(
+    window: WebviewWindow,
+    state: State<'_, MobileCompanionState>,
+    token: String,
+    job_id: u32,
+    action: AssistanceTransferAction,
+    name: Option<String>,
+    data: Option<String>,
+) -> Result<Option<AssistanceTransferPayload>, String> {
+    #[cfg(windows)]
+    return windows::transfer::run(window, &state, token, job_id, action, name, data).await;
+    #[cfg(not(windows))]
+    {
+        let _ = (window, state, token, job_id, action, name, data);
+        Err("unavailable".into())
+    }
+}
+
+#[tauri::command]
 pub async fn end_remote_assistance_input(
     window: WebviewWindow,
     token: String,
@@ -160,6 +263,9 @@ pub(crate) fn remote_assistance_input_is_idle() -> bool {
 
 #[cfg(windows)]
 mod windows {
+    pub(super) mod clipboard;
+    pub(super) mod transfer;
+
     use super::{AssistanceInput, Button, WebviewWindow};
     use crate::services::remote_desktop_capture::{
         unattended_capture_source, with_unattended_capture, DesktopBounds, DesktopCaptureSource,
@@ -192,7 +298,7 @@ mod windows {
 
     const LEASE: Duration = Duration::from_secs(3);
     const SESSION_LIMIT: Duration = Duration::from_secs(20 * 60);
-    const MAX_EVENTS_PER_SECOND: u32 = 120;
+    const MAX_EVENTS_PER_SECOND: u32 = 240;
     const DRAG_POINTS: usize = 9;
     const MAX_TEXT_UNITS: usize = 64;
     const STOP_HOTKEY_ID: i32 = 1;
@@ -226,6 +332,29 @@ mod windows {
         hwnd: usize,
     }
 
+    /// A media operation may outlive the IPC call that started it. Recheck the
+    /// exact lease for each operation without extending its lifetime.
+    #[derive(Clone)]
+    pub(crate) struct RemoteMediaGrant {
+        owner: InputOwner,
+        token: String,
+    }
+
+    impl RemoteMediaGrant {
+        pub(super) fn new(window: &WebviewWindow, token: &str) -> Result<Self, String> {
+            let owner = input_owner(window).map_err(|_| "denied")?;
+            active(&mut gate(), owner, token).ok_or("denied")?;
+            Ok(Self {
+                owner,
+                token: token.to_owned(),
+            })
+        }
+
+        pub(crate) fn is_active(&self) -> bool {
+            active(&mut gate(), self.owner, &self.token).is_some()
+        }
+    }
+
     struct Grant {
         token: Uuid,
         owner: InputOwner,
@@ -240,6 +369,30 @@ mod windows {
     impl Grant {
         fn belongs_to(&self, owner: InputOwner, token: Uuid) -> bool {
             self.owner == owner && self.token == token
+        }
+
+        fn consume(&mut self, now: Instant, cost: u32) -> bool {
+            if now.duration_since(self.rate_since) >= Duration::from_secs(1) {
+                self.rate_since = now;
+                self.events = 0;
+            }
+            if cost > MAX_EVENTS_PER_SECOND - self.events {
+                return false;
+            }
+            self.events += cost;
+            true
+        }
+
+        fn while_captured<T>(&self, run: impl FnOnce() -> T) -> Option<T> {
+            if transfer::picker_active() {
+                return None;
+            }
+            if let Some(request_id) = &self.unattended_request {
+                let source = self.screen.capture.as_ref()?;
+                with_unattended_capture(self.owner.hwnd, request_id, source, run)
+            } else {
+                Some(run())
+            }
         }
     }
 
@@ -425,7 +578,7 @@ mod windows {
 
     fn confirm_control(hwnd: HWND) -> bool {
         let title = "允许远程桌面控制？\0".encode_utf16().collect::<Vec<_>>();
-        let message = "对方将可以在共享屏幕上使用鼠标和键盘。仅在确认对方身份并同意本次协助时允许。\n\n按 Ctrl+Shift+F11 可立即停止控制。授权最多持续 20 分钟。\0"
+        let message = "对方可在共享屏幕上使用键鼠、读取或覆盖本机剪贴板中的文字和图片（可能含密码等敏感信息），也可打开系统声音传输（默认关闭）。\n\n每次收发文件均需你在本机选择文件或保存位置，单个文件最大 32 MiB。请仅允许可信的人协助。\n\n按 Ctrl+Shift+F11 可立即停止控制。授权最多持续 20 分钟。\0"
             .encode_utf16()
             .collect::<Vec<_>>();
         // A local native modal asks even if a renderer requests permission without a click.
@@ -503,7 +656,7 @@ mod windows {
             || now >= grant.expires_at
             || (grant.unattended_request.is_none() && !visible(owner.hwnd as HWND))
             || (grant.unattended_request.is_some()
-                && !crate::services::remote_desktop_capture::active_local_desktop())
+                && !crate::services::remote_desktop_capture::active_local_desktop_fast())
             || Screen::current(owner, grant.unattended_request.as_deref()).as_ref()
                 != Some(&grant.screen)
             || foreground().is_none()
@@ -561,10 +714,10 @@ mod windows {
         let owner = input_owner(window)?;
         let mut state = gate();
         let grant = active(&mut state, owner, token).ok_or(ENDED)?;
-        let now = Instant::now();
-        if now.duration_since(grant.rate_since) >= Duration::from_secs(1) {
-            grant.rate_since = now;
-            grant.events = 0;
+        // The native picker is local-only. Ignore remote input without ending
+        // the grant or interrupting the independent status heartbeat.
+        if transfer::picker_active() {
+            return Ok(());
         }
         let cost = match &input {
             AssistanceInput::Text { text } => {
@@ -574,11 +727,7 @@ mod windows {
             _ => 1,
         }
         .max(1);
-        if grant.events + cost > MAX_EVENTS_PER_SECOND {
-            return Ok(());
-        }
-        grant.events += cost;
-        if locally_held_input() {
+        if !grant.consume(Instant::now(), cost) || locally_held_input() {
             return Ok(());
         }
         let Some(gui) = foreground() else {
@@ -597,13 +746,7 @@ mod windows {
                     && external_owner(unsafe { WindowFromPhysicalPoint(point) }).is_some()
             }
             AssistanceInput::Drag { .. } => gui.hwndCapture.is_null(),
-            AssistanceInput::Key { .. } => {
-                grant.screen.contains_window(gui.hwndActive)
-                    && external_owner(gui.hwndActive).is_some()
-                    && (gui.hwndFocus.is_null()
-                        || (grant.screen.contains_window(gui.hwndFocus)
-                            && external_owner(gui.hwndFocus).is_some()))
-            }
+            AssistanceInput::Key { .. } => accepts_keys(&grant.screen, &gui),
             AssistanceInput::Text { .. } => {
                 let active = external_owner(gui.hwndActive);
                 grant.screen.contains_window(gui.hwndActive)
@@ -613,16 +756,19 @@ mod windows {
             }
         };
         if allowed {
-            if let Some(request_id) = &grant.unattended_request {
-                let source = grant.screen.capture.as_ref().ok_or(ENDED)?;
-                return with_unattended_capture(owner.hwnd, request_id, source, || {
-                    inject(&grant.screen, input)
-                })
+            return grant
+                .while_captured(|| inject(&grant.screen, input))
                 .ok_or(ENDED)?;
-            }
-            inject(&grant.screen, input)?;
         }
         Ok(())
+    }
+
+    fn accepts_keys(screen: &Screen, gui: &GUITHREADINFO) -> bool {
+        screen.contains_window(gui.hwndActive)
+            && external_owner(gui.hwndActive).is_some()
+            && (gui.hwndFocus.is_null()
+                || (screen.contains_window(gui.hwndFocus)
+                    && external_owner(gui.hwndFocus).is_some()))
     }
 
     fn foreground() -> Option<GUITHREADINFO> {
@@ -1047,7 +1193,7 @@ mod windows {
                 hwnd: 42,
             };
             let token = Uuid::new_v4();
-            let grant = Grant {
+            let mut grant = Grant {
                 token,
                 owner,
                 screen: Screen {
@@ -1071,6 +1217,11 @@ mod windows {
             ));
             assert!(!grant.belongs_to(InputOwner { hwnd: 43, ..owner }, token));
             assert!(!grant.belongs_to(owner, Uuid::new_v4()));
+            assert!(grant.while_captured(|| ()).is_none());
+            assert!(grant.consume(now, MAX_EVENTS_PER_SECOND));
+            assert!(!grant.consume(now, 1));
+            assert!(grant.consume(now + Duration::from_secs(1), 1));
+            assert_eq!(grant.events, 1);
         }
 
         #[test]

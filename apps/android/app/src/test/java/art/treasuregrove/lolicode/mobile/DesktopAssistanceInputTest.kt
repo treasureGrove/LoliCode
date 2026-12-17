@@ -1,17 +1,30 @@
 package art.treasuregrove.lolicode.mobile
 
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
+import art.treasuregrove.lolicode.mobile.data.AssistanceCaptureFormat
+import art.treasuregrove.lolicode.mobile.data.AssistanceCaptureResolution
+import art.treasuregrove.lolicode.mobile.data.AssistanceCaptureSettings
 import art.treasuregrove.lolicode.mobile.data.AssistanceControlGrant
+import art.treasuregrove.lolicode.mobile.data.AssistanceCursorMode
+import art.treasuregrove.lolicode.mobile.data.AssistanceCursorSelection
 import art.treasuregrove.lolicode.mobile.data.AssistanceDisplay
 import art.treasuregrove.lolicode.mobile.data.AssistanceDisplayList
+import art.treasuregrove.lolicode.mobile.data.AssistanceHostVideoLimit
+import art.treasuregrove.lolicode.mobile.data.AssistanceHostVideoStats
 import art.treasuregrove.lolicode.mobile.data.AssistanceQuality
 import art.treasuregrove.lolicode.mobile.data.AssistanceStatsSampler
+import art.treasuregrove.lolicode.mobile.data.AssistanceStreamOptions
 import art.treasuregrove.lolicode.mobile.data.AssistanceStreamStats
+import art.treasuregrove.lolicode.mobile.data.AssistanceViewerState
 import art.treasuregrove.lolicode.mobile.data.InboundAssistanceVideo
 import art.treasuregrove.lolicode.mobile.data.QualityReport
 import art.treasuregrove.lolicode.mobile.data.validAssistanceText
 import art.treasuregrove.lolicode.mobile.ui.DesktopKey
 import art.treasuregrove.lolicode.mobile.ui.DesktopPoint
+import art.treasuregrove.lolicode.mobile.ui.DesktopTwoFingerGesture
+import art.treasuregrove.lolicode.mobile.ui.DesktopViewport
+import art.treasuregrove.lolicode.mobile.ui.desktopFrame
 import art.treasuregrove.lolicode.mobile.ui.desktopKey
 import art.treasuregrove.lolicode.mobile.ui.desktopHardwareKey
 import art.treasuregrove.lolicode.mobile.ui.desktopMouseWheelStep
@@ -59,6 +72,65 @@ class DesktopAssistanceInputTest {
         assertNull(desktopPoint(200f, 400f, 400, 800, 0, 0))
         assertNull(desktopPoint(100f, 250f, 1200, 500, 1080, 1920))
         assertNull(desktopPoint(Float.NaN, 250f, 1200, 500, 1080, 1920))
+    }
+
+    @Test fun keepsThePinchFocusOnTheSameRemotePixelAndExcludesBlackBars() {
+        val fit = checkNotNull(desktopFrame(400f, 800f, 1920, 1080))
+        val zoom = fit.zoomAt(DesktopViewport(), Offset(100f, 400f), Offset(130f, 400f), 2f)
+        assertEquals(DesktopViewport(2f, Offset(130f, 0f)), zoom)
+        assertEquals(desktopPoint(100f, 400f, 400, 800, 1920, 1080),
+            desktopPoint(130f, 400f, 400, 800, 1920, 1080, zoom))
+        assertNull(desktopPoint(130f, 100f, 400, 800, 1920, 1080, zoom))
+        assertNull(desktopPoint(-1f, 400f, 400, 800, 1920, 1080, zoom))
+        val moved = relativeDesktopPoint(DesktopPoint(0.25, 0.5), 80f, 0f, 400, 800, 1920, 1080, zoom)
+        assertEquals(desktopPoint(210f, 400f, 400, 800, 1920, 1080, zoom), moved)
+        assertEquals(desktopPoint(400f, 400f, 400, 800, 1920, 1080, zoom),
+            relativeDesktopPoint(moved, 900f, 0f, 400, 800, 1920, 1080, zoom))
+    }
+
+    @Test fun keepsPortraitTouchAndZoomAlignedAboveTheTrackpad() {
+        val bounds = checkNotNull(desktopFrame(1080f, 2400f, 1280, 720))
+        val home = bounds.restingViewport(2.75f)
+        val cutout = bounds.restingViewport(2.75f, safeTop = 169)
+        assertEquals(389.0, bounds.transform(cutout).top, 0.01)
+        val center = Offset(540f, 556.75f)
+        assertEquals(DesktopPoint(0.5, 0.5), desktopPoint(center.x, center.y, 1080, 2400, 1280, 720, home))
+        assertNull(desktopPoint(540f, 1600f, 1080, 2400, 1280, 720, home))
+        val zoomed = bounds.zoomAt(home, center, center, 1.5f)
+        assertEquals(DesktopPoint(0.5, 0.5), desktopPoint(center.x, center.y, 1080, 2400, 1280, 720, zoomed))
+        assertEquals(DesktopViewport(), desktopFrame(2400f, 1080f, 1280, 720)!!.restingViewport(2.75f))
+    }
+
+    @Test fun clampsZoomAndPanToTheImageAndRestoresFitOnPinchIn() {
+        val fit = checkNotNull(desktopFrame(400f, 400f, 1280, 1280))
+        val edge = fit.zoomAt(DesktopViewport(), Offset.Zero, Offset(5000f, -5000f), 12f)
+        assertEquals(DesktopViewport(5f, Offset(800f, -800f)), edge)
+        assertEquals(DesktopPoint(0.0, 1.0), desktopPoint(0f, 400f, 400, 400, 1280, 1280, edge))
+        assertEquals(DesktopPoint(0.1, 0.9), fit.visiblePointer(edge, DesktopPoint(0.5, 0.5)))
+        assertEquals(DesktopPoint(0.2, 1.0), fit.visiblePointer(edge, DesktopPoint(0.2, 1.0)))
+        assertEquals(DesktopViewport(), fit.zoomAt(edge, Offset.Zero, Offset.Zero, 0.1f))
+    }
+
+    @Test fun separatesPinchAndTwoFingerPanFromRemoteWheelTicks() {
+        val fit = checkNotNull(desktopFrame(400f, 400f, 1280, 1280))
+        fun gesture(start: DesktopViewport = DesktopViewport()) = DesktopTwoFingerGesture(
+            fit, start, Offset(150f, 200f), Offset(250f, 200f), slop = 8f, wheelTick = 38f,
+        )
+        val wheel = gesture()
+        assertEquals(0, wheel.update(Offset(148f, 222f), Offset(252f, 222f)))
+        assertEquals(1, wheel.update(Offset(144f, 242f), Offset(256f, 242f)))
+        assertEquals(-3, wheel.update(Offset(120f, 82f), Offset(280f, 82f)))
+        assertEquals(DesktopViewport(), wheel.viewport)
+
+        val pinch = gesture()
+        assertEquals(0, pinch.update(Offset(100f, 250f), Offset(300f, 250f)))
+        assertEquals(DesktopViewport(2f, Offset(0f, 50f)), pinch.viewport)
+        val pan = gesture(pinch.viewport)
+        assertEquals(0, pan.update(Offset(190f, 250f), Offset(290f, 250f)))
+        assertEquals(DesktopViewport(2f, Offset(40f, 100f)), pan.viewport)
+        assertEquals(0, pan.update(Offset(170f, 100f), Offset(210f, 100f)))
+        assertEquals(DesktopViewport(), pan.viewport)
+        assertEquals(0, pan.update(Offset(170f, 150f), Offset(210f, 150f)))
     }
 
     @Test fun mapsAsciiToTheWindowsKeyWhitelist() {
@@ -130,9 +202,9 @@ class DesktopAssistanceInputTest {
         val sampler = AssistanceStatsSampler()
         val first = InboundAssistanceVideo("video/42", 1_000_000.0, 10_000, 100, 3, 100, null, 0.004)
         assertEquals(AssistanceStreamStats(rttMs = 26, jitterMs = 4), sampler.sample(first, 0.026))
-        val next = first.copy(timestampUs = 3_000_000.0, bytes = 260_000, received = 190, lost = 13, frames = 160)
+        val next = first.copy(timestampUs = 3_000_000.0, bytes = 260_000, received = 190, lost = 13, frames = 160, fps = 90.0)
         assertEquals(AssistanceStreamStats(30, 1000, 100, 4, 30), sampler.sample(next, 0.03))
-        assertEquals(AssistanceStreamStats(jitterMs = 4), sampler.sample(next.copy(id = "video/43"), null))
+        assertEquals(AssistanceStreamStats(jitterMs = 4, fps = 90), sampler.sample(next.copy(id = "video/43"), null))
         sampler.reset()
         assertEquals(AssistanceStreamStats(jitterMs = 4, fps = 60), sampler.sample(next.copy(fps = 60.0), 61.0))
         val resetCounters = first.copy(timestampUs = 5_000_000.0, jitterSeconds = -1.0, fps = Double.NaN)
@@ -146,8 +218,105 @@ class DesktopAssistanceInputTest {
             QualityReport.read("""{"type":"stream-quality","mode":"auto","accepted":true}"""))
         assertEquals(QualityReport(AssistanceQuality.Cap4, false),
             QualityReport.read("""{"type":"stream-quality","mode":"4m","accepted":false}"""))
+        assertEquals(QualityReport(AssistanceQuality.Cap1, true),
+            QualityReport.read("""{"type":"stream-quality","mode":"1m","accepted":true}"""))
         assertNull(QualityReport.read("""{"type":"stream-quality","mode":"40m","accepted":true}"""))
         assertNull(QualityReport.read("""{"type":"stream-quality","mode":"4m","accepted":"true"}"""))
         assertNull(QualityReport.read("""{"type":"stream-quality","mode":"4m","accepted":true,"video":"other"}"""))
     }
+
+    @Test fun localCursorRequiresAnAcknowledgementForTheCurrentGrant() {
+        val video = AssistanceCursorMode.Video
+        val local = AssistanceCursorMode.Local
+        val selection = AssistanceCursorSelection()
+        assertNull(selection.pending(wantLocal = false))
+        selection.acknowledge(local)
+        assertFalse(selection.showsLocal(wantLocal = true))
+        assertEquals(local, selection.pending(wantLocal = true))
+        selection.sent(local)
+        assertNull(selection.pending(wantLocal = true))
+        assertFalse(selection.showsLocal(wantLocal = true)) // Legacy host never acknowledges.
+        selection.acknowledge(local)
+        assertTrue(selection.showsLocal(wantLocal = true))
+        assertFalse(selection.showsLocal(wantLocal = false))
+
+        selection.revoke()
+        selection.acknowledge(local)
+        assertFalse(selection.showsLocal(wantLocal = true))
+        assertEquals(video, selection.pending(wantLocal = false))
+        assertEquals(local, selection.pending(wantLocal = true)) // A coalesced regrant sends again.
+        selection.sent(video)
+        selection.acknowledge(local)
+        assertFalse(selection.showsLocal(wantLocal = true))
+        assertNull(selection.pending(wantLocal = false))
+    }
+
+    @Test fun readsStrictCursorModesAndNullableHostFrameMetrics() {
+        fun parse(raw: String) = Json.parseToJsonElement(raw).jsonObject
+        val local = """{"type":"cursor-mode","mode":"local"}"""
+        assertEquals(local, AssistanceCursorMode.Local.toWire().toString())
+        assertEquals(AssistanceCursorMode.Local, AssistanceCursorMode.read(parse(local)))
+        assertEquals(AssistanceCursorMode.Video, AssistanceCursorMode.read(parse(local.replace("local", "video"))))
+        assertNull(AssistanceCursorMode.read(parse(local.replace("local", "other"))))
+        assertNull(AssistanceCursorMode.read(parse("""{"type":"cursor-mode","mode":"local","x":0}""")))
+
+        val stats = """{"type":"host-video-stats","captureFps":60,"encodeFps":10,"limit":"cpu"}"""
+        assertEquals(AssistanceHostVideoStats(60, 10, AssistanceHostVideoLimit.Cpu), AssistanceHostVideoStats.read(parse(stats)))
+        assertEquals(AssistanceHostVideoStats(null, 240, null), AssistanceHostVideoStats.read(parse(
+            """{"type":"host-video-stats","captureFps":null,"encodeFps":240,"limit":null}""")))
+        assertNull(AssistanceHostVideoStats.read(parse(stats.replace("60", "241"))))
+        assertNull(AssistanceHostVideoStats.read(parse(stats.replace("60", "\"60\""))))
+        assertNull(AssistanceHostVideoStats.read(parse(stats.replace("60", "-1"))))
+        assertNull(AssistanceHostVideoStats.read(parse(stats.replace("cpu", "unsupported"))))
+        assertNull(AssistanceHostVideoStats.read(parse("""{"type":"host-video-stats","captureFps":null,"limit":null}""")))
+    }
+
+    @Test fun readsAdvertisedBitratesAndCaptureCombinationsWithoutExpandingThem() {
+        val legacy = AssistanceViewerState()
+        assertEquals(listOf("auto", "2m", "4m", "8m"), legacy.bitrateChoices.map { it.wire })
+
+        val bitratesOnly = checkNotNull(streamOptions("""
+            {"type":"stream-options","bitrates":["auto","1m","12m"],"formats":[],"current":null,"accepted":true}
+        """))
+        assertEquals(listOf("auto", "1m", "12m"), legacy.copy(streamOptions = bitratesOnly).bitrateChoices.map { it.wire })
+        assertTrue(bitratesOnly.formats.isEmpty())
+        assertNull(bitratesOnly.current)
+
+        val capture = checkNotNull(streamOptions("""
+            {"type":"stream-options","bitrates":["auto","1m"],
+             "formats":[{"resolution":"720p","fps":60},{"resolution":"1080p","fps":30}],
+             "current":{"resolution":"720p","fps":60,"width":1280,"height":720},"accepted":false}
+        """))
+        val selected = AssistanceCaptureFormat(AssistanceCaptureResolution.P720, 60)
+        val requested = AssistanceCaptureFormat(AssistanceCaptureResolution.P1080, 30)
+        assertEquals(listOf(selected, requested), capture.formats)
+        assertEquals(AssistanceCaptureSettings(selected, 1280, 720), capture.current)
+        assertFalse(capture.accepted)
+        assertEquals("""{"type":"stream-format-request","format":{"resolution":"1080p","fps":30}}""",
+            requested.toRequest().toString())
+    }
+
+    @Test fun rejectsDuplicateUnadvertisedAndInvalidCaptureOptions() {
+        val offered = """{"resolution":"original","fps":144}"""
+        val active = """{"resolution":"original","fps":144,"width":32768,"height":1}"""
+        fun message(bitrates: String = """["auto","1m"]""", formats: String = "[$offered]", current: String = active) =
+            """{"type":"stream-options","bitrates":$bitrates,"formats":$formats,"current":$current,"accepted":true}"""
+        val options = checkNotNull(streamOptions(message()))
+        assertEquals(32768, options.current?.width)
+        assertEquals(144, options.current?.format?.fps)
+        assertNull(streamOptions(message(bitrates = "[]")))
+        assertNull(streamOptions(message(bitrates = """["auto","1m","1m"]""")))
+        assertNull(streamOptions(message(bitrates = """["auto","40m"]""")))
+        assertNull(streamOptions(message(formats = "[$offered,$offered]")))
+        assertNull(streamOptions(message(formats = "[${List(13) { offered }.joinToString()}]")))
+        assertNull(streamOptions(message(formats = "[]")))
+        assertNull(streamOptions(message(current = "null")))
+        assertNull(streamOptions(message(formats = """[{"resolution":"original","fps":"144"}]""")))
+        assertNull(streamOptions(message(formats = """[{"resolution":"original","fps":120}]""")))
+        assertNull(streamOptions(message(current = active.replace("32768", "32769"))))
+        assertNull(streamOptions(message(current = active.replace("32768", "0"))))
+        assertNull(streamOptions(message().replace("accepted\":true", "accepted\":\"true\"")))
+    }
+
+    private fun streamOptions(raw: String) = AssistanceStreamOptions.read(Json.parseToJsonElement(raw).jsonObject)
 }
