@@ -1,0 +1,466 @@
+{
+  "matting": "Connected chroma key, narrow dark green hair-gap key, 0.35 px matte refinement, localized top margin repair on the shake clip, premultiplied Lanczos, and VP9 alpha at 400 square / 24 fps. No audio.",
+  "fitCheck": "Composited on light and dark at the same scale. Boot and iris distances in samples are in 400-square runtime pixels; convert to display pixels by multiplying by 192/400.",
+  "clips": [
+    {
+      "action": "stretch",
+      "source": "design/ip/D-pinkdog-ambient-v7/source-videos/stretch-seedance20-square.mp4",
+      "sourceSha256": "579bd446b917c8b4f1d0d67438c6ba80c46081d8fba28fdf4a8c7e310260603c",
+      "native": {
+        "width": 960,
+        "height": 960,
+        "fps": "60/1",
+        "duration": "5.088005"
+      },
+      "width": 400,
+      "height": 400,
+      "fps": 24,
+      "frames": 121,
+      "durationSeconds": 5.041666666666667,
+      "minimumSourceMarginPixels": 38,
+      "residualGreenPixelsCleared": 268258,
+      "protectedChanges": 0,
+      "baseline": {
+        "file": "companion-idle-video-v4.webm",
+        "bootSupportRows": [383, 383],
+        "interpupillaryDistance": 48.826952691862786
+      },
+      "asset": {
+        "file": "companion-stretch-video-v7.webm",
+        "bytes": 2094009,
+        "sha256": "ebd549d5a8075d487946b7ee918600e2425071679b54d1a68412c8ae8ae1ae24"
+      },
+      "decoded": [
+        {
+          "frame": 0,
+          "timeSeconds": 0,
+          "transparentFraction": 0.614575,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9919063710541498,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 49.65082179519559
+        },
+        {
+          "frame": 8,
+          "timeSeconds": 0.3333333333333333,
+          "transparentFraction": 0.610025,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9151072785458673,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": 49.13817383626272
+        },
+        {
+          "frame": 18,
+          "timeSeconds": 0.75,
+          "transparentFraction": 0.615,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.872669119816169,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 27,
+          "timeSeconds": 1.125,
+          "transparentFraction": 0.6117,
+          "opaqueGreenPixels": 1,
+          "silhouetteIoU": 0.8740739595094112,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 36,
+          "timeSeconds": 1.5,
+          "transparentFraction": 0.600775,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8377820645103405,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 48,
+          "timeSeconds": 2,
+          "transparentFraction": 0.5963375,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8474414155906265,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 72,
+          "timeSeconds": 3,
+          "transparentFraction": 0.60566875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9009921005162654,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 96,
+          "timeSeconds": 4,
+          "transparentFraction": 0.6092875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8949640063573187,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": 49.47132809023426
+        },
+        {
+          "frame": 120,
+          "timeSeconds": 5,
+          "transparentFraction": 0.6146375,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9910820255835421,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 49.1228233577637
+        }
+      ],
+      "trimmedOpeningSeconds": 0,
+      "repairedTopBorderFrames": 0,
+      "evidence": "design/ip/D-pinkdog-ambient-v7/evidence/stretch_light_dark.png"
+    },
+    {
+      "action": "shake",
+      "source": "design/ip/D-pinkdog-ambient-v7/source-videos/shake-seedance20-square.mp4",
+      "sourceSha256": "e53a8ec6acc459b18d9526cc8db0e6192668bd9afe81998181ebc2a052c2866e",
+      "native": {
+        "width": 960,
+        "height": 960,
+        "fps": "60/1",
+        "duration": "5.061950"
+      },
+      "width": 400,
+      "height": 400,
+      "fps": 24,
+      "trimmedOpeningSeconds": 0,
+      "frames": 121,
+      "durationSeconds": 5.041666666666667,
+      "minimumSourceMarginPixels": 0,
+      "repairedTopBorderFrames": 8,
+      "residualGreenPixelsCleared": 279962,
+      "protectedChanges": 0,
+      "baseline": {
+        "file": "companion-idle-video-v4.webm",
+        "bootSupportRows": [383, 383],
+        "interpupillaryDistance": 48.826952691862786
+      },
+      "asset": {
+        "file": "companion-shake-video-v7.webm",
+        "bytes": 1781449,
+        "sha256": "a9e677696a73a30d2353c2f3c69b8c13ec5e6ff2887b566e2187a8d972062b8e"
+      },
+      "decoded": [
+        {
+          "frame": 0,
+          "timeSeconds": 0,
+          "transparentFraction": 0.6144375,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.991563545288273,
+          "bootSupportRows": [383, 382],
+          "interpupillaryDistance": 49.359156247894006
+        },
+        {
+          "frame": 8,
+          "timeSeconds": 0.3333333333333333,
+          "transparentFraction": 0.61413125,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9914003294892916,
+          "bootSupportRows": [383, 382],
+          "interpupillaryDistance": 49.23697798735896
+        },
+        {
+          "frame": 18,
+          "timeSeconds": 0.75,
+          "transparentFraction": 0.6032375,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7592611226910084,
+          "bootSupportRows": [383, 382],
+          "interpupillaryDistance": 49.247600573482664
+        },
+        {
+          "frame": 27,
+          "timeSeconds": 1.125,
+          "transparentFraction": 0.5944875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7680666018195342,
+          "bootSupportRows": [383, 382],
+          "interpupillaryDistance": 49.61510759884531
+        },
+        {
+          "frame": 36,
+          "timeSeconds": 1.5,
+          "transparentFraction": 0.59180625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.777564579872845,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 48,
+          "timeSeconds": 2,
+          "transparentFraction": 0.60190625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8200344091124822,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 72,
+          "timeSeconds": 3,
+          "transparentFraction": 0.60321875,
+          "opaqueGreenPixels": 2,
+          "silhouetteIoU": 0.9244370465751703,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 96,
+          "timeSeconds": 4,
+          "transparentFraction": 0.6146,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9912993326192634,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": 49.700524632646804
+        },
+        {
+          "frame": 120,
+          "timeSeconds": 5,
+          "transparentFraction": 0.6148625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9906056860321384,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 49.02892981747077
+        }
+      ],
+      "evidence": "design/ip/D-pinkdog-ambient-v7/evidence/shake_light_dark.png"
+    },
+    {
+      "action": "drowsy",
+      "source": "design/ip/D-pinkdog-ambient-v7/source-videos/drowsy-seedance20-square.mp4",
+      "sourceSha256": "965db2f583a3f4c4fc116fd1948c501070d1970bef23dc22c841b2f6cfbe676c",
+      "native": {
+        "width": 960,
+        "height": 960,
+        "fps": "60/1",
+        "duration": "5.088005"
+      },
+      "width": 400,
+      "height": 400,
+      "fps": 24,
+      "frames": 120,
+      "durationSeconds": 5,
+      "minimumSourceMarginPixels": 38,
+      "residualGreenPixelsCleared": 238406,
+      "protectedChanges": 0,
+      "baseline": {
+        "file": "companion-idle-video-v4.webm",
+        "bootSupportRows": [383, 383],
+        "interpupillaryDistance": 48.826952691862786
+      },
+      "asset": {
+        "file": "companion-drowsy-video-v7.webm",
+        "bytes": 1691891,
+        "sha256": "4ca9e09ee7a5d018a697539f87ad64a32ac99286898b08526c60e732c09fa502"
+      },
+      "decoded": [
+        {
+          "frame": 0,
+          "timeSeconds": 0,
+          "transparentFraction": 0.61455,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9919721746010813,
+          "bootSupportRows": [382, 382],
+          "interpupillaryDistance": 49.532097479775345
+        },
+        {
+          "frame": 8,
+          "timeSeconds": 0.3333333333333333,
+          "transparentFraction": 0.61421875,
+          "opaqueGreenPixels": 1,
+          "silhouetteIoU": 0.9907437907635549,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 49.488263611629364
+        },
+        {
+          "frame": 18,
+          "timeSeconds": 0.75,
+          "transparentFraction": 0.6156125,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.977172843555264,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 50.10247277108965
+        },
+        {
+          "frame": 27,
+          "timeSeconds": 1.125,
+          "transparentFraction": 0.61756875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.934062042209308,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 47.65379779665462
+        },
+        {
+          "frame": 36,
+          "timeSeconds": 1.5,
+          "transparentFraction": 0.6169625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8947401564886097,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 47.117465504370635
+        },
+        {
+          "frame": 48,
+          "timeSeconds": 2,
+          "transparentFraction": 0.6205,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8465804920886807,
+          "bootSupportRows": [382, 382],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 72,
+          "timeSeconds": 3,
+          "transparentFraction": 0.61795625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8443517723537348,
+          "bootSupportRows": [382, 382],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 96,
+          "timeSeconds": 4,
+          "transparentFraction": 0.61266875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.8757340522784672,
+          "bootSupportRows": [383, 383],
+          "interpupillaryDistance": 49.41777961194366
+        },
+        {
+          "frame": 119,
+          "timeSeconds": 4.958333333333333,
+          "transparentFraction": 0.61390625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9917750416192784,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 48.90822822823563
+        }
+      ],
+      "trimmedOpeningSeconds": 0,
+      "repairedTopBorderFrames": 0,
+      "evidence": "design/ip/D-pinkdog-ambient-v7/evidence/drowsy_light_dark.png"
+    },
+    {
+      "action": "trot",
+      "source": "design/ip/D-pinkdog-ambient-v7/source-videos/trot-seedance20-square.mp4",
+      "sourceSha256": "0d707d7e38bc77e71fc3990ced7e843f549abcec472557aaff9174aaf2c9b331",
+      "native": {
+        "width": 960,
+        "height": 960,
+        "fps": "60/1",
+        "duration": "5.061950"
+      },
+      "width": 400,
+      "height": 400,
+      "fps": 24,
+      "trimmedOpeningSeconds": 0.625,
+      "frames": 106,
+      "durationSeconds": 4.416666666666667,
+      "minimumSourceMarginPixels": 38,
+      "residualGreenPixelsCleared": 235622,
+      "protectedChanges": 0,
+      "baseline": {
+        "file": "companion-idle-video-v4.webm",
+        "bootSupportRows": [383, 383],
+        "interpupillaryDistance": 48.826952691862786
+      },
+      "asset": {
+        "file": "companion-trot-video-v7.webm",
+        "bytes": 2424905,
+        "sha256": "f3d22dc9f9cc57b376bb0dbba57124b9ac753d705e2b1c3603471820502d3d68"
+      },
+      "decoded": [
+        {
+          "frame": 0,
+          "timeSeconds": 0,
+          "transparentFraction": 0.61495625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9867469087082347,
+          "bootSupportRows": [382, 383],
+          "interpupillaryDistance": 49.47147739093307
+        },
+        {
+          "frame": 8,
+          "timeSeconds": 0.3333333333333333,
+          "transparentFraction": 0.622975,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7384129571152083,
+          "bootSupportRows": [382, 376],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 18,
+          "timeSeconds": 0.75,
+          "transparentFraction": 0.62656875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7280254499498845,
+          "bootSupportRows": [327, 319],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 27,
+          "timeSeconds": 1.125,
+          "transparentFraction": 0.62053125,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7137932514196621,
+          "bootSupportRows": [361, 381],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 36,
+          "timeSeconds": 1.5,
+          "transparentFraction": 0.62195625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7088224373804015,
+          "bootSupportRows": [375, 381],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 48,
+          "timeSeconds": 2,
+          "transparentFraction": 0.62536875,
+          "opaqueGreenPixels": 1,
+          "silhouetteIoU": 0.7272885409871711,
+          "bootSupportRows": [329, 340],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 72,
+          "timeSeconds": 3,
+          "transparentFraction": 0.6214375,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.7207139880139694,
+          "bootSupportRows": [350, 378],
+          "interpupillaryDistance": null
+        },
+        {
+          "frame": 96,
+          "timeSeconds": 4,
+          "transparentFraction": 0.6149625,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.99022403930167,
+          "bootSupportRows": [382, 382],
+          "interpupillaryDistance": 48.83480578316635
+        },
+        {
+          "frame": 105,
+          "timeSeconds": 4.375,
+          "transparentFraction": 0.61481875,
+          "opaqueGreenPixels": 0,
+          "silhouetteIoU": 0.9906363336630399,
+          "bootSupportRows": [382, 382],
+          "interpupillaryDistance": 48.63991307362152
+        }
+      ],
+      "repairedTopBorderFrames": 0,
+      "evidence": "design/ip/D-pinkdog-ambient-v7/evidence/trot_light_dark.png"
+    }
+  ]
+}

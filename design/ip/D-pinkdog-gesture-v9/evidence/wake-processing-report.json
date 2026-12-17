@@ -1,0 +1,190 @@
+{
+  "action": "wake",
+  "kind": "stand",
+  "source": "design/ip/D-pinkdog-gesture-v9/source-videos/wake-seedance20.mp4",
+  "sourceSha256": "98665d142dbf369fd0cd90886a78795b565759a0f68f851f622219207eb1955d",
+  "native": {
+    "width": 960,
+    "height": 960,
+    "fps": "60/1",
+    "duration": "5.088005"
+  },
+  "crop": null,
+  "width": 400,
+  "height": 400,
+  "fps": 24,
+  "frames": 120,
+  "durationSeconds": 5,
+  "frameSelection": {
+    "first": "asleep",
+    "last": "awake",
+    "fromFrame": 0,
+    "throughFrame": null,
+    "repairTop": false
+  },
+  "audio": false,
+  "allFrames": {
+    "minimumMarginPixels": 38,
+    "residualGreenPixelsCleared": 223415,
+    "protectedChanges": 0,
+    "topRepairs": 0
+  },
+  "references": [
+    {
+      "file": "companion-sleep-poster-v8.webp",
+      "supportRows": [
+        382,
+        382
+      ],
+      "irisSeparation": null
+    },
+    {
+      "file": "companion-video-poster-v4.webp",
+      "supportRows": [
+        383,
+        383
+      ],
+      "irisSeparation": 48.72192874921216
+    }
+  ],
+  "asset": {
+    "file": "companion-wake-video-v9.webm",
+    "bytes": 1941753,
+    "sha256": "20b0a9be1107eaf6a0a5cc1dfe34f26f13a29b49c51704d4ebb0b6da422a9e4a"
+  },
+  "warnings": [],
+  "decoded": [
+    {
+      "frame": 0,
+      "timeSeconds": 0,
+      "transparentFraction": 0.62536875,
+      "opaqueGreenPixels": 2,
+      "silhouetteIoU": 0.9812991796417211,
+      "supportRows": [
+        382,
+        382
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 6,
+      "timeSeconds": 0.25,
+      "transparentFraction": 0.625175,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.9515375600415958,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 12,
+      "timeSeconds": 0.5,
+      "transparentFraction": 0.62073125,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8850578355252733,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 24,
+      "timeSeconds": 1,
+      "transparentFraction": 0.62018125,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8575260432911235,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 36,
+      "timeSeconds": 1.5,
+      "transparentFraction": 0.6136125,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8339676280434682,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 48,
+      "timeSeconds": 2,
+      "transparentFraction": 0.61308125,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8340968086730799,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 60,
+      "timeSeconds": 2.5,
+      "transparentFraction": 0.62086875,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8934961161339615,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 72,
+      "timeSeconds": 3,
+      "transparentFraction": 0.62625625,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.9064193548387097,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": null
+    },
+    {
+      "frame": 84,
+      "timeSeconds": 3.5,
+      "transparentFraction": 0.620975,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8973806789178153,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 49.35065866769221
+    },
+    {
+      "frame": 96,
+      "timeSeconds": 4,
+      "transparentFraction": 0.613575,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8260902598389303,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 48.96538580945419
+    },
+    {
+      "frame": 119,
+      "timeSeconds": 4.958333333333333,
+      "transparentFraction": 0.6138375,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.9914924487238673,
+      "supportRows": [
+        382,
+        382
+      ],
+      "irisSeparation": 49.15551729369908
+    }
+  ]
+}

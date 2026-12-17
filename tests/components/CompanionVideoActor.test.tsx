@@ -67,6 +67,52 @@ beforeEach(() => {
 });
 
 describe("quiet ambient footage", () => {
+  it("uses a left-facing stepping loop while walking and falls back to neutral footage if it fails", () => {
+    const { container, rerender } = render(<CompanionVideoActor {...props} />);
+    const rest = videoIn(container);
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        walk={{ source: "trot.webm", left: true }}
+      />,
+    );
+    const step = videoIn(container);
+    expect(step).toHaveAttribute("src", "trot.webm");
+    expect(step.loop).toBe(true);
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "data-walking-left",
+      "true",
+    );
+    expect(rest).not.toHaveAttribute("src");
+    fireEvent.error(step);
+    expect(videoIn(container)).toHaveAttribute("src", props.sources.idle);
+    expect(screen.getByRole("img")).not.toHaveAttribute("data-walking-left");
+  });
+
+  it("interrupts a quiet clip for walking and drops offers made on the walk", () => {
+    const { container, rerender } = render(
+      <CompanionVideoActor
+        {...props}
+        ambient={{ key: 1, source: "snack.webm" }}
+      />,
+    );
+    const snack = videoIn(container);
+    decoded(snack);
+    const onWalkOffer = { key: 2, source: "curious.webm", interrupt: true };
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        walk={{ source: "trot.webm", left: false }}
+        ambient={onWalkOffer}
+      />,
+    );
+    const trot = videoIn(container);
+    expect(trot).toHaveAttribute("src", "trot.webm");
+    expect(snack).not.toHaveAttribute("src");
+    rerender(<CompanionVideoActor {...props} ambient={onWalkOffer} />);
+    expect(videoIn(container)).toHaveAttribute("src", props.sources.idle);
+  });
+
   it("accepts one new offer while idle, finishes once, and drops offers made during that activity", () => {
     const { container, rerender } = render(<CompanionVideoActor {...props} />);
     decoded(videoIn(container));
@@ -360,6 +406,45 @@ describe("local companion video actor", () => {
     );
   });
 
+  it("finishes the bite before accepting another head pat, without replaying the dropped pat", () => {
+    const { container, rerender } = render(
+      <CompanionVideoActor {...props} motion="feed" playbackKey={1} />,
+    );
+    const feeding = videoIn(container);
+    decoded(feeding);
+    const petVariant = { source: "heart.webm" };
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        motion="pet"
+        playbackKey={2}
+        petVariant={petVariant}
+      />,
+    );
+    expect(videoIn(container)).toBe(feeding);
+    fireEvent.ended(feeding);
+    const idle = videoIn(container);
+    expect(idle).toHaveAttribute("src", props.sources.idle);
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        motion="pet"
+        playbackKey={2}
+        petVariant={petVariant}
+      />,
+    );
+    expect(videoIn(container)).toBe(idle);
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        motion="pet"
+        playbackKey={3}
+        petVariant={petVariant}
+      />,
+    );
+    expect(videoIn(container)).toHaveAttribute("src", petVariant.source);
+  });
+
   it("restarts only on a new action or playback key and ignores events from the old decoder", () => {
     const { container, rerender } = render(
       <CompanionVideoActor {...props} motion="feed" playbackKey={1} />,
@@ -385,7 +470,7 @@ describe("local companion video actor", () => {
     expect(videoIn(container)).toBe(idle);
   });
 
-  it("interrupts feeding for drag and sleep, with the same poster for sleep", () => {
+  it("interrupts feeding for drag and shows closed eyes through sleep until idle resumes", () => {
     const { container, rerender } = render(
       <CompanionVideoActor {...props} motion="feed" playbackKey={1} />,
     );
@@ -394,13 +479,42 @@ describe("local companion video actor", () => {
     rerender(<CompanionVideoActor {...props} motion="drag" playbackKey={1} />);
     expect(videoIn(container)).toHaveAttribute("src", props.sources.idle);
     expect(screen.getByRole("img")).toHaveAttribute("data-motion", "drag");
-    rerender(<CompanionVideoActor {...props} motion="sleep" playbackKey={1} />);
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        motion="sleep"
+        playbackKey={1}
+        sleepPoster="closed-eyes.webp"
+      />,
+    );
     expect(container.querySelector("video")).toBeNull();
-    expect(container.querySelector("img")).toHaveAttribute("src", props.poster);
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "closed-eyes.webp",
+    );
     fireEvent.ended(feeding);
     expect(container.querySelector("video")).toBeNull();
-    rerender(<CompanionVideoActor {...props} playbackKey={1} />);
+    act(() => {
+      reduced = true;
+      preferenceChanged?.();
+    });
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "closed-eyes.webp",
+    );
+    act(() => {
+      reduced = false;
+      preferenceChanged?.();
+    });
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        playbackKey={1}
+        sleepPoster="closed-eyes.webp"
+      />,
+    );
     expect(videoIn(container)).toHaveAttribute("src", props.sources.idle);
+    expect(container.querySelector("img")).toHaveAttribute("src", props.poster);
   });
 
   it("greets once on mount without replaying on media readiness events", () => {
@@ -507,6 +621,34 @@ describe("local companion video actor", () => {
     expect(container.querySelector("video")).toBeNull();
     expect(play).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps closed eyes until the wake frame decodes, and uses the greeting if wake fails", () => {
+    const { container, rerender } = render(
+      <CompanionVideoActor
+        {...props}
+        motion="sleep"
+        sleepPoster="sleep.webp"
+      />,
+    );
+    rerender(
+      <CompanionVideoActor
+        {...props}
+        motion="pet"
+        playbackKey={1}
+        sleepPoster="sleep.webp"
+        petVariant={{ source: "wake.webm", fromSleep: true }}
+      />,
+    );
+    const wake = videoIn(container);
+    expect(wake).toHaveAttribute("src", "wake.webm");
+    expect(container.querySelector("img")).toHaveAttribute("src", "sleep.webp");
+    expect(screen.getByRole("img")).not.toHaveAttribute("data-dozing");
+    fireEvent.error(wake);
+    expect(videoIn(container)).toHaveAttribute("src", props.sources.pet);
+    expect(container.querySelector("img")).toHaveAttribute("src", props.poster);
+    fireEvent.ended(videoIn(container));
+    expect(videoIn(container)).toHaveAttribute("src", props.sources.idle);
   });
 
   it.each(["pet", "feed"] as const)(

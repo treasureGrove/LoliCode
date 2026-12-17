@@ -1,0 +1,101 @@
+{
+  "generatedOn": "2026-12-01",
+  "provider": "Jimeng web",
+  "credits": {
+    "before": 355,
+    "video": 350,
+    "propArt": 5,
+    "balanceAfter": 0,
+    "recharged": false
+  },
+  "videos": [
+    {
+      "file": "design/ip/D-pinkdog-gesture-v9/source-videos/giggle-seedance20.mp4",
+      "model": "Seedance 2.0 VIP",
+      "mode": "first-and-last",
+      "seconds": 5,
+      "aspect": "1:1",
+      "quality": "720P",
+      "credits": 70
+    },
+    {
+      "file": "design/ip/D-pinkdog-gesture-v9/source-videos/ribbon-seedance20.mp4",
+      "model": "Seedance 2.0 VIP",
+      "mode": "first-and-last",
+      "seconds": 5,
+      "aspect": "1:1",
+      "quality": "720P",
+      "credits": 70
+    },
+    {
+      "file": "design/ip/D-pinkdog-gesture-v9/source-videos/heart-seedance20.mp4",
+      "model": "Seedance 2.0 VIP",
+      "mode": "first-and-last",
+      "seconds": 5,
+      "aspect": "1:1",
+      "quality": "720P",
+      "credits": 70
+    },
+    {
+      "file": "design/ip/D-pinkdog-gesture-v9/source-videos/wake-seedance20.mp4",
+      "model": "Seedance 2.0 VIP",
+      "mode": "first-and-last",
+      "seconds": 5,
+      "aspect": "1:1",
+      "quality": "720P",
+      "credits": 70
+    },
+    {
+      "file": "design/ip/D-pinkdog-gesture-v9/source-videos/dream-tail-seedance20.mp4",
+      "model": "Seedance 2.0 VIP",
+      "mode": "first-and-last",
+      "seconds": 5,
+      "aspect": "4:3",
+      "quality": "720P",
+      "credits": 70
+    }
+  ],
+  "propArt": {
+    "model": "Seedream 4.7",
+    "aspect": "1:1",
+    "quality": "2K",
+    "creditsPerImage": 1,
+    "images": [
+      {
+        "file": "design/ip/D-pinkdog-gesture-v9/source-images/fish-snack-01.png",
+        "width": 2048,
+        "height": 2048,
+        "sha256": "1fefb23d7571d090772d555670e407ee6820abc65f227949f36be56439311c3c",
+        "status": "design-candidate"
+      },
+      {
+        "file": "design/ip/D-pinkdog-gesture-v9/source-images/fish-snack-02.png",
+        "width": 2048,
+        "height": 2048,
+        "sha256": "6a649dfe7b5058da34f912548fd491d6f5484ae8069d1b406fb98fd767b67923",
+        "status": "design-candidate"
+      },
+      {
+        "file": "design/ip/D-pinkdog-gesture-v9/source-images/fish-snack-03.png",
+        "width": 2048,
+        "height": 2048,
+        "sha256": "04f27a89d8ae64e6b6bfb3a91acf3a2ce3fbb57147e639f4c45919255d309201",
+        "status": "design-candidate"
+      },
+      {
+        "file": "design/ip/D-pinkdog-gesture-v9/source-images/fish-snack-04.png",
+        "width": 2048,
+        "height": 2048,
+        "sha256": "f75ca9c3adb91251e85763989b41db8283090a16b84a397c9703958746548004",
+        "status": "design-candidate"
+      },
+      {
+        "file": "design/ip/D-pinkdog-gesture-v9/source-images/nap-cushion-01.png",
+        "width": 2048,
+        "height": 2048,
+        "sha256": "8a68dcb23c6edebedc19e0208ed2d044fb498cae67f4cb207ba8bfd3dee95d42",
+        "status": "design-candidate"
+      }
+    ]
+  }
+}

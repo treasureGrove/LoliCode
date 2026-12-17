@@ -2,34 +2,49 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
 import type { CompanionMotion } from "./CompanionActor";
+import {
+  createPlayback,
+  selectDecoder,
+  transitionPlayback,
+  type AmbientOffer,
+  type PetVariant,
+  type PlaybackInput,
+  type VideoClip,
+  type WalkOffer,
+} from "./companionPlayback";
 import "./companion-video-actor.css";
 
 type BaseClip = "idle" | "pet" | "feed";
-type Clip = BaseClip | "ambient";
 
 export interface CompanionVideoActorProps {
   /** Locally bundled clips sharing the poster's canvas, scale and foot position. */
   sources: Partial<Record<BaseClip, string>>;
   /** A new key offers one quiet activity; busy, hidden or reduced-motion offers are dropped. */
-  ambient?: { key: string | number; source: string };
+  ambient?: AmbientOffer;
+  /** One-shot head-pat variation. The normal response remains the fallback. */
+  petVariant?: PetVariant;
+  walk?: WalkOffer;
   poster: string;
+  sleepPoster?: string;
   motion: CompanionMotion;
   playbackKey?: string | number;
   alt: string;
   greetOnMount?: boolean;
 }
 
-type Playback = { clip: Clip | null; serial: number; ambientSource?: string };
 type VideoPlayerProps = {
   source: string;
-  clip: Clip;
+  clip: VideoClip;
   serial: number;
+  ready: boolean;
   onReady: (serial: number, source: string) => void;
-  onEnded: (serial: number) => void;
+  onEnded: (serial: number, source: string) => void;
   onFailed: (serial: number, source: string) => void;
 };
 
@@ -38,12 +53,12 @@ function VideoPlayer({
   source,
   clip,
   serial,
+  ready,
   onReady,
   onEnded,
   onFailed,
 }: VideoPlayerProps) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const video = ref.current;
@@ -94,7 +109,6 @@ function VideoPlayer({
       remaining = Number.isFinite(video.duration)
         ? Math.max(6_000, Math.min(30_000, video.duration * 1000 + 2_000))
         : 7_000;
-      setReady(true);
       onReady(serial, source);
       armTimer();
     };
@@ -131,7 +145,7 @@ function VideoPlayer({
       active = false;
       clearTimer();
       cancelFrame();
-      onEnded(serial);
+      onEnded(serial, source);
     };
     const visibility = () => {
       if (document.hidden) {
@@ -199,9 +213,12 @@ function VideoPlayer({
 export function CompanionVideoActor({
   sources,
   poster,
+  sleepPoster,
   motion,
   playbackKey,
   ambient,
+  petVariant,
+  walk,
   alt,
   greetOnMount = false,
 }: CompanionVideoActorProps) {
@@ -209,33 +226,50 @@ export function CompanionVideoActor({
     () =>
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
   );
-  const [playback, setPlayback] = useState<Playback>(() => ({
-    clip:
-      reduced || motion === "sleep"
-        ? null
-        : motion === "pet" || motion === "feed"
-          ? motion
-          : greetOnMount && motion === "idle" && sources.pet
-            ? "pet"
-            : "idle",
-    serial: 0,
-  }));
-  const [failedSources, setFailedSources] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  const { idle, pet, feed } = sources;
+  const { source: variantSource, fromSleep } = petVariant ?? {};
+  const { key: ambientKey, source: ambientSource, interrupt } = ambient ?? {};
+  const { source: walkSource, left } = walk ?? {};
+  const input = useMemo<PlaybackInput>(
+    () => ({
+      motion,
+      reduced,
+      requestKey: playbackKey,
+      idle,
+      pet,
+      feed,
+      petVariant: variantSource
+        ? { source: variantSource, fromSleep }
+        : undefined,
+      ambient:
+        ambientKey !== undefined && ambientSource
+          ? { key: ambientKey, source: ambientSource, interrupt }
+          : undefined,
+      walk: walkSource
+        ? { source: walkSource, left: Boolean(left) }
+        : undefined,
+    }),
+    [
+      motion,
+      reduced,
+      playbackKey,
+      idle,
+      pet,
+      feed,
+      variantSource,
+      fromSleep,
+      ambientKey,
+      ambientSource,
+      interrupt,
+      walkSource,
+      left,
+    ],
   );
-  const [painted, setPainted] = useState<{
-    serial: number;
-    source: string;
-  } | null>(null);
-  const previous = useRef({
-    motion,
-    playbackKey,
-    reduced,
-    petSource: sources.pet,
-    feedSource: sources.feed,
-    ambientKey: undefined as string | number | undefined,
-    ambientSource: undefined as string | undefined,
-  });
+  const [playback, dispatch] = useReducer(
+    transitionPlayback,
+    input,
+    (initial) => createPlayback(initial, greetOnMount, document.hidden),
+  );
 
   useEffect(() => {
     const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -246,123 +280,22 @@ export function CompanionVideoActor({
   }, []);
 
   useLayoutEffect(() => {
-    const last = previous.current;
-    previous.current = {
-      motion,
-      playbackKey,
-      reduced,
-      petSource: sources.pet,
-      feedSource: sources.feed,
-      ambientKey: ambient?.key,
-      ambientSource: ambient?.source,
-    };
-    if (
-      last.motion === motion &&
-      last.playbackKey === playbackKey &&
-      last.reduced === reduced &&
-      last.petSource === sources.pet &&
-      last.feedSource === sources.feed &&
-      last.ambientKey === ambient?.key &&
-      last.ambientSource === ambient?.source
-    )
-      return;
-    setPlayback((current) => {
-      let clip: Clip | null;
-      const currentSource =
-        current.clip === "ambient"
-          ? current.ambientSource
-          : current.clip
-            ? sources[current.clip]
-            : undefined;
-      if (reduced || motion === "sleep") clip = null;
-      else if (last.reduced || motion === "drag") clip = "idle";
-      else if (motion === "pet" || motion === "feed") {
-        // Ambient offers must neither interrupt nor restart a user's response.
-        if (
-          last.motion === motion &&
-          last.playbackKey === playbackKey &&
-          (motion === "pet" ? last.petSource : last.feedSource) ===
-            sources[motion]
-        )
-          return current;
-        clip = motion;
-      }
-      // A parent's shorter feedback timer must not cut a real action in half.
-      else if (
-        (current.clip === "pet" || current.clip === "feed") &&
-        currentSource &&
-        !failedSources.has(currentSource)
-      )
-        return current;
-      else if (current.clip === "ambient" && ambient?.source) return current;
-      else if (
-        motion === "idle" &&
-        current.clip === "idle" &&
-        ambient?.key !== undefined &&
-        last.ambientKey !== ambient.key &&
-        ambient.source &&
-        !document.hidden &&
-        !failedSources.has(ambient.source)
-      )
-        return {
-          clip: "ambient",
-          ambientSource: ambient.source,
-          serial: current.serial + 1,
-        };
-      else clip = "idle";
-      if (clip === current.clip && (clip === null || clip === "idle"))
-        return current;
-      return { clip, serial: current.serial + 1 };
-    });
-  }, [
-    motion,
-    playbackKey,
-    reduced,
-    sources.pet,
-    sources.feed,
-    failedSources,
-    ambient?.key,
-    ambient?.source,
-  ]);
+    dispatch({ type: "configure", input, hidden: document.hidden });
+  }, [input]);
 
-  const onReady = useCallback((serial: number, source: string) => {
-    setPainted({ serial, source });
+  const onReady = useCallback((revision: number, source: string) => {
+    dispatch({ type: "ready", revision, source });
   }, []);
-  const onEnded = useCallback((serial: number) => {
-    setPlayback((current) =>
-      current.serial === serial
-        ? { clip: "idle", serial: current.serial + 1 }
-        : current,
-    );
+  const onEnded = useCallback((revision: number, source: string) => {
+    dispatch({ type: "ended", revision, source });
   }, []);
-  const onFailed = useCallback((serial: number, source: string) => {
-    setFailedSources((current) => new Set([...current, source]));
-    setPlayback((current) =>
-      current.serial === serial
-        ? {
-            clip: current.clip === "ambient" ? "idle" : null,
-            serial: current.serial + 1,
-          }
-        : current,
-    );
+  const onFailed = useCallback((revision: number, source: string) => {
+    dispatch({ type: "failed", revision, source });
   }, []);
 
-  const clip = playback.clip;
-  const source =
-    clip === "ambient"
-      ? playback.ambientSource
-      : clip
-        ? sources[clip]
-        : undefined;
-  const canPlay = Boolean(
-    !reduced &&
-      motion !== "sleep" &&
-      !(motion === "drag" && clip !== "idle") &&
-      source &&
-      !failedSources.has(source),
-  );
-  const ready =
-    canPlay && painted?.serial === playback.serial && painted.source === source;
+  const decoder = selectDecoder(playback);
+  const dozing = motion === "sleep" && Boolean(sleepPoster);
+  const showSleepPoster = dozing || decoder?.fromSleep;
 
   return (
     <span
@@ -370,24 +303,27 @@ export function CompanionVideoActor({
       role="img"
       aria-label={alt}
       data-motion={motion}
-      data-clip={canPlay ? clip : "poster"}
-      data-video-ready={ready}
+      data-dozing={dozing || undefined}
+      data-clip={decoder?.clip ?? "poster"}
+      data-walking-left={decoder?.walkingLeft || undefined}
+      data-video-ready={playback.ready}
       data-reduced-motion={reduced}
     >
       <img
         className="lc-companion-video-poster"
-        src={poster}
+        src={showSleepPoster ? (sleepPoster ?? poster) : poster}
         alt=""
         aria-hidden="true"
         draggable={false}
         decoding="async"
       />
-      {canPlay && source && clip && (
+      {decoder && (
         <VideoPlayer
-          key={`${playback.serial}:${source}`}
-          source={source}
-          clip={clip}
-          serial={playback.serial}
+          key={playback.revision}
+          source={decoder.source}
+          clip={decoder.clip}
+          serial={playback.revision}
+          ready={playback.ready}
           onReady={onReady}
           onEnded={onEnded}
           onFailed={onFailed}

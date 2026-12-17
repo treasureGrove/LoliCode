@@ -1,0 +1,679 @@
+{
+  "scope": "Bundled companion runtime WebMs, excluding archived source footage, references, previews and posters.",
+  "totals": {
+    "shippedVideos": 18,
+    "changedVideos": 11,
+    "changedBeforeBytes": 21029793,
+    "changedAfterBytes": 14840148,
+    "beforeBytes": 26980203,
+    "afterBytes": 20790558,
+    "savedBytes": 6189645
+  },
+  "backgrounds": [
+    [249, 240, 232],
+    [42, 32, 49]
+  ],
+  "checks": "Exact codec, decoded alpha, dimensions, frame count, duration and video packet timing; 13 sampled frames compared at native resolution and display size.",
+  "checked": [
+    {
+      "file": "companion-dream-tail-video-v9.webm",
+      "geometry": {
+        "width": 480,
+        "height": 320,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [201, 134],
+      "before": {
+        "bytes": 974571,
+        "sha256": "b84c6cacbe2cb05113b216ef861836c865ebe3dda9986d50c83e39e000082173"
+      },
+      "after": {
+        "bytes": 746106,
+        "sha256": "49edfb20932018a1652f9cdd8680491065d3025d39a8920da2cf5fca8439e0a1"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.304,
+        "alphaMaxError": 26,
+        "silhouetteIoU": 0.999717,
+        "composites": [
+          {
+            "psnr": 38.044,
+            "p99Error": 10
+          },
+          {
+            "psnr": 38.175,
+            "p99Error": 10
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.102,
+        "alphaMaxError": 5,
+        "silhouetteIoU": 0.999738,
+        "composites": [
+          {
+            "psnr": 42.649,
+            "p99Error": 6
+          },
+          {
+            "psnr": 42.72,
+            "p99Error": 6
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 24,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v9 source rebuilt through original matte"
+      }
+    },
+    {
+      "file": "companion-drowsy-video-v7.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 120,
+        "fps": "24/1",
+        "duration": 5,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 69, 79, 89, 99, 109, 119],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 1691891,
+        "sha256": "4ca9e09ee7a5d018a697539f87ad64a32ac99286898b08526c60e732c09fa502"
+      },
+      "after": {
+        "bytes": 1046585,
+        "sha256": "cb0052dc491b0cb8b00202744e71d098a991cea5d80f3325a154899538af9389"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.502,
+        "alphaMaxError": 46,
+        "silhouetteIoU": 0.999239,
+        "composites": [
+          {
+            "psnr": 35.279,
+            "p99Error": 14
+          },
+          {
+            "psnr": 35.382,
+            "p99Error": 14
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.2,
+        "alphaMaxError": 13,
+        "silhouetteIoU": 0.999536,
+        "composites": [
+          {
+            "psnr": 39.333,
+            "p99Error": 9
+          },
+          {
+            "psnr": 39.389,
+            "p99Error": 9
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 28,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v7 keyed RGBA"
+      }
+    },
+    {
+      "file": "companion-giggle-video-v9.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 1751442,
+        "sha256": "7e40e2caf0f9433872aed23878ce2dac07bf10cd9b60f161e0b730c14801f375"
+      },
+      "after": {
+        "bytes": 1375634,
+        "sha256": "2f4da4cf01b1c92bb64b3386cf36b7b3558266aa23a47df1dfdc1013260b0f99"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.358,
+        "alphaMaxError": 24,
+        "silhouetteIoU": 0.999508,
+        "composites": [
+          {
+            "psnr": 37.564,
+            "p99Error": 10
+          },
+          {
+            "psnr": 37.653,
+            "p99Error": 10
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.136,
+        "alphaMaxError": 6,
+        "silhouetteIoU": 0.999784,
+        "composites": [
+          {
+            "psnr": 41.425,
+            "p99Error": 6
+          },
+          {
+            "psnr": 41.483,
+            "p99Error": 6
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 24,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v9 source rebuilt through original matte"
+      }
+    },
+    {
+      "file": "companion-heart-video-v9.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 1713262,
+        "sha256": "988e835951d59ea3ef849592a466b4c9f0426bd3a781670b2f01eeed17d8e5aa"
+      },
+      "after": {
+        "bytes": 1337956,
+        "sha256": "a6cfe0b1d683aab1ac05f64460c063fc031bea9f86a65f0c2a61f9f552cf868a"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.356,
+        "alphaMaxError": 31,
+        "silhouetteIoU": 0.999527,
+        "composites": [
+          {
+            "psnr": 37.634,
+            "p99Error": 10
+          },
+          {
+            "psnr": 37.719,
+            "p99Error": 10
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.133,
+        "alphaMaxError": 7,
+        "silhouetteIoU": 0.999747,
+        "composites": [
+          {
+            "psnr": 41.537,
+            "p99Error": 6
+          },
+          {
+            "psnr": 41.592,
+            "p99Error": 6
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 24,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v9 source rebuilt through original matte"
+      }
+    },
+    {
+      "file": "companion-lie-attentive-video-v6.webm",
+      "geometry": {
+        "width": 768,
+        "height": 512,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [201, 134],
+      "before": {
+        "bytes": 2362401,
+        "sha256": "dc751e09e4099d14af939e67e28b9fe96634a6fef1097cc6df8ecab4488d18d1"
+      },
+      "after": {
+        "bytes": 1650061,
+        "sha256": "31ca9b3052828c65b0d3a8c15944d5969637e905f4a8be09b74e8861845497ac"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.245,
+        "alphaMaxError": 32,
+        "silhouetteIoU": 0.999757,
+        "composites": [
+          {
+            "psnr": 37.528,
+            "p99Error": 10
+          },
+          {
+            "psnr": 37.642,
+            "p99Error": 10
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.056,
+        "alphaMaxError": 4,
+        "silhouetteIoU": 0.999883,
+        "composites": [
+          {
+            "psnr": 44.194,
+            "p99Error": 5
+          },
+          {
+            "psnr": 44.252,
+            "p99Error": 5
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 27,
+        "cpuUsed": 3,
+        "threads": 3,
+        "master": "v6 keyed RGBA"
+      }
+    },
+    {
+      "file": "companion-ribbon-video-v9.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 1618335,
+        "sha256": "449d337537c9c64999cf85147f66428a15fad5ec8057a3b1dd5ea9165e645d82"
+      },
+      "after": {
+        "bytes": 1257094,
+        "sha256": "31493ff35b332339d3103f9c08fb53edacfff1c02fd80ebaee935ffbe60aa1ba"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.369,
+        "alphaMaxError": 22,
+        "silhouetteIoU": 0.999474,
+        "composites": [
+          {
+            "psnr": 37.38,
+            "p99Error": 10
+          },
+          {
+            "psnr": 37.47,
+            "p99Error": 10
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.14,
+        "alphaMaxError": 6,
+        "silhouetteIoU": 0.999739,
+        "composites": [
+          {
+            "psnr": 41.294,
+            "p99Error": 6
+          },
+          {
+            "psnr": 41.349,
+            "p99Error": 6
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 24,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v9 source rebuilt through original matte"
+      }
+    },
+    {
+      "file": "companion-shake-video-v7.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 1781449,
+        "sha256": "a9e677696a73a30d2353c2f3c69b8c13ec5e6ff2887b566e2187a8d972062b8e"
+      },
+      "after": {
+        "bytes": 1123737,
+        "sha256": "073ccb3167bffdf72b9ec5c802ff19746463b9b2bdd0ccb20953fecf8bc5a21d"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.405,
+        "alphaMaxError": 29,
+        "silhouetteIoU": 0.999438,
+        "composites": [
+          {
+            "psnr": 36.397,
+            "p99Error": 11
+          },
+          {
+            "psnr": 36.485,
+            "p99Error": 11
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.153,
+        "alphaMaxError": 8,
+        "silhouetteIoU": 0.999683,
+        "composites": [
+          {
+            "psnr": 40.343,
+            "p99Error": 7
+          },
+          {
+            "psnr": 40.393,
+            "p99Error": 7
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 28,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v7 keyed RGBA"
+      }
+    },
+    {
+      "file": "companion-sit-fidget-video-v6.webm",
+      "geometry": {
+        "width": 640,
+        "height": 640,
+        "frames": 120,
+        "fps": "24/1",
+        "duration": 5,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 69, 79, 89, 99, 109, 119],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 2675775,
+        "sha256": "bfb66a55a7a8af73ef372ba70a5c31b6962fcf94be4f46c605bf8675cbcc4809"
+      },
+      "after": {
+        "bytes": 1869277,
+        "sha256": "cac1da7655d3fceda82edec77331ab9c6dfb3b6de2e272b902755454661c8d74"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.313,
+        "alphaMaxError": 66,
+        "silhouetteIoU": 0.999665,
+        "composites": [
+          {
+            "psnr": 36.467,
+            "p99Error": 12
+          },
+          {
+            "psnr": 36.569,
+            "p99Error": 12
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.083,
+        "alphaMaxError": 9,
+        "silhouetteIoU": 0.999761,
+        "composites": [
+          {
+            "psnr": 42.413,
+            "p99Error": 6
+          },
+          {
+            "psnr": 42.466,
+            "p99Error": 6
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 27,
+        "cpuUsed": 3,
+        "threads": 3,
+        "master": "v6 keyed RGBA"
+      }
+    },
+    {
+      "file": "companion-stretch-video-v7.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 121,
+        "fps": "24/1",
+        "duration": 5.042,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 2094009,
+        "sha256": "ebd549d5a8075d487946b7ee918600e2425071679b54d1a68412c8ae8ae1ae24"
+      },
+      "after": {
+        "bytes": 1329414,
+        "sha256": "265d9aa6d544bf192c17fe90c3f8c421f53b5de8d03d7abf0c8ee13ca6264bbb"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.404,
+        "alphaMaxError": 34,
+        "silhouetteIoU": 0.999338,
+        "composites": [
+          {
+            "psnr": 36.352,
+            "p99Error": 11
+          },
+          {
+            "psnr": 36.431,
+            "p99Error": 11
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.152,
+        "alphaMaxError": 7,
+        "silhouetteIoU": 0.9997,
+        "composites": [
+          {
+            "psnr": 40.284,
+            "p99Error": 7
+          },
+          {
+            "psnr": 40.332,
+            "p99Error": 7
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 28,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v7 keyed RGBA"
+      }
+    },
+    {
+      "file": "companion-trot-video-v7.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 106,
+        "fps": "24/1",
+        "duration": 4.417,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 9, 18, 26, 35, 44, 53, 61, 70, 79, 88, 96, 105],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 2424905,
+        "sha256": "f3d22dc9f9cc57b376bb0dbba57124b9ac753d705e2b1c3603471820502d3d68"
+      },
+      "after": {
+        "bytes": 1599238,
+        "sha256": "02f4d5438532230370e0c48f75b8864bd9234a394780d0a6bb3ce3cfc4623fc7"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.569,
+        "alphaMaxError": 46,
+        "silhouetteIoU": 0.999203,
+        "composites": [
+          {
+            "psnr": 34.507,
+            "p99Error": 15
+          },
+          {
+            "psnr": 34.635,
+            "p99Error": 15
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.232,
+        "alphaMaxError": 12,
+        "silhouetteIoU": 0.999531,
+        "composites": [
+          {
+            "psnr": 38.636,
+            "p99Error": 9
+          },
+          {
+            "psnr": 38.703,
+            "p99Error": 9
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 28,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v7 keyed RGBA"
+      }
+    },
+    {
+      "file": "companion-wake-video-v9.webm",
+      "geometry": {
+        "width": 400,
+        "height": 400,
+        "frames": 120,
+        "fps": "24/1",
+        "duration": 5,
+        "alpha": true,
+        "audio": false,
+        "codec": "vp9"
+      },
+      "frames": [0, 10, 20, 30, 40, 50, 60, 69, 79, 89, 99, 109, 119],
+      "matchingPacketTiming": true,
+      "display": [192, 192],
+      "before": {
+        "bytes": 1941753,
+        "sha256": "20b0a9be1107eaf6a0a5cc1dfe34f26f13a29b49c51704d4ebb0b6da422a9e4a"
+      },
+      "after": {
+        "bytes": 1505046,
+        "sha256": "0a691c773330d47deb8fc42cba501f09fdfdb335cca1bba56b5322c1da01f872"
+      },
+      "nativeQuality": {
+        "alphaMeanError": 0.474,
+        "alphaMaxError": 46,
+        "silhouetteIoU": 0.999353,
+        "composites": [
+          {
+            "psnr": 36.028,
+            "p99Error": 13
+          },
+          {
+            "psnr": 36.144,
+            "p99Error": 13
+          }
+        ]
+      },
+      "displayQuality": {
+        "alphaMeanError": 0.188,
+        "alphaMaxError": 12,
+        "silhouetteIoU": 0.999524,
+        "composites": [
+          {
+            "psnr": 40.182,
+            "p99Error": 8
+          },
+          {
+            "psnr": 40.245,
+            "p99Error": 8
+          }
+        ]
+      },
+      "encoding": {
+        "crf": 24,
+        "cpuUsed": 2,
+        "threads": 2,
+        "master": "v9 source rebuilt through original matte"
+      }
+    }
+  ]
+}

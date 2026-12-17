@@ -6,6 +6,7 @@ import {
   companionDockGeometry,
   companionStandingPosition,
   findCompanionDockTarget,
+  findCompanionRestTarget,
   refreshCompanionDock,
   type CompanionRest,
 } from "@/features/agent/companionDocking";
@@ -143,6 +144,25 @@ describe("companion edge geometry", () => {
     expect(findCompanionDockTarget(position)?.element).toBe(marked);
     ordinaryCard.remove();
     delete (document as unknown as Record<string, unknown>).elementsFromPoint;
+  });
+
+  it("finds a short rest route without offering a distant edge or an active composer", () => {
+    surface("sit", rect(100, 280, 400));
+    surface("lie", rect(700, 590, 300));
+    const start = { x: 82, y: 590 - COMPANION_STANDING_FOOT_Y };
+    expect(findCompanionRestTarget(start)).toBeNull();
+    const message = surface("sit", rect(400, 590, 400));
+    const composer = surface("lie", rect(380, 604, 400));
+    const rest = findCompanionRestTarget(start);
+    expect(rest?.element).toBe(composer);
+    expect(rest?.position.x).toBeGreaterThanOrEqual(380);
+    expect(composer).not.toHaveAttribute("data-companion-target");
+    const editor = document.createElement("textarea");
+    composer.append(editor);
+    editor.focus();
+    expect(findCompanionRestTarget(start)?.element).toBe(message);
+    message.hidden = true;
+    expect(findCompanionRestTarget(start)).toBeNull();
   });
 
   it("follows the same relative point and releases removed, relabelled, or offscreen surfaces", () => {

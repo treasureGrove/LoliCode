@@ -27,22 +27,46 @@ import {
   companionCurious,
   companionSit,
   companionLie,
+  companionStretch,
+  companionShake,
+  companionDrowsy,
+  companionTrot,
+  companionSitFidget,
+  companionLieAttentive,
+  companionDreamTail,
+  companionGiggle,
+  companionHeart,
+  companionRibbon,
+  companionWake,
 } from "@/features/agent/companionVideoSources";
 import companion from "@/assets/atelier/companion.png?inline";
 import companionPoster from "@/assets/atelier/companion-video-poster-v4.webp?inline";
+import companionSleepPoster from "@/assets/atelier/companion-sleep-poster-v8.webp?inline";
 import companionSitPoster from "@/assets/atelier/companion-sit-poster-v5.webp?inline";
+import companionSitSleepPoster from "@/assets/atelier/companion-sit-sleep-poster-v8.webp?inline";
 import companionLiePoster from "@/assets/atelier/companion-lie-poster-v5.webp?inline";
+import companionLieSleepPoster from "@/assets/atelier/companion-lie-sleep-poster-v8.webp?inline";
 import { useResourceImage } from "@/app/shell/ResourcePackProvider";
 import { useInterfaceAppearance } from "@/hooks/useInterfaceAppearance";
 import {
   useSecretaryActivity,
   type SecretaryOpenTarget,
 } from "@/hooks/useSecretaryActivity";
-import type { CompanionMotion } from "./CompanionActor";
 import { CompanionVideoActor } from "./CompanionVideoActor";
 import {
+  companionBehaviorMotion,
+  initialCompanionBehavior,
+  transitionCompanionBehavior,
+  type CompanionBehaviorEvent,
+  type CompanionReaction,
+} from "./companionBehavior";
+import {
+  COMPANION_DOCK_DISTANCE,
   COMPANION_REST_POSES,
   companionStandingPosition,
+  findCompanionRestTarget,
+  refreshCompanionDock,
+  type CompanionDockTarget,
 } from "./companionDocking";
 import { useCompanionDocking } from "./useCompanionDocking";
 import {
@@ -59,19 +83,57 @@ const WIDTH = 192;
 const HEIGHT = 250;
 const MARGIN = 8;
 const VIDEO_REACTION_MS = 5200;
-const AMBIENT_STEP = 40;
-const AMBIENT_STEP_MS = 650;
+const AUTONOMOUS_IDLE_MS = 75_000;
+const AUTONOMOUS_INTERVAL_MS = 95_000;
+const AUTONOMOUS_REST_MS = 26_000;
+const AUTONOMOUS_FALLBACK_STEP = 64;
+const REST_ACTIVITY_DELAY_MS = 12_000;
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const ACTIVE_CONTROLS =
   'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]';
+const MODAL_OVERLAYS = '[aria-modal="true"], dialog[open]';
 const COMPANION_VIDEOS = {
   idle: companionIdle,
   pet: companionGreeting,
   feed: companionFeed,
 };
-const AMBIENT_VIDEOS = { snack: companionSnack, curious: companionCurious };
+const AMBIENT_VIDEOS = [
+  companionSnack,
+  companionStretch,
+  companionShake,
+  companionDrowsy,
+  companionGiggle,
+  companionRibbon,
+  companionCurious,
+].filter((source): source is string => Boolean(source));
+const PET_VARIANTS = {
+  heart: companionHeart ? { source: companionHeart } : undefined,
+  wake: companionWake ? { source: companionWake, fromSleep: true } : undefined,
+};
+const COMPOSER_REACTION = companionLieAttentive
+  ? {
+      key: "composer-focus",
+      source: companionLieAttentive,
+      interrupt: true,
+    }
+  : undefined;
 const REST_VIDEOS = {
-  sit: { source: companionSit, poster: companionSitPoster },
-  lie: { source: companionLie, poster: companionLiePoster },
+  sit: {
+    source: companionSit,
+    poster: companionSitPoster,
+    sleepPoster: companionSitSleepPoster,
+    activity: companionSitFidget
+      ? { key: "sit-fidget", source: companionSitFidget }
+      : undefined,
+  },
+  lie: {
+    source: companionLie,
+    poster: companionLiePoster,
+    sleepPoster: companionLieSleepPoster,
+    activity: companionDreamTail
+      ? { key: "dream-tail", source: companionDreamTail }
+      : undefined,
+  },
 };
 type Position = { x: number; y: number };
 type Gesture = {
@@ -130,22 +192,31 @@ export function AgentCompanion({
   const panelOpenRef = useRef(panelOpen);
   panelOpenRef.current = panelOpen;
   const [feedback, setFeedback] = useState<string | null>("greeting");
-  const [reaction, setReaction] = useState("idle");
-  const [playbackKey, setPlaybackKey] = useState(0);
-  const [ambient, setAmbient] = useState<
-    { key: number; source: string } | undefined
-  >();
+  const [behavior, setBehavior] = useState(initialCompanionBehavior);
+  const behaviorRef = useRef(behavior);
+  function send(event: CompanionBehaviorEvent) {
+    // Native events and timers can run before React renders the last transition.
+    const last = behaviorRef.current;
+    const next = transitionCompanionBehavior(last, event);
+    if (next !== last) {
+      behaviorRef.current = next;
+      setBehavior(next);
+    }
+    return next;
+  }
+  const playHeartNext = useRef(false);
   const ambientSequence = useRef(0);
-  const previousAmbient = useRef<keyof typeof AMBIENT_VIDEOS | null>(null);
-  const [roaming, setRoaming] = useState(false);
+  const previousAmbient = useRef(-1);
+  const ambientOfferedAt = useRef(0);
   const roamTimer = useRef<ReturnType<typeof setTimeout>>();
-  const reactionRef = useRef(reaction);
-  reactionRef.current = reaction;
+  const autoRestTimer = useRef<ReturnType<typeof setTimeout>>();
+  const nextAutoRest = useRef(0);
+  const lastWorkspaceInteraction = useRef(Date.now());
   const [now, setNow] = useState(Date.now);
-  const [dragging, setDragging] = useState<Gesture["kind"] | null>(null);
   const [foodPosition, setFoodPosition] = useState<Position | null>(null);
   const [foodOverPet, setFoodOverPet] = useState(false);
   const sprite = useRef<HTMLButtonElement>(null);
+  const sleepControl = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
@@ -171,10 +242,24 @@ export function AgentCompanion({
       );
     },
     onRelease(previous) {
-      moveTo(companionStandingPosition(previous), true);
-      setFeedback(null);
+      restoreStandingPose(previous);
     },
   });
+  // The docking hook follows the actual element; the behavior owns the pose.
+  const rest =
+    behavior.place.kind === "docked" ? behavior.place.pose : undefined;
+  const dockVisit =
+    behavior.place.kind === "docked" ? behavior.visit : undefined;
+
+  function canOfferRestActivity() {
+    return (
+      !gesture.current &&
+      !petRef.current.sleeping &&
+      !panelOpenRef.current &&
+      !document.hidden &&
+      !window.matchMedia?.(REDUCED_MOTION).matches
+    );
+  }
 
   function updatePet(next: CompanionState, persist = true) {
     petRef.current = next;
@@ -193,55 +278,207 @@ export function AgentCompanion({
   }
 
   function stopRoaming() {
-    if (roamTimer.current === undefined) return;
+    const { place, visit } = behaviorRef.current;
+    if (place.kind !== "traveling") return;
     clearTimeout(roamTimer.current);
     roamTimer.current = undefined;
     const painted = root.current?.getBoundingClientRect();
     if (painted?.width) moveTo({ x: painted.left, y: painted.top });
-    setRoaming(false);
+    send({ type: "travelFinished", visit });
+  }
+
+  function stopTemporaryRest() {
+    clearTimeout(autoRestTimer.current);
+    autoRestTimer.current = undefined;
+    send({ type: "cancelNap" });
+  }
+
+  function markWorkspaceActivity() {
+    lastWorkspaceInteraction.current = Date.now();
+    stopRoaming();
+  }
+
+  function onWorkspaceActivity() {
+    markWorkspaceActivity();
+    const place = behaviorRef.current.place;
+    if (place.kind === "napping") stopTemporaryRest();
+  }
+
+  function restoreStandingPose(previous: CompanionDockTarget) {
+    const place = behaviorRef.current.place;
+    const rememberPosition = place.kind === "docked" && !place.automatic;
+    send({ type: "undock" });
+    stopTemporaryRest();
+    moveTo(companionStandingPosition(previous), rememberPosition);
+    setFeedback(null);
   }
 
   function leaveDock() {
     const current = docking.dockRef.current;
     if (!current) return;
     docking.detach();
-    moveTo(companionStandingPosition(current), true);
-    setFeedback(null);
+    restoreStandingPose(current);
   }
 
-  function say(message: string, animation: string | null = "happy") {
+  function spaceIsQuiet() {
+    return (
+      canOfferRestActivity() &&
+      !document.activeElement?.closest(ACTIVE_CONTROLS) &&
+      !document.querySelector(MODAL_OVERLAYS)
+    );
+  }
+
+  function seekRest(time: number) {
+    const { place, reaction } = behaviorRef.current;
+    if (place.kind === "traveling") {
+      if (!spaceIsQuiet()) onWorkspaceActivity();
+      return;
+    }
+    if (
+      time < nextAutoRest.current ||
+      time -
+        Math.max(lastInteraction.current, lastWorkspaceInteraction.current) <
+        AUTONOMOUS_IDLE_MS ||
+      time - ambientOfferedAt.current < VIDEO_REACTION_MS ||
+      place.kind !== "standing" ||
+      docking.dockRef.current ||
+      reaction.kind !== "idle" ||
+      !spaceIsQuiet()
+    )
+      return;
+
+    nextAutoRest.current = time + AUTONOMOUS_INTERVAL_MS;
+    const from = positionRef.current;
+    const target = findCompanionRestTarget(from);
+    const anchor = clampPosition(petRef.current.position ?? homePosition());
+    const step =
+      anchor.x < window.innerWidth / 2
+        ? AUTONOMOUS_FALLBACK_STEP
+        : -AUTONOMOUS_FALLBACK_STEP;
+    const destination = clampPosition(
+      target
+        ? companionStandingPosition(target)
+        : {
+            x: Math.abs(from.x - anchor.x) < 1 ? anchor.x + step : anchor.x,
+            y: from.y,
+          },
+    );
+    const arrive = (trip?: number) => {
+      if (trip !== undefined) {
+        const before = behaviorRef.current;
+        if (send({ type: "travelFinished", visit: trip }) === before) return;
+        roamTimer.current = undefined;
+      }
+      if (!spaceIsQuiet()) return;
+      const fresh = target ? refreshCompanionDock(target) : null;
+      if (
+        target &&
+        fresh &&
+        Math.hypot(
+          fresh.contact.x - target.contact.x,
+          fresh.contact.y - target.contact.y,
+        ) <= COMPANION_DOCK_DISTANCE &&
+        docking.attach(fresh)
+      ) {
+        send({ type: "dock", pose: fresh.kind, automatic: true });
+      } else {
+        send({ type: "nap" });
+      }
+      const restVisit = behaviorRef.current.visit;
+      const finish = () => {
+        const current = behaviorRef.current;
+        if (current.visit !== restVisit) return;
+        if (
+          current.place.kind === "napping" &&
+          gesture.current?.kind === "pet" &&
+          !gesture.current.moved
+        ) {
+          // A held tap still needs to wake the sleeping pose on release.
+          autoRestTimer.current = setTimeout(finish, 1000);
+          return;
+        }
+        // Keep an autonomous perch steady while the user is in the editor.
+        // The usual focus reaction remains available on a composer perch.
+        if (current.place.kind === "docked" && current.place.automatic) {
+          if (
+            !spaceIsQuiet() ||
+            Date.now() - lastWorkspaceInteraction.current < 3000
+          ) {
+            autoRestTimer.current = setTimeout(finish, 5000);
+            return;
+          }
+          leaveDock();
+        } else stopTemporaryRest();
+      };
+      autoRestTimer.current = setTimeout(finish, AUTONOMOUS_REST_MS);
+    };
+
+    const distance = Math.hypot(destination.x - from.x, destination.y - from.y);
+    if (distance < 3) {
+      arrive();
+      return;
+    }
+    const duration = Math.max(450, Math.min(1850, Math.round(distance * 5)));
+    setFeedback(null);
+    const trip = send({
+      type: "travel",
+      duration,
+      left: destination.x < from.x,
+    });
+    moveTo(destination);
+    roamTimer.current = setTimeout(() => arrive(trip.visit), duration);
+  }
+
+  function say(message: string, reaction?: CompanionReaction) {
     setFeedback(message);
     clearTimeout(feedbackTimer.current);
     feedbackTimer.current = setTimeout(() => setFeedback(null), 4500);
-    if (animation !== null) {
-      setReaction(animation);
-      if (animation !== "idle") setPlaybackKey((key) => key + 1);
-      clearTimeout(reactionTimer.current);
-      reactionTimer.current = setTimeout(
-        () => setReaction("idle"),
-        builtInCompanion && (animation === "eating" || animation === "happy")
-          ? VIDEO_REACTION_MS
-          : animation === "eating"
-            ? 3200
-            : 1800,
-      );
-    }
+    if (!reaction) return;
+    const last = behaviorRef.current;
+    const next = send({ type: "react", reaction });
+    if (next === last) return;
+    clearTimeout(reactionTimer.current);
+    if (reaction.kind === "idle") return;
+    reactionTimer.current = setTimeout(
+      () => send({ type: "reactionFinished", key: next.reactionKey }),
+      builtInCompanion
+        ? VIDEO_REACTION_MS
+        : reaction.kind === "feed"
+          ? 3200
+          : 1800,
+    );
   }
 
   function interact(action: "feed" | "pet" | "sleep" | "wake") {
-    stopRoaming();
+    const wasDocked = Boolean(docking.dockRef.current);
+    const behaviorBefore = behaviorRef.current;
+    if (behaviorBefore.place.kind === "dragging") return;
+    const wakesStanding =
+      (action === "wake" || action === "pet") &&
+      !wasDocked &&
+      (petRef.current.sleeping || behaviorBefore.place.kind === "napping");
+    onWorkspaceActivity();
     lastInteraction.current = Date.now();
-    setAmbient(undefined);
+    send({ type: "clearAmbient" });
     setNow(lastInteraction.current);
     if (
       action === "feed" &&
       petRef.current.lastFedAt > 0 &&
       Date.now() - petRef.current.lastFedAt < FEED_COOLDOWN_MS
     ) {
-      say("cooldown", null);
+      say("cooldown");
       return;
     }
-    if (action !== "sleep") leaveDock();
+    let variant: "wake" | "heart" | undefined;
+    if (builtInCompanion && behaviorBefore.reaction.kind !== "feed") {
+      if (wakesStanding) variant = "wake";
+      else if (action === "pet" && !wasDocked) {
+        if (playHeartNext.current) variant = "heart";
+        playHeartNext.current = !playHeartNext.current;
+      }
+    }
+    if (action === "sleep") stopTemporaryRest();
+    else leaveDock();
     updatePet(interactWithCompanion(petRef.current, action));
     say(
       action === "feed"
@@ -251,7 +488,11 @@ export function AgentCompanion({
           : action === "sleep"
             ? "sleeping"
             : "rested",
-      action === "feed" ? "eating" : action === "sleep" ? "idle" : "happy",
+      action === "feed"
+        ? { kind: "feed" }
+        : action === "sleep"
+          ? { kind: "idle" }
+          : { kind: "pet", variant },
     );
   }
 
@@ -271,7 +512,7 @@ export function AgentCompanion({
     gesture.current = null;
     if (current) {
       lastInteraction.current = Date.now();
-      setAmbient(undefined);
+      send({ type: "clearAmbient" });
     }
     if (current?.moved) {
       suppressClickUntil.current = Date.now() + 400;
@@ -280,21 +521,22 @@ export function AgentCompanion({
           ? null
           : docking.findTarget(positionRef.current);
         if (target && docking.attach(target)) {
+          send({ type: "dock", pose: target.kind, automatic: false });
           updatePet({
-            ...petRef.current,
+            ...interactWithCompanion(petRef.current, "wake"),
             position: clampPosition(companionStandingPosition(target)),
           });
-          say(target.kind === "lie" ? "dockedLie" : "dockedSit", "idle");
+          say(target.kind === "lie" ? "dockedLie" : "dockedSit");
         } else {
-          moveTo(cancelled ? current.origin : positionRef.current, true);
-          if (!cancelled) say("moved", "idle");
+          send({ type: "releaseDrag" });
+          moveTo(cancelled ? current.origin : positionRef.current, !cancelled);
+          if (!cancelled) say("moved");
         }
       }
     }
     docking.clearTarget();
     if (current?.target.hasPointerCapture(current.id))
       current.target.releasePointerCapture(current.id);
-    setDragging(null);
     setFoodPosition(null);
     setFoodOverPet(false);
   }
@@ -305,9 +547,11 @@ export function AgentCompanion({
   ) {
     if (event.button !== 0 || event.isPrimary === false || gesture.current)
       return;
-    stopRoaming();
+    // A tap should leave the sleeping pose intact until the wake action starts.
+    if (kind === "pet") markWorkspaceActivity();
+    else onWorkspaceActivity();
     lastInteraction.current = Date.now();
-    setAmbient(undefined);
+    send({ type: "clearAmbient" });
     if (kind === "food" && cooldown > 0) return;
     gesture.current = {
       kind,
@@ -332,6 +576,8 @@ export function AgentCompanion({
     const dy = point.y - current.start.y;
     if (!current.moved && Math.hypot(dx, dy) < 5) return;
     if (!current.moved && current.kind === "pet") {
+      stopTemporaryRest();
+      clearTimeout(reactionTimer.current);
       const resting = docking.dockRef.current;
       if (resting) {
         const liveBox = docking.settling
@@ -349,9 +595,9 @@ export function AgentCompanion({
         };
         docking.detach();
       }
+      send({ type: "drag" });
     }
     current.moved = true;
-    setDragging(current.kind);
     event.preventDefault();
     if (current.kind === "pet") {
       setPanelOpen(false);
@@ -370,7 +616,7 @@ export function AgentCompanion({
     const accepted =
       dropped && isOverPet({ x: event.clientX, y: event.clientY });
     finishGesture();
-    if (dropped) accepted ? interact("feed") : say("escaped", "idle");
+    if (dropped) accepted ? interact("feed") : say("escaped");
   }
 
   function clickAction(action: "feed" | "pet") {
@@ -390,8 +636,15 @@ export function AgentCompanion({
         visible &&
         !current.sleeping &&
         !gesture.current &&
-        time - lastInteraction.current >= 5 * 60_000;
+        time -
+          Math.max(lastInteraction.current, lastWorkspaceInteraction.current) >=
+          5 * 60_000;
       if (shouldSleep) {
+        stopRoaming();
+        stopTemporaryRest();
+        clearTimeout(reactionTimer.current);
+        send({ type: "react", reaction: { kind: "idle" } });
+        send({ type: "clearAmbient" });
         updatePet(interactWithCompanion(current, "sleep", time));
       } else if (time - current.updatedAt >= 30_000) {
         updatePet(
@@ -405,66 +658,50 @@ export function AgentCompanion({
 
   useEffect(() => {
     if (!visible || !builtInCompanion) return;
+    const timer = setInterval(() => seekRest(Date.now()), 1000);
+    const preference = window.matchMedia?.(REDUCED_MOTION);
+    const onMotionPreference = () => {
+      if (preference?.matches) onWorkspaceActivity();
+    };
+    preference?.addEventListener("change", onMotionPreference);
+    return () => {
+      clearInterval(timer);
+      stopRoaming();
+      stopTemporaryRest();
+      preference?.removeEventListener("change", onMotionPreference);
+    };
+  }, [visible, builtInCompanion]);
+
+  useEffect(() => {
+    if (!visible || !builtInCompanion) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
       timer = setTimeout(
         () => {
           if (cancelled) return;
-          const reduced = window.matchMedia?.(
-            "(prefers-reduced-motion: reduce)",
-          ).matches;
+          const { place, reaction } = behaviorRef.current;
           if (
-            !document.hidden &&
-            !reduced &&
-            !petRef.current.sleeping &&
-            !panelOpenRef.current &&
-            !gesture.current &&
+            AMBIENT_VIDEOS.length > 0 &&
+            canOfferRestActivity() &&
+            place.kind === "standing" &&
             !docking.dockRef.current &&
-            reactionRef.current === "idle" &&
+            reaction.kind === "idle" &&
             Date.now() - lastInteraction.current >= 20_000
           ) {
             const next =
-              previousAmbient.current === "snack"
-                ? "curious"
-                : previousAmbient.current === "curious"
-                  ? "snack"
-                  : Math.random() < 0.5
-                    ? "snack"
-                    : "curious";
+              previousAmbient.current === -1
+                ? Math.floor(Math.random() * AMBIENT_VIDEOS.length)
+                : (previousAmbient.current + 1) % AMBIENT_VIDEOS.length;
             previousAmbient.current = next;
-            setAmbient({
-              key: ++ambientSequence.current,
-              source: AMBIENT_VIDEOS[next],
+            ambientOfferedAt.current = Date.now();
+            send({
+              type: "ambient",
+              offer: {
+                key: ++ambientSequence.current,
+                source: AMBIENT_VIDEOS[next],
+              },
             });
-            if (
-              next === "curious" &&
-              !document.activeElement?.closest(ACTIVE_CONTROLS) &&
-              !document.querySelector('[aria-modal="true"]')
-            ) {
-              const anchor = clampPosition(
-                petRef.current.position ?? homePosition(),
-              );
-              const current = positionRef.current;
-              const destination = clampPosition({
-                x:
-                  current.x === anchor.x
-                    ? anchor.x +
-                      (anchor.x < window.innerWidth / 2
-                        ? AMBIENT_STEP
-                        : -AMBIENT_STEP)
-                    : anchor.x,
-                y: current.y,
-              });
-              if (destination.x !== current.x) {
-                setRoaming(true);
-                moveTo(destination);
-                roamTimer.current = setTimeout(() => {
-                  roamTimer.current = undefined;
-                  setRoaming(false);
-                }, AMBIENT_STEP_MS);
-              }
-            }
           }
           schedule();
         },
@@ -475,9 +712,24 @@ export function AgentCompanion({
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      stopRoaming();
     };
   }, [visible, builtInCompanion]);
+
+  useEffect(() => {
+    if (!visible || !rest || dockVisit === undefined) return;
+    const timer = setTimeout(() => {
+      const dock = docking.dockRef.current;
+      if (
+        !dock ||
+        behaviorRef.current.visit !== dockVisit ||
+        !canOfferRestActivity() ||
+        (dock.kind === "lie" && dock.element.contains(document.activeElement))
+      )
+        return;
+      send({ type: "quietRest", visit: dockVisit });
+    }, REST_ACTIVITY_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [visible, rest, dockVisit]);
 
   useLayoutEffect(() => {
     const panel = carePanel.current;
@@ -503,17 +755,32 @@ export function AgentCompanion({
 
   useEffect(() => {
     const onResize = () => {
-      stopRoaming();
+      onWorkspaceActivity();
       finishGesture(true);
       if (docking.dockRef.current) docking.refresh();
-      else moveTo(positionRef.current, true);
+      else {
+        moveTo(positionRef.current);
+        const current = petRef.current.position;
+        if (current) {
+          const bounded = clampPosition(current);
+          if (bounded.x !== current.x || bounded.y !== current.y)
+            updatePet({ ...petRef.current, position: bounded });
+        }
+      }
     };
     const onBlur = () => {
-      stopRoaming();
+      onWorkspaceActivity();
       finishGesture(true);
       saveCompanionState(advanceCompanionState(petRef.current));
     };
     const onKey = (event: KeyboardEvent) => {
+      if (
+        (event.key === "Enter" || event.key === " ") &&
+        (event.target === sprite.current ||
+          event.target === sleepControl.current)
+      )
+        markWorkspaceActivity();
+      else onWorkspaceActivity();
       if (event.key === "Escape" && (gesture.current || panelOpenRef.current)) {
         // The shell also uses Escape to leave settings. Close our own active
         // interaction first, without navigating away from the current page.
@@ -522,29 +789,41 @@ export function AgentCompanion({
         setPanelOpen(false);
       }
     };
+    const noticeComposer = (input: EventTarget | null) => {
+      const dock = docking.dockRef.current;
+      if (
+        dock?.kind === "lie" &&
+        input instanceof HTMLTextAreaElement &&
+        input.id === "agent-message" &&
+        dock.element.contains(input) &&
+        canOfferRestActivity()
+      )
+        send({ type: "composerFocus" });
+    };
     const onOutside = (event: globalThis.PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) {
-        stopRoaming();
+        onWorkspaceActivity();
         setPanelOpen(false);
+        // Dragging can leave the composer focused. A click need not emit focus.
+        if (event.button === 0 && event.target === document.activeElement)
+          noticeComposer(event.target);
       }
     };
     const onFocus = (event: FocusEvent) => {
       if (
         event.target instanceof Element &&
         event.target.closest(ACTIVE_CONTROLS)
-      ) {
-        stopRoaming();
-      }
-    };
-    const onVisibility = () => {
-      if (document.hidden) stopRoaming();
+      )
+        onWorkspaceActivity();
+      noticeComposer(event.target);
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("blur", onBlur);
     window.addEventListener("pagehide", onBlur);
+    window.addEventListener("scroll", onWorkspaceActivity, true);
     window.addEventListener("keydown", onKey, true);
     document.addEventListener("focus", onFocus, true);
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", onWorkspaceActivity);
     document.addEventListener("pointerdown", onOutside);
     return () => {
       const current = gesture.current;
@@ -557,9 +836,10 @@ export function AgentCompanion({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("pagehide", onBlur);
+      window.removeEventListener("scroll", onWorkspaceActivity, true);
       window.removeEventListener("keydown", onKey, true);
       document.removeEventListener("focus", onFocus, true);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", onWorkspaceActivity);
       document.removeEventListener("pointerdown", onOutside);
     };
   }, []);
@@ -567,23 +847,31 @@ export function AgentCompanion({
   useEffect(() => {
     clearTimeout(feedbackTimer.current);
     clearTimeout(reactionTimer.current);
-    setReaction("idle");
-    setAmbient(undefined);
+    if (!visible) finishGesture(true);
+    send({ type: "reset" });
+    playHeartNext.current = false;
     setFeedback(
       visible ? (petRef.current.sleeping ? "sleeping" : "greeting") : null,
     );
     lastInteraction.current = Date.now();
+    lastWorkspaceInteraction.current = lastInteraction.current;
+    nextAutoRest.current = 0;
     if (visible)
       feedbackTimer.current = setTimeout(() => setFeedback(null), 4500);
     if (!visible) {
-      finishGesture(true);
       setPanelOpen(false);
+      moveTo(petRef.current.position ?? homePosition());
     }
   }, [visible]);
 
   if (!visible) return null;
 
-  const status = pet.sleeping
+  const { place, reaction, reactionKey, ambient } = behavior;
+  const travel = place.kind === "traveling" ? place : undefined;
+  const dragging =
+    place.kind === "dragging" ? "pet" : foodPosition ? "food" : null;
+  const sleeping = pet.sleeping || place.kind === "napping";
+  const status = sleeping
     ? "sleeping"
     : pet.satiety < 35
       ? "hungry"
@@ -592,17 +880,15 @@ export function AgentCompanion({
         : pet.mood > 70
           ? "happy"
           : "ready";
-  const motion: CompanionMotion =
-    dragging === "pet"
-      ? "drag"
-      : pet.sleeping
-        ? "sleep"
-        : reaction === "eating"
-          ? "feed"
-          : reaction === "happy"
-            ? "pet"
-            : "idle";
-  const rest = docking.dock?.kind;
+  const motion = companionBehaviorMotion(behavior, pet.sleeping);
+  const restActivity = place.kind === "docked" ? place.activity : undefined;
+  const ambientOffer = rest
+    ? restActivity === "composer" && rest === "lie"
+      ? COMPOSER_REACTION
+      : restActivity === "quiet"
+        ? REST_VIDEOS[rest].activity
+        : undefined
+    : ambient;
   const pose = rest ? COMPANION_REST_POSES[rest] : null;
   const characterWidth = pose?.width ?? WIDTH;
   const characterHeight = pose?.height ?? WIDTH;
@@ -671,6 +957,7 @@ export function AgentCompanion({
           }[secretary.phase],
         });
   const openSecretary = () => {
+    onWorkspaceActivity();
     setPanelOpen(false);
     onOpenSecretary?.(secretary.target);
   };
@@ -699,6 +986,7 @@ export function AgentCompanion({
     "--companion-height": `${characterHeight}px`,
     "--companion-contact-y": `${20 + characterHeight * (pose?.contactY ?? 0.93)}px`,
     "--companion-rest-contact": `${(pose?.contactY ?? 0.93) * 100}%`,
+    "--companion-travel-duration": `${travel?.duration ?? 0}ms`,
   } as CSSProperties;
 
   return (
@@ -706,8 +994,14 @@ export function AgentCompanion({
       ref={root}
       className="lc-pet"
       data-visible={visible}
-      data-sleeping={pet.sleeping}
-      data-reaction={reaction}
+      data-sleeping={sleeping}
+      data-reaction={
+        reaction.kind === "feed"
+          ? "eating"
+          : reaction.kind === "pet"
+            ? "happy"
+            : "idle"
+      }
       data-motion={motion}
       data-panel-open={panelOpen}
       data-tools-open={toolsOpen}
@@ -719,7 +1013,15 @@ export function AgentCompanion({
           scheduleToolsClose();
       }}
       data-dragging={dragging ?? undefined}
-      data-roaming={roaming || undefined}
+      data-roaming={travel ? true : undefined}
+      data-autonomous={
+        travel
+          ? "moving"
+          : place.kind === "napping" ||
+              (place.kind === "docked" && place.automatic)
+            ? "resting"
+            : undefined
+      }
       data-docked={rest}
       data-dock-id={docking.dock?.id}
       data-settling={docking.settling || undefined}
@@ -736,7 +1038,7 @@ export function AgentCompanion({
               Boolean(docking.target) ||
               Boolean(
                 onOpenSecretary &&
-                  !pet.sleeping &&
+                  !sleeping &&
                   !["idle", "unknown"].includes(secretary.phase),
               )
             }
@@ -744,7 +1046,7 @@ export function AgentCompanion({
             aria-live="polite"
           >
             {onOpenSecretary &&
-            !pet.sleeping &&
+            !sleeping &&
             !feedback &&
             !foodOverPet &&
             !docking.target &&
@@ -779,9 +1081,9 @@ export function AgentCompanion({
               const change = delta[event.key];
               if (change) {
                 event.preventDefault();
-                stopRoaming();
+                onWorkspaceActivity();
                 lastInteraction.current = Date.now();
-                setAmbient(undefined);
+                send({ type: "clearAmbient" });
                 leaveDock();
                 moveTo(
                   {
@@ -800,10 +1102,23 @@ export function AgentCompanion({
                   rest ? { idle: REST_VIDEOS[rest].source } : COMPANION_VIDEOS
                 }
                 poster={rest ? REST_VIDEOS[rest].poster : companionPoster}
+                sleepPoster={
+                  rest ? REST_VIDEOS[rest].sleepPoster : companionSleepPoster
+                }
                 alt={t("settings.atelier.companionAlt")}
-                motion={rest ? "idle" : motion}
-                playbackKey={playbackKey}
-                ambient={rest ? undefined : ambient}
+                motion={rest && motion !== "sleep" ? "idle" : motion}
+                playbackKey={reactionKey}
+                petVariant={
+                  !rest && reaction.kind === "pet" && reaction.variant
+                    ? PET_VARIANTS[reaction.variant]
+                    : undefined
+                }
+                ambient={ambientOffer}
+                walk={
+                  travel && companionTrot
+                    ? { source: companionTrot, left: travel.left }
+                    : undefined
+                }
                 greetOnMount={!rest}
               />
             ) : (
@@ -815,12 +1130,13 @@ export function AgentCompanion({
                 decoding="async"
               />
             )}
-            {pet.sleeping && (
+            {motion === "sleep" && (
               <span className="lc-pet-zzz" aria-hidden="true">
-                z Z
+                <span>z</span>
+                <span>Z</span>
               </span>
             )}
-            {(reaction === "happy" || reaction === "eating") && (
+            {reaction.kind !== "idle" && (
               <span className="lc-pet-hearts" aria-hidden="true">
                 ♥ <span>♥</span> ♥
               </span>
@@ -870,16 +1186,15 @@ export function AgentCompanion({
               )}
             </button>
             <button
+              ref={sleepControl}
               type="button"
               className="lc-pet-tool"
-              aria-label={t(
-                pet.sleeping ? "companion.wake" : "companion.sleep",
-              )}
-              title={t(pet.sleeping ? "companion.wake" : "companion.sleep")}
-              aria-pressed={pet.sleeping}
-              onClick={() => interact(pet.sleeping ? "wake" : "sleep")}
+              aria-label={t(sleeping ? "companion.wake" : "companion.sleep")}
+              title={t(sleeping ? "companion.wake" : "companion.sleep")}
+              aria-pressed={sleeping}
+              onClick={() => interact(sleeping ? "wake" : "sleep")}
             >
-              {pet.sleeping ? (
+              {sleeping ? (
                 <Sun size={16} aria-hidden="true" />
               ) : (
                 <Moon size={16} aria-hidden="true" />
@@ -893,7 +1208,7 @@ export function AgentCompanion({
               aria-expanded={panelOpen}
               aria-controls="companion-care-panel"
               onClick={() => {
-                stopRoaming();
+                onWorkspaceActivity();
                 setPanelOpen(!panelOpen);
               }}
             >
@@ -940,7 +1255,7 @@ export function AgentCompanion({
                   <span className="lc-pet-panel-name">
                     <strong>{t("companion.title")}</strong>
                     <span className="lc-pet-status">
-                      <i data-sleeping={pet.sleeping} />
+                      <i data-sleeping={sleeping} />
                       {t(`companion.${status}`)}
                     </span>
                   </span>
@@ -997,7 +1312,7 @@ export function AgentCompanion({
                 <button
                   type="button"
                   onClick={() => {
-                    docking.detach();
+                    leaveDock();
                     moveTo(homePosition(), true);
                     setPanelOpen(false);
                   }}

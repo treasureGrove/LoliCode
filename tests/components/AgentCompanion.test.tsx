@@ -267,16 +267,35 @@ describe("floating companion gestures", () => {
   });
 
   it("can sleep, wake for feeding, and fall asleep after five idle minutes", () => {
-    const { root, food } = mount();
+    const { root, food, container } = mount();
+    const assertSleepingFace = () =>
+      expect(
+        container.querySelector(".lc-companion-video-poster"),
+      ).toHaveAttribute(
+        "src",
+        expect.stringContaining("companion-sleep-poster-v8"),
+      );
     fireEvent.click(screen.getByRole("button", { name: "companion.sleep" }));
     expect(root).toHaveAttribute("data-sleeping", "true");
+    assertSleepingFace();
     fireEvent.click(screen.getByRole("button", { name: "companion.wake" }));
     expect(root).toHaveAttribute("data-sleeping", "false");
+    expect(container.querySelector(".lc-pet-zzz")).toBeNull();
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-wake-video-v9"),
+    );
+    assertSleepingFace();
     fireEvent.click(screen.getByRole("button", { name: "companion.sleep" }));
     fireEvent.click(food);
     expect(root).toHaveAttribute("data-sleeping", "false");
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-feed-video-v4"),
+    );
     act(() => vi.advanceTimersByTime(5 * 60_000));
     expect(root).toHaveAttribute("data-sleeping", "true");
+    assertSleepingFace();
     expect(readCompanionState().sleeping).toBe(true);
   });
 
@@ -469,24 +488,56 @@ describe("floating companion gestures", () => {
     expect(readCompanionState()).toMatchObject({ feedCount: 1, affection: 2 });
   });
 
-  it("replays repeated head pats while keeping the five-second affection cooldown", () => {
+  it("counts a head pat while eating without replacing or queuing an animation", () => {
+    const { character, food, root, container } = mount();
+    fireEvent.click(food);
+    const feed = container.querySelector("video")!;
+    expect(feed).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-feed-video-v4"),
+    );
+    fireEvent.click(character);
+    expect(root).toHaveAttribute("data-motion", "feed");
+    expect(container.querySelector("video")).toBe(feed);
+    expect(readCompanionState()).toMatchObject({ feedCount: 1, affection: 3 });
+    fireEvent.ended(feed);
+    act(() => vi.advanceTimersByTime(5200));
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-idle-video-v4"),
+    );
+  });
+
+  it("alternates head-pat responses while keeping the five-second affection cooldown", () => {
     const renders = vi.spyOn(actorModule, "CompanionVideoActor");
-    const { character, root } = mount();
+    const { character, root, container } = mount();
     const initialKey = Number(renders.mock.calls.at(-1)![0].playbackKey);
     fireEvent.click(character);
     const firstKey = Number(renders.mock.calls.at(-1)![0].playbackKey);
     expect(firstKey).toBeGreaterThan(initialKey);
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-greeting-video-v4"),
+    );
     expect(readCompanionState().affection).toBe(1);
     act(() => vi.advanceTimersByTime(100));
     fireEvent.click(character);
     const secondKey = Number(renders.mock.calls.at(-1)![0].playbackKey);
     expect(secondKey).toBeGreaterThan(firstKey);
     expect(root).toHaveAttribute("data-motion", "pet");
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-heart-video-v9"),
+    );
     expect(readCompanionState().affection).toBe(1);
     act(() => vi.advanceTimersByTime(4899));
     fireEvent.click(character);
     expect(Number(renders.mock.calls.at(-1)![0].playbackKey)).toBeGreaterThan(
       secondKey,
+    );
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-greeting-video-v4"),
     );
     expect(readCompanionState().affection).toBe(1);
     act(() => vi.advanceTimersByTime(1));
@@ -494,8 +545,8 @@ describe("floating companion gestures", () => {
     expect(readCompanionState().affection).toBe(2);
   });
 
-  it("switches from sleep to a head-pat animation during affection cooldown without extra rewards", () => {
-    const { character, root } = mount();
+  it("plays a proper wake when patted during sleep, without awarding extra affection during cooldown", () => {
+    const { character, root, container } = mount();
     fireEvent.click(character);
     const petted = readCompanionState();
     fireEvent.click(screen.getByRole("button", { name: "companion.sleep" }));
@@ -503,6 +554,10 @@ describe("floating companion gestures", () => {
     fireEvent.click(character);
     expect(root).toHaveAttribute("data-sleeping", "false");
     expect(root).toHaveAttribute("data-motion", "pet");
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-wake-video-v9"),
+    );
     expect(readCompanionState()).toMatchObject({
       affection: petted.affection,
       mood: petted.mood,
@@ -632,6 +687,48 @@ describe("companion surface docking", () => {
     return () => pointer(view.character, "up", 150 + dx, 200 + dy);
   }
 
+  function addComposer() {
+    const { element } = addSurface("lie");
+    const input = document.createElement("textarea");
+    input.id = "agent-message";
+    element.append(input);
+    return { element, input };
+  }
+
+  function paintVideo(video: HTMLVideoElement) {
+    Object.defineProperty(video, "readyState", {
+      configurable: true,
+      value: HTMLMediaElement.HAVE_CURRENT_DATA,
+    });
+    fireEvent.loadedData(video);
+  }
+
+  it.each(["sit", "lie"] as const)(
+    "closes its eyes without leaving its %s perch when put to sleep",
+    (kind) => {
+      addSurface(kind);
+      const view = mount();
+      dragOntoSurface(view)();
+      const position = { left: view.root.style.left, top: view.root.style.top };
+      fireEvent.click(screen.getByRole("button", { name: "companion.sleep" }));
+      expect(view.root).toHaveAttribute("data-docked", kind);
+      expect(view.root).toHaveStyle(position);
+      expect(view.container.querySelector("video")).toBeNull();
+      expect(
+        view.container.querySelector(".lc-companion-video-poster"),
+      ).toHaveAttribute(
+        "src",
+        expect.stringContaining(`companion-${kind}-sleep-poster-v8`),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "companion.wake" }));
+      expect(view.root).not.toHaveAttribute("data-docked");
+      expect(view.container.querySelector("video")).toHaveAttribute(
+        "src",
+        expect.stringContaining("companion-greeting-video-v4"),
+      );
+    },
+  );
+
   afterEach(() => {
     surfaces.splice(0).forEach((element) => element.remove());
   });
@@ -729,27 +826,197 @@ describe("companion surface docking", () => {
     expect(disconnect).toHaveBeenCalled();
   });
 
+  it("notices the docked composer once per visit, then returns to the same resting pose", () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { element, input } = addComposer();
+    const otherInput = document.createElement("textarea");
+    const toolbar = document.createElement("button");
+    element.append(otherInput, toolbar);
+    const view = mount();
+    fireEvent.click(screen.getByRole("button", { name: "companion.sleep" }));
+    expect(view.root).toHaveAttribute("data-sleeping", "true");
+    dragOntoSurface(view)();
+    expect(view.root).toHaveAttribute("data-sleeping", "false");
+    const { left, top } = view.root.style;
+    const video = () => view.container.querySelector("video");
+    const idle = video();
+
+    act(() => otherInput.focus());
+    act(() => toolbar.focus());
+    expect(video()).toBe(idle);
+    act(() => input.focus());
+    const attentive = video();
+    expect(document.activeElement).toBe(input);
+    expect(attentive).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-attentive-video-v6"),
+    );
+    expect(attentive).not.toHaveAttribute("loop");
+    expect(view.root).toHaveAttribute("data-docked", "lie");
+    expect(view.root.style).toMatchObject({ left, top });
+    fireEvent.input(input, { target: { value: "继续写" } });
+    expect(video()).toBe(attentive);
+
+    fireEvent.ended(attentive!);
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-video-v5"),
+    );
+    act(() => {
+      input.blur();
+      input.focus();
+    });
+    expect(video()).toHaveAttribute("loop");
+
+    act(() => input.blur());
+    fireEvent.keyDown(view.character, { key: "ArrowRight" });
+    dragOntoSurface(view)();
+    act(() => input.focus());
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-attentive-video-v6"),
+    );
+  });
+
+  it("fidgets once per sitting visit and starts a fresh delay after departure", () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    addSurface("sit");
+    const view = mount();
+    dragOntoSurface(view)();
+    const video = () => view.container.querySelector("video");
+    const idle = video();
+    paintVideo(idle!);
+    act(() => vi.advanceTimersByTime(11_999));
+    expect(video()).toBe(idle);
+    act(() => vi.advanceTimersByTime(1));
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-sit-fidget-video-v6"),
+    );
+    expect(view.root).toHaveAttribute("data-docked", "sit");
+    fireEvent.ended(video()!);
+    paintVideo(video()!);
+    act(() => vi.advanceTimersByTime(12_000));
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-sit-video-v5"),
+    );
+
+    fireEvent.keyDown(view.character, { key: "ArrowRight" });
+    dragOntoSurface(view)();
+    act(() => vi.advanceTimersByTime(5_000));
+    fireEvent.keyDown(view.character, { key: "ArrowRight" });
+    dragOntoSurface(view)();
+    const nextIdle = video();
+    paintVideo(nextIdle!);
+    act(() => vi.advanceTimersByTime(7_000));
+    expect(video()).toBe(nextIdle);
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-sit-fidget-video-v6"),
+    );
+  });
+
+  it("wags its tail once per lie and immediately yields to focusing the composer", () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { input } = addComposer();
+    const view = mount();
+    const video = () => view.container.querySelector("video");
+    dragOntoSurface(view)();
+    const idle = video()!;
+    paintVideo(idle);
+    act(() => vi.advanceTimersByTime(11_999));
+    expect(video()).toBe(idle);
+    act(() => vi.advanceTimersByTime(1));
+    const tail = video()!;
+    expect(tail).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-dream-tail-video-v9"),
+    );
+    expect(tail.loop).toBe(false);
+    paintVideo(tail);
+    act(() => input.focus());
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-attentive-video-v6"),
+    );
+    fireEvent.ended(tail);
+    fireEvent.ended(video()!);
+    paintVideo(video()!);
+    act(() => input.blur());
+    act(() => vi.advanceTimersByTime(24_000));
+    expect(view.root).toHaveAttribute("data-docked", "lie");
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-video-v5"),
+    );
+  });
+
+  it("responds to clicking an already-focused composer and clears the offer when hidden", () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { input } = addComposer();
+    const view = mount();
+    act(() => input.focus());
+    dragOntoSurface(view)();
+    const video = () => view.container.querySelector("video");
+    expect(document.activeElement).toBe(input);
+    expect(video()).toHaveAttribute("loop");
+
+    pointer(input, "down", 340, 430);
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-attentive-video-v6"),
+    );
+    expect(document.activeElement).toBe(input);
+    act(() => saveInterfaceAppearance({ companionVisible: false }));
+    act(() => saveInterfaceAppearance({ companionVisible: true }));
+    expect(view.container.querySelector(".lc-pet")).not.toHaveAttribute(
+      "data-docked",
+    );
+    expect(video()).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-greeting-video-v4"),
+    );
+  });
+
+  it("skips a seated activity offered while hidden instead of replaying it on return", () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    addSurface("sit");
+    const view = mount();
+    dragOntoSurface(view)();
+    const idle = view.container.querySelector("video");
+    hidden.mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    act(() => vi.advanceTimersByTime(12_000));
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(view.container.querySelector("video")).toBe(idle);
+    expect(idle).toHaveAttribute("loop");
+  });
+
   it("uses the painted position when a fresh drag interrupts the settling transition", () => {
     addSurface("lie");
     const view = mount();
     dragOntoSurface(view)();
     expect(view.root).toHaveAttribute("data-settling", "true");
+    const pose = COMPANION_REST_POSES.lie;
     vi.spyOn(view.root, "getBoundingClientRect").mockReturnValue({
       x: 250,
       y: 300,
       left: 250,
       top: 300,
-      right: 490,
-      bottom: 518,
-      width: 240,
-      height: 218,
+      right: 250 + pose.width,
+      bottom: 300 + pose.height + 58,
+      width: pose.width,
+      height: pose.height + 58,
       toJSON: () => ({}),
     });
     pointer(view.character, "down", 300, 330);
     pointer(view.character, "move", 310, 320);
     expect(view.root).not.toHaveAttribute("data-docked");
     expect(view.root).not.toHaveAttribute("data-settling");
-    expect(view.root.style.left).toBe("284px");
+    expect(view.root.style.left).toBe(`${260 + (pose.width - 192) / 2}px`);
     expect(view.root.style.top).toBe("290px");
     pointer(view.character, "up", 310, 320);
   });
@@ -835,12 +1102,18 @@ describe("companion surface docking", () => {
   );
 
   it.each(["arrow", "drag", "pet", "feed"] as const)(
-    "leaves its resting canvas before a %s interaction",
+    "leaves the attentive resting pose before a %s interaction",
     (action) => {
-      addSurface("lie");
+      vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+      const { input } = addComposer();
       const view = mount();
       dragOntoSurface(view)();
       act(() => vi.advanceTimersByTime(500));
+      act(() => input.focus());
+      expect(view.container.querySelector("video")).toHaveAttribute(
+        "src",
+        expect.stringContaining("companion-lie-attentive-video-v6"),
+      );
       if (action === "arrow")
         fireEvent.keyDown(view.character, { key: "ArrowRight" });
       if (action === "drag") {
@@ -890,6 +1163,106 @@ describe("companion surface docking", () => {
     expect(view.container.querySelector("video")).toBeNull();
   });
 
+  it("finds a real perch after inactivity and holds it while the composer is in use", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.999999);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { element, move } = addSurface("lie");
+    move({ left: 370, top: 610 });
+    const input = document.createElement("textarea");
+    input.id = "agent-message";
+    element.append(input);
+    const { root, container } = mount();
+    const saved = readCompanionState().position;
+
+    act(() => vi.advanceTimersByTime(74_999));
+    expect(root).not.toHaveAttribute("data-autonomous");
+    act(() => vi.advanceTimersByTime(1));
+    expect(root).toHaveAttribute("data-autonomous", "moving");
+    expect(root).not.toHaveAttribute("data-docked");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(root).toHaveAttribute("data-autonomous", "resting");
+    expect(root).toHaveAttribute("data-docked", "lie");
+    expect(readCompanionState().position).toEqual(saved);
+
+    const replacement = addSurface("lie");
+    replacement.move({ left: 380, top: 605 });
+    replacement.element.append(input);
+    element.remove();
+    act(() => {
+      fireEvent.scroll(window);
+      vi.advanceTimersByTime(40);
+    });
+    expect(root).toHaveAttribute("data-autonomous", "resting");
+    expect(root).toHaveAttribute("data-docked", "lie");
+
+    act(() => input.focus());
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-lie-attentive-video-v6"),
+    );
+    act(() => vi.advanceTimersByTime(26_000));
+    expect(root).toHaveAttribute("data-docked", "lie");
+    act(() => {
+      input.blur();
+      vi.advanceTimersByTime(6000);
+    });
+    expect(root).not.toHaveAttribute("data-docked");
+    expect(root).not.toHaveAttribute("data-autonomous");
+    expect(readCompanionState().position).toEqual(saved);
+  });
+
+  it("picks up a moving companion from its current painted position", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.999999);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const surface = addSurface("sit");
+    surface.move({ left: 370, top: 610 });
+    const { root, character } = mount();
+    act(() => vi.advanceTimersByTime(75_001));
+    expect(root).toHaveAttribute("data-autonomous", "moving");
+    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({
+      x: 110,
+      y: 460,
+      left: 110,
+      top: 460,
+      right: 302,
+      bottom: 710,
+      width: 192,
+      height: 250,
+      toJSON: () => ({}),
+    });
+    pointer(character, "down", 180, 530);
+    expect(root).not.toHaveAttribute("data-autonomous");
+    expect(root.style.left).toBe("110px");
+    pointer(character, "move", 230, 520);
+    pointer(character, "up", 230, 520);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(root).not.toHaveAttribute("data-docked");
+    expect(root.style.left).toBe("160px");
+    expect(readCompanionState().position).toEqual({ x: 160, y: 450 });
+  });
+
+  it("stops a trip in progress when the longer sleep timer becomes due", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.999999);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { element, move } = addSurface("lie");
+    move({ left: 370, top: 610 });
+    const input = document.createElement("textarea");
+    element.append(input);
+    const { root } = mount();
+    act(() => {
+      input.focus();
+      vi.advanceTimersByTime(298_999);
+      input.blur();
+    });
+    act(() => vi.advanceTimersByTime(1));
+    expect(root).toHaveAttribute("data-roaming", "true");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(root).toHaveAttribute("data-motion", "sleep");
+    expect(root).not.toHaveAttribute("data-roaming");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(root).not.toHaveAttribute("data-docked");
+  });
+
   it("uses the resting poster for reduced motion and clears the dock and observers when hidden", () => {
     vi.stubGlobal(
       "matchMedia",
@@ -899,10 +1272,11 @@ describe("companion surface docking", () => {
         removeEventListener: vi.fn(),
       })),
     );
-    addSurface("lie");
+    const { input } = addComposer();
     const view = mount();
     dragOntoSurface(view)();
     expect(view.root).toHaveAttribute("data-docked", "lie");
+    act(() => input.focus());
     expect(view.container.querySelector("video")).toBeNull();
     expect(
       view.container.querySelector(".lc-companion-video-poster"),
@@ -946,61 +1320,118 @@ describe("quiet companion activities", () => {
     fireEvent.loadedData(idle);
   }
 
-  it("takes a short step during the curious clip without replacing the saved position", () => {
+  it("takes a short stroll and rests in place when nearby edges are unavailable", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.999999);
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-    const { container, root } = mount();
+    const { container, root, unmount } = mount();
     const anchor = Number.parseFloat(root.style.left);
     const top = root.style.top;
     const saved = readCompanionState().position;
     settleCurrentClip(container);
     act(() => vi.advanceTimersByTime(60_000));
+    expect(root).not.toHaveAttribute("data-roaming");
+    act(() => vi.advanceTimersByTime(15_000));
     expect(root).toHaveAttribute("data-roaming", "true");
-    expect(root.style.left).toBe(`${anchor + 40}px`);
+    expect(root.style.left).toBe(`${anchor + 64}px`);
     expect(root.style.top).toBe(top);
     expect(readCompanionState().position).toEqual(saved);
-    act(() => vi.advanceTimersByTime(650));
+    act(() => vi.advanceTimersByTime(450));
     expect(root).not.toHaveAttribute("data-roaming");
+    expect(root).toHaveAttribute("data-autonomous", "resting");
+    expect(root).toHaveAttribute("data-motion", "sleep");
+    expect(readCompanionState().sleeping).toBe(false);
+    act(() => {
+      resize(800, 650);
+      fireEvent.keyDown(document.body, { key: "a" });
+    });
+    expect(root).not.toHaveAttribute("data-autonomous");
+    expect(readCompanionState().position).toEqual(saved);
+    unmount();
+    expect(mount().root.style.left).toBe(`${anchor}px`);
   });
 
-  it("leaves the companion in place while editing", () => {
+  it("keeps an automatic nap through an expiring rest timer while a tap is held", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.999999);
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-    const { root } = mount();
-    const editor = document.createElement("textarea");
-    document.body.append(editor);
-    try {
-      editor.focus();
-      const left = root.style.left;
-      act(() => vi.advanceTimersByTime(60_000));
-      expect(root.style.left).toBe(left);
-      expect(root).not.toHaveAttribute("data-roaming");
-    } finally {
-      editor.remove();
-    }
+    const { container, character, root } = mount();
+    settleCurrentClip(container);
+    act(() => vi.advanceTimersByTime(75_500));
+    expect(root).toHaveAttribute("data-sleeping", "true");
+    pointer(character, "down", 150, 200);
+    act(() => vi.advanceTimersByTime(26_500));
+    expect(root).toHaveAttribute("data-sleeping", "true");
+    pointer(character, "up", 150, 200);
+    fireEvent.click(character);
+    expect(root).toHaveAttribute("data-sleeping", "false");
+    expect(container.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining("companion-wake-video-v9"),
+    );
+    expect(readCompanionState().sleeping).toBe(false);
   });
 
-  it("waits at least 35 seconds and alternates the two quiet activities without changing care state", () => {
+  it.each(["editing", "a modal"] as const)(
+    "leaves the companion in place during %s",
+    (reason) => {
+      vi.spyOn(Math, "random").mockReturnValue(0.999999);
+      vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+      const { root } = mount();
+      const control = document.createElement(
+        reason === "editing" ? "textarea" : "div",
+      );
+      if (reason === "a modal") control.setAttribute("aria-modal", "true");
+      document.body.append(control);
+      try {
+        if (reason === "editing") control.focus();
+        const left = root.style.left;
+        act(() => vi.advanceTimersByTime(90_000));
+        expect(root.style.left).toBe(left);
+        expect(root).not.toHaveAttribute("data-autonomous");
+      } finally {
+        control.remove();
+      }
+    },
+  );
+
+  it("waits at least 35 seconds and plays each quiet activity once before repeating", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     const renders = vi.spyOn(actorModule, "CompanionVideoActor");
     const { container, root } = mount();
-    settleCurrentClip(container);
-    act(() => vi.advanceTimersByTime(34_999));
-    expect(renders.mock.calls.at(-1)![0].ambient).toBeUndefined();
-    act(() => vi.advanceTimersByTime(1));
-    const first = renders.mock.calls.at(-1)![0].ambient!;
-    expect(first.source).toContain("companion-snack-video-v4");
-    expect(root).toHaveAttribute("data-motion", "idle");
-    expect(readCompanionState()).toMatchObject({ feedCount: 0, affection: 0 });
-    settleCurrentClip(container);
-    act(() => vi.advanceTimersByTime(35_000));
-    const second = renders.mock.calls.at(-1)![0].ambient!;
-    expect(second.key).not.toBe(first.key);
-    expect(second.source).toContain("companion-curious-video-v4");
-    settleCurrentClip(container);
-    act(() => vi.advanceTimersByTime(35_000));
-    expect(renders.mock.calls.at(-1)![0].ambient!.source).toBe(first.source);
+    const editor = document.createElement("textarea");
+    document.body.append(editor);
+    try {
+      editor.focus();
+      settleCurrentClip(container);
+      act(() => vi.advanceTimersByTime(34_999));
+      expect(renders.mock.calls.at(-1)![0].ambient).toBeUndefined();
+      const expected = [
+        "companion-snack-video-v4",
+        "companion-stretch-video-v7",
+        "companion-shake-video-v7",
+        "companion-drowsy-video-v7",
+        "companion-giggle-video-v9",
+        "companion-ribbon-video-v9",
+        "companion-curious-video-v4",
+        "companion-snack-video-v4",
+      ];
+      const keys = new Set<string | number>();
+      expected.forEach((name, index) => {
+        act(() => vi.advanceTimersByTime(index === 0 ? 1 : 35_000));
+        const ambient = renders.mock.calls.at(-1)![0].ambient!;
+        expect(ambient.source).toContain(name);
+        keys.add(ambient.key);
+        settleCurrentClip(container);
+      });
+      expect(keys.size).toBe(expected.length);
+      expect(root).toHaveAttribute("data-motion", "idle");
+      expect(readCompanionState()).toMatchObject({
+        feedCount: 0,
+        affection: 0,
+      });
+    } finally {
+      editor.remove();
+    }
   });
 
   it("can leave a full minute between quiet activities", () => {
@@ -1048,7 +1479,7 @@ describe("quiet companion activities", () => {
           })),
         );
       const renders = vi.spyOn(actorModule, "CompanionVideoActor");
-      const { character } = mount();
+      const { character, root } = mount();
       if (reason === "sleep")
         fireEvent.click(
           screen.getByRole("button", { name: "companion.sleep" }),
@@ -1057,8 +1488,9 @@ describe("quiet companion activities", () => {
         pointer(character, "down", 150, 200);
         pointer(character, "move", 230, 180);
       }
-      act(() => vi.advanceTimersByTime(35_000));
+      act(() => vi.advanceTimersByTime(90_000));
       expect(renders.mock.calls.at(-1)![0].ambient).toBeUndefined();
+      expect(root).not.toHaveAttribute("data-autonomous");
     },
   );
 

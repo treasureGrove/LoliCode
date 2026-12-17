@@ -1,0 +1,190 @@
+{
+  "action": "ribbon",
+  "kind": "stand",
+  "source": "design/ip/D-pinkdog-gesture-v9/source-videos/ribbon-seedance20.mp4",
+  "sourceSha256": "e4bb19fdb24d3af44a45afee922b43a605417ce61f5d0b46aee6992713b0540f",
+  "native": {
+    "width": 960,
+    "height": 960,
+    "fps": "60/1",
+    "duration": "5.061950"
+  },
+  "crop": null,
+  "width": 400,
+  "height": 400,
+  "fps": 24,
+  "frames": 121,
+  "durationSeconds": 5.041666666666667,
+  "frameSelection": {
+    "first": "awake",
+    "last": "awake",
+    "fromFrame": 0,
+    "throughFrame": null,
+    "repairTop": false
+  },
+  "audio": false,
+  "allFrames": {
+    "minimumMarginPixels": 38,
+    "residualGreenPixelsCleared": 272642,
+    "protectedChanges": 0,
+    "topRepairs": 0
+  },
+  "references": [
+    {
+      "file": "companion-video-poster-v4.webp",
+      "supportRows": [
+        383,
+        383
+      ],
+      "irisSeparation": 48.72192874921216
+    },
+    {
+      "file": "companion-video-poster-v4.webp",
+      "supportRows": [
+        383,
+        383
+      ],
+      "irisSeparation": 48.72192874921216
+    }
+  ],
+  "asset": {
+    "file": "companion-ribbon-video-v9.webm",
+    "bytes": 1618335,
+    "sha256": "449d337537c9c64999cf85147f66428a15fad5ec8057a3b1dd5ea9165e645d82"
+  },
+  "warnings": [],
+  "decoded": [
+    {
+      "frame": 0,
+      "timeSeconds": 0,
+      "transparentFraction": 0.61441875,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.9910055350553506,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 49.49040527211311
+    },
+    {
+      "frame": 6,
+      "timeSeconds": 0.25,
+      "transparentFraction": 0.61215625,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.972734824177077,
+      "supportRows": [
+        383,
+        383
+      ],
+      "irisSeparation": 48.69088233610663
+    },
+    {
+      "frame": 12,
+      "timeSeconds": 0.5,
+      "transparentFraction": 0.619325,
+      "opaqueGreenPixels": 1,
+      "silhouetteIoU": 0.8895502645502645,
+      "supportRows": [
+        383,
+        383
+      ],
+      "irisSeparation": 47.709508937155185
+    },
+    {
+      "frame": 24,
+      "timeSeconds": 1,
+      "transparentFraction": 0.6137375,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8870819221825106,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 46.818380187430144
+    },
+    {
+      "frame": 36,
+      "timeSeconds": 1.5,
+      "transparentFraction": 0.6144,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8833621886356902,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 47.25810115736772
+    },
+    {
+      "frame": 48,
+      "timeSeconds": 2,
+      "transparentFraction": 0.6158625,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8850175849941383,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 47.325874852603356
+    },
+    {
+      "frame": 60,
+      "timeSeconds": 2.5,
+      "transparentFraction": 0.61540625,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8865452271128137,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 47.187958216169235
+    },
+    {
+      "frame": 72,
+      "timeSeconds": 3,
+      "transparentFraction": 0.61530625,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.8847734054020278,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 47.02577277500169
+    },
+    {
+      "frame": 84,
+      "timeSeconds": 3.5,
+      "transparentFraction": 0.61399375,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.9033894033894034,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 48.62160066287832
+    },
+    {
+      "frame": 96,
+      "timeSeconds": 4,
+      "transparentFraction": 0.6158125,
+      "opaqueGreenPixels": 1,
+      "silhouetteIoU": 0.9434536755110918,
+      "supportRows": [
+        382,
+        382
+      ],
+      "irisSeparation": 48.7840647793095
+    },
+    {
+      "frame": 120,
+      "timeSeconds": 5,
+      "transparentFraction": 0.615375,
+      "opaqueGreenPixels": 0,
+      "silhouetteIoU": 0.9901089662221196,
+      "supportRows": [
+        382,
+        383
+      ],
+      "irisSeparation": 49.32979584178029
+    }
+  ]
+}

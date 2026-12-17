@@ -10,7 +10,7 @@ const root = path.resolve(
   "../..",
 );
 
-test("the production companion embeds its resource key and matching standing/rest posters and emits all seven clips as local assets", async () => {
+test("the production companion embeds its resource key and matching posters and emits all clips as local assets", async () => {
   // jsdom/Vite dev imports remain URLs even for ?inline. Exercise the real
   // production asset transform, keeping output in memory and ordinary images
   // external so removing ?inline genuinely makes this regression fail.
@@ -47,6 +47,9 @@ test("the production companion embeds its resource key and matching standing/res
     "companion-video-poster-v4.webp",
     "companion-sit-poster-v5.webp",
     "companion-lie-poster-v5.webp",
+    "companion-sleep-poster-v8.webp",
+    "companion-sit-sleep-poster-v8.webp",
+    "companion-lie-sleep-poster-v8.webp",
   ]) {
     const artwork = await readFile(
       path.join(root, "src/assets/atelier", filename),
@@ -70,6 +73,17 @@ test("the production companion embeds its resource key and matching standing/res
     "companion-curious-video-v4.webm",
     "companion-sit-video-v5.webm",
     "companion-lie-video-v5.webm",
+    "companion-lie-attentive-video-v6.webm",
+    "companion-sit-fidget-video-v6.webm",
+    "companion-stretch-video-v7.webm",
+    "companion-shake-video-v7.webm",
+    "companion-drowsy-video-v7.webm",
+    "companion-trot-video-v7.webm",
+    "companion-dream-tail-video-v9.webm",
+    "companion-giggle-video-v9.webm",
+    "companion-heart-video-v9.webm",
+    "companion-ribbon-video-v9.webm",
+    "companion-wake-video-v9.webm",
   ]) {
     const footage = await readFile(
       path.join(root, "src/assets/atelier", filename),
@@ -122,4 +136,66 @@ test("the production companion embeds its resource key and matching standing/res
     mediaPolicy?.split(/\s+/).includes("'self'"),
     "the desktop CSP must permit the local WebM assets",
   );
+});
+
+test("the macOS companion bundle emits only HEVC-alpha .macos.mov assets and no raw WebM clips", async () => {
+  const previousPlatform = process.env.TAURI_ENV_PLATFORM;
+  process.env.TAURI_ENV_PLATFORM = "darwin";
+  try {
+    const result = await build({
+      configFile: path.join(root, "vite.config.ts"),
+      logLevel: "silent",
+      build: {
+        write: false,
+        assetsInlineLimit: 0,
+        rollupOptions: {
+          input: path.join(root, "src/features/agent/AgentCompanion.tsx"),
+          preserveEntrySignatures: "strict",
+          external: [
+            "react",
+            "react/jsx-runtime",
+            "lucide-react",
+            "react-i18next",
+          ],
+        },
+      },
+    });
+    const output = (Array.isArray(result) ? result : [result]).flatMap(
+      (bundle) => bundle.output,
+    );
+    const webmAssets = output.filter(
+      (item) => item.type === "asset" && item.fileName.endsWith(".webm"),
+    );
+    assert.deepEqual(
+      webmAssets.map((item) => item.fileName),
+      [],
+      "macOS build must not emit raw VP9 WebM clips that lose alpha in WKWebView",
+    );
+    for (const filename of [
+      "companion-idle-video-v4.macos.mov",
+      "companion-greeting-video-v4.macos.mov",
+      "companion-feed-video-v4.macos.mov",
+      "companion-snack-video-v4.macos.mov",
+      "companion-curious-video-v4.macos.mov",
+      "companion-sit-video-v5.macos.mov",
+      "companion-lie-video-v5.macos.mov",
+    ]) {
+      const footage = await readFile(
+        path.join(root, "src/assets/atelier", filename),
+      );
+      const asset = output.find(
+        (item) =>
+          item.type === "asset" &&
+          item.fileName.endsWith(".mov") &&
+          Buffer.from(item.source).equals(footage),
+      );
+      assert.ok(
+        asset,
+        `${filename} must be included in the macOS asset bundle`,
+      );
+    }
+  } finally {
+    if (previousPlatform === undefined) delete process.env.TAURI_ENV_PLATFORM;
+    else process.env.TAURI_ENV_PLATFORM = previousPlatform;
+  }
 });

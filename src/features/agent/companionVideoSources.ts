@@ -6,3 +6,14 @@ export { default as companionSnack } from "@/assets/atelier/companion-snack-vide
 export { default as companionCurious } from "@/assets/atelier/companion-curious-video-v4.webm";
 export { default as companionSit } from "@/assets/atelier/companion-sit-video-v5.webm";
 export { default as companionLie } from "@/assets/atelier/companion-lie-video-v5.webm";
+export { default as companionStretch } from "@/assets/atelier/companion-stretch-video-v7.webm";
+export { default as companionShake } from "@/assets/atelier/companion-shake-video-v7.webm";
+export { default as companionDrowsy } from "@/assets/atelier/companion-drowsy-video-v7.webm";
+export { default as companionTrot } from "@/assets/atelier/companion-trot-video-v7.webm";
+export { default as companionSitFidget } from "@/assets/atelier/companion-sit-fidget-video-v6.webm";
+export { default as companionLieAttentive } from "@/assets/atelier/companion-lie-attentive-video-v6.webm";
+export { default as companionDreamTail } from "@/assets/atelier/companion-dream-tail-video-v9.webm";
+export { default as companionGiggle } from "@/assets/atelier/companion-giggle-video-v9.webm";
+export { default as companionHeart } from "@/assets/atelier/companion-heart-video-v9.webm";
+export { default as companionRibbon } from "@/assets/atelier/companion-ribbon-video-v9.webm";
+export { default as companionWake } from "@/assets/atelier/companion-wake-video-v9.webm";

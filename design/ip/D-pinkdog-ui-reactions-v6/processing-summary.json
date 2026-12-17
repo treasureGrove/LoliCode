@@ -1,0 +1,398 @@
+{
+  "toolchain": {
+    "node": "v24.19.0",
+    "ffmpeg": "9.0.1-full_build"
+  },
+  "matting": "v4 connected-green key; narrow dark-green hair-gap key; 0.35-pixel edge refinement; premultiplied Lanczos; VP9 alpha without audio",
+  "decodedCheck": "Six sampled frames decoded with libvpx-vp9; transparent means alpha < 8. Strong opaque green means alpha >= 200, green >= 65, and green exceeds red and blue by >= 40.",
+  "fitCheck": "Alpha >= 128 defines foreground. Silhouette overlap is intersection over union on the v5 canvas. Support rows are measured in two stable bands around the original UI contact line, excluding the moving head, tail, and boots.",
+  "reproduction": {
+    "clip": "lie",
+    "decodedRgbaFramesIdentical": 121,
+    "containerDifference": "Only the two eight-byte WebM track-UID fields differ from the shipped file."
+  },
+  "clips": [
+    {
+      "kind": "lie",
+      "action": "attentive",
+      "source": "design/ip/D-pinkdog-ui-reactions-v6/source-videos/lie-attentive-seedance20-4x3.mp4",
+      "sourceSha256": "4b1239f4e7060caba305337f444a4d8099aa6081c8ee7a53dde5b60716c53d1b",
+      "native": {
+        "width": 1112,
+        "height": 834,
+        "fps": "60/1",
+        "duration": "5.061950"
+      },
+      "crop": "format=rgba,crop=1110:740:1:47",
+      "width": 768,
+      "height": 512,
+      "fps": 24,
+      "frames": 121,
+      "durationSeconds": 5.041666666666667,
+      "asset": {
+        "file": "companion-lie-attentive-video-v6.webm",
+        "bytes": 2362401,
+        "sha256": "dc751e09e4099d14af939e67e28b9fe96634a6fef1097cc6df8ecab4488d18d1"
+      },
+      "allFrames": {
+        "minimumSourceMarginPixels": 19,
+        "protectedTealAlphaChanges": 0,
+        "protectedInteriorChanges": 0,
+        "residualGreenPixelsCleared": 189816
+      },
+      "decoded": [
+        {
+          "frame": 0,
+          "transparentFraction": 0.5596872965494791,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 8,
+          "transparentFraction": 0.5510533650716146,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 24,
+          "transparentFraction": 0.5489374796549479,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 48,
+          "transparentFraction": 0.5513788859049479,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 84,
+          "transparentFraction": 0.5503285725911459,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 120,
+          "transparentFraction": 0.5600153605143229,
+          "opaqueGreenPixels": 0
+        }
+      ],
+      "fit": {
+        "baseline": "design/ip/D-pinkdog-ui-rest-v5/processed/lie-v1/decoded-0.png",
+        "supportBands": [
+          [145, 368],
+          [510, 602]
+        ],
+        "supportLine": 410,
+        "baselineSupport": [
+          {
+            "median": 404,
+            "p90": 410,
+            "count": 224
+          },
+          {
+            "median": 404,
+            "p90": 407,
+            "count": 93
+          }
+        ],
+        "sampled": [
+          {
+            "frame": 0,
+            "timeSeconds": 0,
+            "support": [
+              {
+                "median": 404,
+                "p90": 409,
+                "count": 224
+              },
+              {
+                "median": 404,
+                "p90": 407,
+                "count": 93
+              }
+            ],
+            "silhouetteIoU": 0.9951724420079369,
+            "opaqueRgbMeanAbsoluteDifference": 5.70800334468136
+          },
+          {
+            "frame": 8,
+            "timeSeconds": 0.3333333333333333,
+            "support": [
+              {
+                "median": 404,
+                "p90": 409,
+                "count": 224
+              },
+              {
+                "median": 404,
+                "p90": 407,
+                "count": 93
+              }
+            ],
+            "silhouetteIoU": 0.9718885151369534,
+            "opaqueRgbMeanAbsoluteDifference": 13.790231296755614
+          },
+          {
+            "frame": 24,
+            "timeSeconds": 1,
+            "support": [
+              {
+                "median": 404,
+                "p90": 409,
+                "count": 224
+              },
+              {
+                "median": 404,
+                "p90": 407,
+                "count": 93
+              }
+            ],
+            "silhouetteIoU": 0.9552802273061728,
+            "opaqueRgbMeanAbsoluteDifference": 14.709962141089283
+          },
+          {
+            "frame": 48,
+            "timeSeconds": 2,
+            "support": [
+              {
+                "median": 404,
+                "p90": 410,
+                "count": 224
+              },
+              {
+                "median": 403,
+                "p90": 407,
+                "count": 93
+              }
+            ],
+            "silhouetteIoU": 0.8469798945428044,
+            "opaqueRgbMeanAbsoluteDifference": 34.28260617312601
+          },
+          {
+            "frame": 84,
+            "timeSeconds": 3.5,
+            "support": [
+              {
+                "median": 404,
+                "p90": 410,
+                "count": 224
+              },
+              {
+                "median": 404,
+                "p90": 407,
+                "count": 93
+              }
+            ],
+            "silhouetteIoU": 0.8508517316307643,
+            "opaqueRgbMeanAbsoluteDifference": 34.37935459270018
+          },
+          {
+            "frame": 120,
+            "timeSeconds": 5,
+            "support": [
+              {
+                "median": 404,
+                "p90": 409,
+                "count": 224
+              },
+              {
+                "median": 404,
+                "p90": 407,
+                "count": 93
+              }
+            ],
+            "silhouetteIoU": 0.9948261347426514,
+            "opaqueRgbMeanAbsoluteDifference": 5.495371422420495
+          }
+        ]
+      }
+    },
+    {
+      "kind": "sit",
+      "action": "fidget",
+      "source": "design/ip/D-pinkdog-ui-reactions-v6/source-videos/sit-fidget-seedance20-square.mp4",
+      "sourceSha256": "6a3ea4f9bcb198534197b0a766b086640acc533300d847d66ce2d6a561c9637b",
+      "native": {
+        "width": 960,
+        "height": 960,
+        "fps": "60/1",
+        "duration": "5.061950"
+      },
+      "crop": null,
+      "width": 640,
+      "height": 640,
+      "fps": 24,
+      "frames": 120,
+      "durationSeconds": 5,
+      "asset": {
+        "file": "companion-sit-fidget-video-v6.webm",
+        "bytes": 2675775,
+        "sha256": "bfb66a55a7a8af73ef372ba70a5c31b6962fcf94be4f46c605bf8675cbcc4809"
+      },
+      "allFrames": {
+        "minimumSourceMarginPixels": 40,
+        "protectedTealAlphaChanges": 0,
+        "protectedInteriorChanges": 0,
+        "residualGreenPixelsCleared": 200109
+      },
+      "decoded": [
+        {
+          "frame": 0,
+          "transparentFraction": 0.62440185546875,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 8,
+          "transparentFraction": 0.62405517578125,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 24,
+          "transparentFraction": 0.624248046875,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 48,
+          "transparentFraction": 0.62409423828125,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 84,
+          "transparentFraction": 0.63623046875,
+          "opaqueGreenPixels": 0
+        },
+        {
+          "frame": 119,
+          "transparentFraction": 0.62482177734375,
+          "opaqueGreenPixels": 0
+        }
+      ],
+      "fit": {
+        "baseline": "design/ip/D-pinkdog-ui-rest-v5/processed/sit-v1/decoded-0.png",
+        "supportBands": [
+          [139, 225],
+          [429, 489]
+        ],
+        "supportLine": 472,
+        "baselineSupport": [
+          {
+            "median": 474,
+            "p90": 478,
+            "count": 87
+          },
+          {
+            "median": 469,
+            "p90": 471,
+            "count": 61
+          }
+        ],
+        "sampled": [
+          {
+            "frame": 0,
+            "timeSeconds": 0,
+            "support": [
+              {
+                "median": 474,
+                "p90": 478,
+                "count": 87
+              },
+              {
+                "median": 469,
+                "p90": 470,
+                "count": 61
+              }
+            ],
+            "silhouetteIoU": 0.9956544640505662,
+            "opaqueRgbMeanAbsoluteDifference": 4.942754184487926
+          },
+          {
+            "frame": 8,
+            "timeSeconds": 0.3333333333333333,
+            "support": [
+              {
+                "median": 474,
+                "p90": 478,
+                "count": 87
+              },
+              {
+                "median": 469,
+                "p90": 470,
+                "count": 61
+              }
+            ],
+            "silhouetteIoU": 0.9959780404960636,
+            "opaqueRgbMeanAbsoluteDifference": 7.648103390625455
+          },
+          {
+            "frame": 24,
+            "timeSeconds": 1,
+            "support": [
+              {
+                "median": 474,
+                "p90": 478,
+                "count": 87
+              },
+              {
+                "median": 469,
+                "p90": 470,
+                "count": 61
+              }
+            ],
+            "silhouetteIoU": 0.9720410793080557,
+            "opaqueRgbMeanAbsoluteDifference": 10.843409424369604
+          },
+          {
+            "frame": 48,
+            "timeSeconds": 2,
+            "support": [
+              {
+                "median": 474,
+                "p90": 478,
+                "count": 87
+              },
+              {
+                "median": 469,
+                "p90": 470,
+                "count": 61
+              }
+            ],
+            "silhouetteIoU": 0.9729613650118111,
+            "opaqueRgbMeanAbsoluteDifference": 11.35197292917999
+          },
+          {
+            "frame": 84,
+            "timeSeconds": 3.5,
+            "support": [
+              {
+                "median": 474,
+                "p90": 478,
+                "count": 87
+              },
+              {
+                "median": 469,
+                "p90": 470,
+                "count": 61
+              }
+            ],
+            "silhouetteIoU": 0.918571446946992,
+            "opaqueRgbMeanAbsoluteDifference": 29.64299935223289
+          },
+          {
+            "frame": 119,
+            "timeSeconds": 4.958333333333333,
+            "support": [
+              {
+                "median": 474,
+                "p90": 478,
+                "count": 87
+              },
+              {
+                "median": 469,
+                "p90": 470,
+                "count": 61
+              }
+            ],
+            "silhouetteIoU": 0.9941587477198043,
+            "opaqueRgbMeanAbsoluteDifference": 5.804135037055047
+          }
+        ]
+      }
+    }
+  ]
+}

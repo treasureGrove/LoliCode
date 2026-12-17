@@ -10,7 +10,8 @@ export const COMPANION_DOCK_DISTANCE = 52;
 /** Contact points are measured in the exported transparent pose canvases. */
 export const COMPANION_REST_POSES = {
   sit: { width: 192, height: 192, contactX: 0.5, contactY: 0.738 },
-  lie: { width: 240, height: 160, contactX: 0.5, contactY: 0.8 },
+  // Keep the 3:2 frame and match the head size of the standing pose.
+  lie: { width: 201, height: 134, contactX: 0.5, contactY: 0.8 },
 } as const;
 
 type SurfaceRect = Pick<
@@ -35,6 +36,8 @@ export interface CompanionDockTarget extends CompanionDockGeometry {
 const VIEWPORT_MARGIN = 8;
 const SUPPORT_INSET = { sit: 24, lie: 48 };
 const MIN_SURFACE_WIDTH = { sit: 80, lie: 144 };
+const DOCK_SURFACE =
+  "[data-companion-surface][data-companion-rest][data-companion-dock-id]";
 
 export function companionStandingContact(position: CompanionPosition) {
   return {
@@ -156,27 +159,72 @@ export function findCompanionDockTarget(
 ): CompanionDockTarget | null {
   const foot = companionStandingContact(position);
   let nearest: CompanionDockTarget | null = null;
-  document
-    .querySelectorAll<HTMLElement>(
-      "[data-companion-surface][data-companion-rest][data-companion-dock-id]",
+  document.querySelectorAll<HTMLElement>(DOCK_SURFACE).forEach((element) => {
+    // Most transcript entries are nowhere near the feet. Avoid walking their
+    // computed ancestor styles during every pointer move.
+    if (
+      Math.abs(element.getBoundingClientRect().top - foot.y) >
+      COMPANION_DOCK_DISTANCE
     )
-    .forEach((element) => {
-      // Most transcript entries are nowhere near the feet. Avoid walking their
-      // computed ancestor styles during every pointer move.
-      if (
-        Math.abs(element.getBoundingClientRect().top - foot.y) >
-        COMPANION_DOCK_DISTANCE
-      )
-        return;
-      const target = readCompanionDockTarget(element, foot.x);
-      if (!target) return;
-      const distance = Math.abs(target.contact.y - foot.y);
-      if (
-        distance <= COMPANION_DOCK_DISTANCE &&
-        (!nearest || distance < nearest.distance)
-      )
-        nearest = { ...target, distance };
-    });
+      return;
+    const target = readCompanionDockTarget(element, foot.x);
+    if (!target) return;
+    const distance = Math.abs(target.contact.y - foot.y);
+    if (
+      distance <= COMPANION_DOCK_DISTANCE &&
+      (!nearest || distance < nearest.distance)
+    )
+      nearest = { ...target, distance };
+  });
+  return nearest;
+}
+
+/** Find a short route to a nearby rest edge without highlighting it. */
+export function findCompanionRestTarget(
+  position: CompanionPosition,
+): CompanionDockTarget | null {
+  const foot = companionStandingContact(position);
+  const { width } = viewport();
+  const horizontalReach = Math.min(440, width * 0.42);
+  let nearest: CompanionDockTarget | null = null;
+  let bestScore = Infinity;
+  for (const element of document.querySelectorAll<HTMLElement>(DOCK_SURFACE)) {
+    const kind = element.dataset.companionRest;
+    if (kind !== "sit" && kind !== "lie") continue;
+    if (kind === "lie" && element.contains(document.activeElement)) continue;
+
+    const bounds = element.getBoundingClientRect();
+    const verticalDistance = Math.abs(bounds.top - foot.y);
+    if (verticalDistance > 120) continue;
+    const pose = COMPANION_REST_POSES[kind];
+    // Choose a spot far enough inside a wide surface for the whole pose,
+    // especially at the seam between the sidebar and the composer.
+    const room = bounds.width / 2;
+    const inset = (portion: number) =>
+      Math.max(SUPPORT_INSET[kind], Math.min(room, pose.width * portion + 4));
+    const left = Math.max(
+      bounds.left + inset(pose.contactX),
+      VIEWPORT_MARGIN + pose.width * pose.contactX,
+    );
+    const right = Math.min(
+      bounds.right - inset(1 - pose.contactX),
+      width - VIEWPORT_MARGIN - pose.width * (1 - pose.contactX),
+    );
+    if (left > right) continue;
+
+    const contactX = Math.min(Math.max(foot.x, left), right);
+    const horizontalDistance = Math.abs(contactX - foot.x);
+    if (horizontalDistance > horizontalReach) continue;
+    const distance = Math.hypot(horizontalDistance, verticalDistance);
+    // A small preference for the composer breaks near ties without crossing
+    // the workbench when a message is much closer.
+    const score = distance - (kind === "lie" ? 18 : 0);
+    if (score >= bestScore) continue;
+    const target = readCompanionDockTarget(element, contactX);
+    if (!target) continue;
+    nearest = { ...target, distance };
+    bestScore = score;
+  }
   return nearest;
 }
 
@@ -188,9 +236,7 @@ export function refreshCompanionDock(
   if (!element.isConnected) {
     if (!dock.scope.isConnected) return null;
     const replacement = Array.from(
-      dock.scope.querySelectorAll<HTMLElement>(
-        "[data-companion-surface][data-companion-dock-id][data-companion-rest]",
-      ),
+      dock.scope.querySelectorAll<HTMLElement>(DOCK_SURFACE),
     ).find(
       (candidate) =>
         candidate.dataset.companionDockId === dock.id &&

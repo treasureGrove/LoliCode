@@ -20,7 +20,9 @@
 }
 
 .lc-pet[data-roaming="true"] {
-  transition: left 650ms ease-in-out;
+  transition:
+    left var(--companion-travel-duration) ease-in-out,
+    top var(--companion-travel-duration) ease-in-out;
 }
 
 .lc-pet[data-docked] .lc-pet-character {
@@ -207,12 +209,31 @@
   position: absolute;
   top: 23px;
   right: 15px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
   color: var(--action-text);
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 2px;
-  animation: lc-pet-dream 2.8s ease-in-out infinite;
+  line-height: 1;
   pointer-events: none;
+}
+
+.lc-pet-zzz > span {
+  display: block;
+  animation: lc-pet-dream 4s ease-in-out infinite;
+}
+
+.lc-pet-zzz > span + span {
+  margin-bottom: 4px;
+  font-size: 17px;
+  animation-delay: -1.15s;
+}
+
+.lc-pet[data-docked="lie"] .lc-pet-zzz {
+  top: 0;
+  right: auto;
+  left: 61px;
 }
 
 .lc-pet-hearts {
@@ -702,12 +723,12 @@
 @keyframes lc-pet-dream {
   0%,
   100% {
-    opacity: 0.45;
-    transform: translateY(2px);
+    opacity: 0.37;
+    transform: translate(0, 2px) scale(0.93);
   }
   50% {
-    opacity: 1;
-    transform: translateY(-5px);
+    opacity: 0.85;
+    transform: translate(3px, -6px) scale(1);
   }
 }
 
