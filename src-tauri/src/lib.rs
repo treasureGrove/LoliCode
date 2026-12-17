@@ -506,6 +506,9 @@ pub fn run() {
     }
 
     let builder = builder
+        .register_uri_scheme_protocol("lolicode-html", |_, request| {
+            commands::html_preview_frame_response(request)
+        })
         // 注册 deep-link 插件（处理 macOS AppleEvent 和其他平台的深链接）
         .plugin(tauri_plugin_deep_link::init())
         // 拦截窗口关闭：根据设置决定是否最小化到托盘
@@ -1409,9 +1412,9 @@ pub fn run() {
                 })
                 .show_menu_on_left_click(cfg!(not(target_os = "windows")));
 
-            // 使用平台对应的托盘图标（macOS 使用模板图标适配深浅色）；出问题时 tray.rs 换成带圆点的那张
-            if let Some((icon, template)) = tray::base_tray_icon(app.handle()) {
-                tray_builder = tray_builder.icon(icon).icon_as_template(template);
+            // 托盘使用应用图标，出现问题时叠加提醒圆点。
+            if let Some(icon) = tray::base_tray_icon(app.handle()) {
+                tray_builder = tray_builder.icon(icon);
             }
 
             let _tray = tray_builder.build(app)?;
@@ -1683,6 +1686,9 @@ pub fn run() {
 
             #[cfg(windows)]
             {
+                if let Err(error) = auto_launch::repair_auto_launch_command() {
+                    log::warn!("无法修复开机启动路径：{error}");
+                }
                 if let Err(error) = remote_assistance_host::start(app.handle()) {
                     log::warn!("无法初始化远程桌面后台主机：{error}");
                 }
@@ -1694,10 +1700,15 @@ pub fn run() {
             commands::remote_assistance::begin_remote_assistance_input,
             commands::remote_assistance::remote_assistance_input_status,
             commands::remote_assistance::send_remote_assistance_input,
+            commands::remote_assistance::remote_assistance_clipboard,
+            commands::remote_assistance::remote_assistance_transfer,
             commands::remote_assistance::end_remote_assistance_input,
             services::remote_desktop_capture::begin_remote_desktop_capture,
             services::remote_desktop_capture::remote_desktop_capture_frame,
             services::remote_desktop_capture::end_remote_desktop_capture,
+            services::remote_desktop_audio::begin_remote_desktop_audio,
+            services::remote_desktop_audio::remote_desktop_audio_chunk,
+            services::remote_desktop_audio::end_remote_desktop_audio,
             commands::remote_assistance_account::remote_assistance_account_presence,
             commands::remote_assistance_account::remote_assistance_account_incoming,
             commands::remote_assistance_account::remote_assistance_account_offline,
@@ -2034,6 +2045,7 @@ pub fn run() {
             commands::open_agent_project,
             commands::open_agent_standalone,
             commands::list_agent_sessions,
+            commands::import_deepseek_chat_archive,
             commands::sync_agent_sessions,
             commands::list_agent_projects,
             commands::set_agent_project_metadata,
@@ -2064,6 +2076,7 @@ pub fn run() {
             commands::get_agent_session,
             commands::read_agent_session_markdown,
             commands::read_agent_session_native,
+            commands::read_agent_session_native_image,
             commands::prepare_agent_session,
             commands::read_agent_native_message_aliases,
             commands::watch_agent_session_native,
@@ -2162,6 +2175,7 @@ pub fn run() {
             commands::configure_agent_memory,
             commands::clear_agent_memory,
             commands::preview_agent_file,
+            commands::read_agent_html_dependency,
             commands::list_agent_workspace_directory,
             commands::agent_terminal::start_agent_terminal,
             commands::agent_terminal::get_agent_terminal,

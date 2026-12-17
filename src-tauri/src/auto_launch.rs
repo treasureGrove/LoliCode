@@ -1,5 +1,10 @@
 use crate::error::AppError;
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
+#[cfg(target_os = "windows")]
+use std::{io::ErrorKind, path::Path};
+
+#[cfg(target_os = "windows")]
+const WINDOWS_RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// 获取 macOS 上的 .app bundle 路径
 /// 将 `/path/to/TAI Switch.app/Contents/MacOS/TAI Switch` 转换为 `/path/to/TAI Switch.app`
@@ -15,16 +20,27 @@ fn get_macos_app_bundle_path(exe_path: &std::path::Path) -> Option<std::path::Pa
     }
 }
 
-/// 初始化 AutoLaunch 实例
-fn get_auto_launch() -> Result<AutoLaunch, AppError> {
+fn auto_launch_name() -> &'static str {
     // Preserve the historical stable entry while giving development its own key.
-    let app_name = if crate::channel::is_development() {
+    if crate::channel::is_development() {
         "LoliCode Dev"
     } else {
         "TAI Switch"
-    };
-    let exe_path =
-        std::env::current_exe().map_err(|e| AppError::Message(format!("无法获取应用路径: {e}")))?;
+    }
+}
+
+fn current_app_executable() -> Result<std::path::PathBuf, AppError> {
+    std::env::current_exe().map_err(|e| AppError::Message(format!("无法获取应用路径: {e}")))
+}
+
+#[cfg(target_os = "windows")]
+fn quote_windows_executable(executable: &str) -> String {
+    format!("\"{executable}\"")
+}
+
+/// 初始化 AutoLaunch 实例
+fn get_auto_launch() -> Result<AutoLaunch, AppError> {
+    let exe_path = current_app_executable()?;
 
     // macOS 需要使用 .app bundle 路径，否则 AppleScript login item 会打开终端
     #[cfg(target_os = "macos")]
@@ -33,16 +49,66 @@ fn get_auto_launch() -> Result<AutoLaunch, AppError> {
     #[cfg(not(target_os = "macos"))]
     let app_path = exe_path;
 
+    let app_path = app_path.to_string_lossy();
+    // auto-launch 0.5 writes the path verbatim as the first token of the Run command.
+    #[cfg(target_os = "windows")]
+    let app_path = quote_windows_executable(&app_path);
+
     // 使用 AutoLaunchBuilder 消除平台差异
     // macOS: 使用 AppleScript 方式（默认），需要 .app bundle 路径
     // Windows/Linux: 使用注册表/XDG autostart
     let auto_launch = AutoLaunchBuilder::new()
-        .set_app_name(app_name)
-        .set_app_path(&app_path.to_string_lossy())
+        .set_app_name(auto_launch_name())
+        .set_app_path(&app_path)
         .build()
         .map_err(|e| AppError::Message(format!("创建 AutoLaunch 失败: {e}")))?;
 
     Ok(auto_launch)
+}
+
+#[cfg(target_os = "windows")]
+fn legacy_windows_run_replacement(existing: &str, executable: &Path) -> Option<String> {
+    let executable = executable.to_str()?;
+    // Old releases registered the bare executable and an optional trailing separator.
+    (executable.contains([' ', '\t'])
+        && existing
+            .trim_end_matches([' ', '\t'])
+            .eq_ignore_ascii_case(executable))
+    .then(|| quote_windows_executable(executable))
+}
+
+/// Repair this installation's existing legacy command without changing its startup approval.
+#[cfg(target_os = "windows")]
+pub fn repair_auto_launch_command() -> Result<(), AppError> {
+    use winreg::{
+        enums::{RegType::REG_SZ, HKEY_CURRENT_USER, KEY_SET_VALUE},
+        types::FromRegValue,
+        RegKey,
+    };
+
+    let executable = current_app_executable()?;
+    let root = RegKey::predef(HKEY_CURRENT_USER);
+    let name = auto_launch_name();
+    let report = |source| AppError::IoContext {
+        context: "修复开机自启注册失败".into(),
+        source,
+    };
+    let existing = match root
+        .open_subkey(WINDOWS_RUN_KEY)
+        .and_then(|run| run.get_raw_value(name))
+    {
+        Ok(value) if value.vtype == REG_SZ => value,
+        Ok(_) => return Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(report(error)),
+    };
+    let existing = String::from_reg_value(&existing).map_err(report)?;
+    if let Some(replacement) = legacy_windows_run_replacement(&existing, &executable) {
+        root.open_subkey_with_flags(WINDOWS_RUN_KEY, KEY_SET_VALUE)
+            .and_then(|run| run.set_value(name, &replacement))
+            .map_err(report)?;
+    }
+    Ok(())
 }
 
 /// 启用开机自启
@@ -58,9 +124,12 @@ pub fn enable_auto_launch() -> Result<(), AppError> {
 /// 禁用开机自启
 pub fn disable_auto_launch() -> Result<(), AppError> {
     let auto_launch = get_auto_launch()?;
-    auto_launch
-        .disable()
-        .map_err(|e| AppError::Message(format!("禁用开机自启失败: {e}")))?;
+    match auto_launch.disable() {
+        Ok(()) => {}
+        #[cfg(target_os = "windows")]
+        Err(auto_launch::Error::Io(error)) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(AppError::Message(format!("禁用开机自启失败: {error}"))),
+    }
     log::info!("已禁用开机自启");
     Ok(())
 }
@@ -77,6 +146,41 @@ pub fn is_auto_launch_enabled() -> Result<bool, AppError> {
 mod tests {
     #[allow(unused_imports)]
     use super::*;
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_run_command_quotes_the_complete_executable() {
+        for path in [
+            r"C:\Program Files\LoliCode 软件\LoliCode.exe",
+            r"D:\LoliCode\LoliCode.exe",
+        ] {
+            assert_eq!(quote_windows_executable(path), format!("\"{path}\""));
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_repair_only_replaces_the_current_bare_executable() {
+        let path = r"C:\Program Files\LoliCode\LoliCode.exe";
+        let exe = Path::new(path);
+        assert_eq!(
+            legacy_windows_run_replacement(&format!("{path} "), exe),
+            Some(quote_windows_executable(path))
+        );
+        for other in [
+            quote_windows_executable(path),
+            format!("{path} --other-argument"),
+            r"D:\Another Install\LoliCode.exe".into(),
+            String::new(),
+        ] {
+            assert_eq!(legacy_windows_run_replacement(&other, exe), None);
+        }
+        let no_space = r"D:\LoliCode\LoliCode.exe";
+        assert_eq!(
+            legacy_windows_run_replacement(no_space, Path::new(no_space)),
+            None
+        );
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

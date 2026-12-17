@@ -982,6 +982,14 @@ Section Uninstall
   ; We do this when not updating (to preserve the registry value on updates)
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+    ; The stable application retains its historical startup value name.
+    ReadRegStr $R7 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "TAI Switch"
+    ${If} $R7 == "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${OrIf} $R7 == "$INSTDIR\${MAINBINARYNAME}.exe "
+    ${OrIf} $R7 == "$\"$INSTDIR\${MAINBINARYNAME}.exe$\""
+    ${OrIf} $R7 == "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" "
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "TAI Switch"
+    ${EndIf}
   ${EndIf}
 
   ; Delete app data if the checkbox is selected

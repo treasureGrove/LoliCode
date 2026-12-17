@@ -46,7 +46,9 @@ export function GeneralSection({
   onRestartSetup,
 }: GeneralSectionProps) {
   const { t, i18n } = useTranslation();
-  const chinese = i18n.language.startsWith("zh");
+  const language =
+    i18n?.resolvedLanguage ?? i18n?.language ?? settings.language ?? "";
+  const chinese = language.startsWith("zh");
   const [savingFeature, setSavingFeature] = useState(false);
   const featureLabel = chinese ? "常用功能页" : "Favorite feature page";
 

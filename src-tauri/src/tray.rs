@@ -32,8 +32,7 @@ const COPILOT_UNIT_PREMIUM: &str = "requests";
 
 pub const TRAY_ID: &str = "lolicode";
 
-/// Client providers are configured in LoliCode's shared channel center. The
-/// product tray no longer offers a parallel CC Switch provider switcher.
+/// Client providers are configured in LoliCode's shared channel center.
 pub const TRAY_APPS: [AppType; 0] = [];
 const OFFICIAL_WEBSITE: &str = "https://lolicode.com/";
 
@@ -2076,37 +2075,21 @@ const PROBLEM_DOT_RGB: [u8; 3] = [0xF7, 0x63, 0x0C];
 const DOT_RADIUS: f32 = 0.15;
 const DOT_RING_RADIUS: f32 = 0.21;
 
-/// 托盘平时的图标和它是不是 macOS 模板图：macOS 用单色模板图（跟随菜单栏深浅色），读不到时
-/// 和其它平台一样用应用图标。读一次缓存起来，出问题 / 恢复时在它上面加减圆点。
-pub fn base_tray_icon(app: &tauri::AppHandle) -> Option<(Image<'static>, bool)> {
-    static BASE: OnceLock<Option<(Image<'static>, bool)>> = OnceLock::new();
-    BASE.get_or_init(|| {
-        #[cfg(target_os = "macos")]
-        {
-            const ICON_BYTES: &[u8] =
-                include_bytes!("../icons/tray/macos/statusbar_template_3x.png");
-            match Image::from_bytes(ICON_BYTES) {
-                Ok(icon) => return Some((icon, true)),
-                Err(err) => {
-                    log::warn!("Failed to load macOS tray icon: {err}");
-                    log::warn!("Falling back to default window icon for tray");
-                }
-            }
-        }
-        match app.default_window_icon() {
-            Some(icon) => Some((icon.clone().to_owned(), false)),
-            None => {
-                log::warn!("Failed to get default window icon for tray");
-                None
-            }
+/// 缓存应用图标，托盘问题提醒在原图基础上叠加圆点。
+pub fn base_tray_icon(app: &tauri::AppHandle) -> Option<Image<'static>> {
+    static BASE: OnceLock<Option<Image<'static>>> = OnceLock::new();
+    BASE.get_or_init(|| match app.default_window_icon() {
+        Some(icon) => Some(icon.clone().to_owned()),
+        None => {
+            log::warn!("Failed to get default window icon for tray");
+            None
         }
     })
     .clone()
 }
 
-/// 出问题时的图标：右下角一个实心圆点，圆点外挖一圈透明边和图形隔开。模板图只看不透明度，
-/// 圆点画成黑色、由系统按菜单栏深浅色着色（单色，靠形状区分）；彩色图画橙点。
-fn icon_with_problem_dot(icon: &Image<'_>, template: bool) -> Image<'static> {
+/// 在图标右下角画橙色圆点，圆点外留一圈透明边。
+fn icon_with_problem_dot(icon: &Image<'_>) -> Image<'static> {
     let (width, height) = (icon.width(), icon.height());
     let mut rgba = icon.rgba().to_vec();
     if width == 0 || height == 0 || rgba.len() != (width as usize) * (height as usize) * 4 {
@@ -2116,7 +2099,6 @@ fn icon_with_problem_dot(icon: &Image<'_>, template: bool) -> Image<'static> {
     let dot_radius = size * DOT_RADIUS;
     let ring_radius = size * DOT_RING_RADIUS;
     let (cx, cy) = (width as f32 - ring_radius, height as f32 - ring_radius);
-    let color = if template { [0, 0, 0] } else { PROBLEM_DOT_RGB };
     let x0 = (cx - ring_radius - 1.0).max(0.0) as u32;
     let y0 = (cy - ring_radius - 1.0).max(0.0) as u32;
     for y in y0..height {
@@ -2132,7 +2114,7 @@ fn icon_with_problem_dot(icon: &Image<'_>, template: bool) -> Image<'static> {
             let fill = (dot_radius + 0.5 - distance).clamp(0.0, 1.0);
             if fill > 0.0 {
                 // 圆点（含边缘）整个落在透明圈里，底下原本的像素已经挖掉了。
-                rgba[i..i + 3].copy_from_slice(&color);
+                rgba[i..i + 3].copy_from_slice(&PROBLEM_DOT_RGB);
                 rgba[i + 3] = (255.0 * fill).round() as u8;
             } else {
                 rgba[i + 3] = (f32::from(rgba[i + 3]) * (1.0 - cut)).round() as u8;
@@ -2187,20 +2169,14 @@ fn update_problem_indicator(app: &tauri::AppHandle, texts: &TrayTexts, problems:
         changed
     };
     if icon_changed {
-        if let Some((base, template)) = base_tray_icon(app) {
+        if let Some(base) = base_tray_icon(app) {
             let icon = if has_dot {
-                icon_with_problem_dot(&base, template)
+                icon_with_problem_dot(&base)
             } else {
                 base
             };
             if let Err(e) = tray.set_icon(Some(icon)) {
                 log::warn!("[Tray] 更新托盘图标失败: {e}");
-            }
-            // macOS 上 set_icon 会把模板标记清掉，要再设一次，否则深色菜单栏里是黑图标。
-            if template {
-                if let Err(e) = tray.set_icon_as_template(true) {
-                    log::warn!("[Tray] 恢复模板图标标记失败: {e}");
-                }
             }
         }
     }
@@ -4098,7 +4074,7 @@ mod tests {
         // 整张图都是不透明白色，方便看哪里被挖掉、哪里画了点。
         let base = Image::new_owned(vec![255; (size * size * 4) as usize], size, size);
 
-        let colored = icon_with_problem_dot(&base, false);
+        let colored = icon_with_problem_dot(&base);
         let dot_center = size - (size as f32 * DOT_RING_RADIUS) as u32;
         assert_eq!(
             pixel(&colored, dot_center, dot_center),
@@ -4110,13 +4086,9 @@ mod tests {
         // 左上角不动。
         assert_eq!(pixel(&colored, 2, 2), vec![255, 255, 255, 255]);
 
-        let template = icon_with_problem_dot(&base, true);
-        assert_eq!(pixel(&template, dot_center, dot_center), vec![0, 0, 0, 255]);
-        assert_eq!(pixel(&template, 2, 2), vec![255, 255, 255, 255]);
-
         // 尺寸对不上的图原样返回，不越界。
         let broken = Image::new_owned(vec![1, 2, 3], 4, 4);
-        assert_eq!(icon_with_problem_dot(&broken, false).rgba(), &[1, 2, 3]);
+        assert_eq!(icon_with_problem_dot(&broken).rgba(), &[1, 2, 3]);
     }
 
     #[test]
