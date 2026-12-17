@@ -322,7 +322,9 @@ export function AboutSection({ isPortable }: AboutSectionProps) {
                   <time dateTime={BUILD_TIMESTAMP}>
                     {Number.isNaN(Date.parse(BUILD_TIMESTAMP))
                       ? BUILD_TIMESTAMP
-                      : new Date(BUILD_TIMESTAMP).toLocaleString(i18n.language)}
+                      : new Date(BUILD_TIMESTAMP).toLocaleString(
+                          i18n?.resolvedLanguage ?? i18n?.language,
+                        )}
                   </time>
                 </p>
               )}

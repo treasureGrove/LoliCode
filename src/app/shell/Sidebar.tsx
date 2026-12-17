@@ -66,6 +66,7 @@ const AutomationGlyph: IconComponent = (props) => (
 interface SidebarProps {
   embedded?: boolean;
   rankingsSection?: RankingsSection;
+  rankingsEnabled?: boolean;
   onSelectRankingsSection?: (section: RankingsSection) => void;
   favoriteFeaturePage?: BuiltinAppId;
   workspaceActions?: ReactNode;
@@ -98,7 +99,7 @@ interface SidebarProps {
 export function Sidebar(props: SidebarProps) {
   const layoutId = useId();
   const { t, i18n } = useTranslation();
-  const chinese = i18n.language.startsWith("zh");
+  const chinese = (i18n?.resolvedLanguage ?? i18n?.language ?? "").startsWith("zh");
   const status = useSidebarStatus();
   const { hasUpdate } = useUpdate();
   const [tavernCompact, setTavernCompact] = useState(false);
@@ -180,7 +181,9 @@ export function Sidebar(props: SidebarProps) {
         ) : (
           <>
             <MainDirectory {...props} compact={compact} />
-            {props.view === "rankings" && props.onSelectRankingsSection && (
+            {props.view === "rankings" &&
+              props.rankingsEnabled !== false &&
+              props.onSelectRankingsSection && (
               <nav
                 className="lolicode-sidebar-rankings"
                 aria-label={chinese ? "榜单分类" : "Ranking sections"}
@@ -224,7 +227,8 @@ export function Sidebar(props: SidebarProps) {
                 props.view === "usage" ||
                 props.view === "allowance" ||
                 props.view === "applications" ||
-                (props.view !== "tavern" && isBuiltinApp(props.view)) ||
+                (props.view !== (props.favoriteFeaturePage ?? "tavern") &&
+                  isBuiltinApp(props.view)) ||
                 (props.view === "agent" && Boolean(props.activeAgentTool))
               }
               navigationItems={<NavigationItems {...props} />}
@@ -251,7 +255,7 @@ function MainDirectory({
   compact = false,
 }: SidebarProps & { compact?: boolean }) {
   const { i18n } = useTranslation();
-  const chinese = i18n.language.startsWith("zh");
+  const chinese = (i18n?.resolvedLanguage ?? i18n?.language ?? "").startsWith("zh");
   const agentDirectory = view === "agent" || view === "remote-desktop";
   const featureLabels: Record<BuiltinAppId, [string, string]> = {
     tavern: ["对话", "Chat"],
@@ -400,12 +404,14 @@ function NavigationItems({
   activeAgentTool,
   onOpenAgentTool,
   onSelectPage,
+  favoriteFeaturePage = "tavern",
 }: SidebarProps) {
   const { t, i18n } = useTranslation();
-  const chinese = i18n.language.startsWith("zh");
+  const chinese = (i18n?.resolvedLanguage ?? i18n?.language ?? "").startsWith("zh");
   const activeTool = view === "agent" ? activeAgentTool : null;
   const applicationsSelected =
-    view === "applications" || (view !== "tavern" && isBuiltinApp(view));
+    view === "applications" ||
+    (view !== favoriteFeaturePage && isBuiltinApp(view));
   return (
     <>
       <DropdownMenuItem

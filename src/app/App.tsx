@@ -954,6 +954,11 @@ function App() {
                 <Sidebar
                   embedded
                   rankingsSection={rankingsSection}
+                  rankingsEnabled={
+                    builtinApps.data?.some(
+                      (app) => app.id === "rankings" && app.enabled,
+                    ) === true
+                  }
                   onSelectRankingsSection={setRankingsSection}
                   favoriteFeaturePage={settingsData?.favoriteFeaturePage}
                   workspaceSlots={workspaceSlots}
@@ -1081,6 +1086,7 @@ function App() {
       <DeepLinkImportDialog />
       <FirstRunSetup
         rerun={rerunSetup}
+        onCancel={() => setRerunSetup(false)}
         onFinish={(page) => {
           setRerunSetup(false);
           setCurrentView(page);

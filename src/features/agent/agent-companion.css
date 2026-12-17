@@ -434,9 +434,11 @@
 }
 
 .lc-pet:hover .lc-pet-hide,
+.lc-pet[data-tools-open="true"] .lc-pet-hide,
 .lc-pet:focus-within .lc-pet-hide {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto !important;
 }
 
 .lc-pet-restore {

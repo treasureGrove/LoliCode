@@ -56,3 +56,26 @@ it("ignores stale decoder callbacks even if a new session uses the same source",
   expect(selectDecoder(walkAgain)?.source).toBe("trot.webm");
   expect(walkAgain.ready).toBe(false);
 });
+
+it("falls back to idle instead of poster when the mount greeting clip fails", () => {
+  const input: PlaybackInput = {
+    motion: "idle",
+    idle: "standing.webm",
+    pet: "greeting.webm",
+    reduced: false,
+  };
+  const mounted = createPlayback(input, true, false);
+  expect(selectDecoder(mounted)).toMatchObject({
+    clip: "pet",
+    source: "greeting.webm",
+  });
+  const recovered = transitionPlayback(mounted, {
+    type: "failed",
+    revision: mounted.revision,
+    source: "greeting.webm",
+  });
+  expect(selectDecoder(recovered)).toMatchObject({
+    clip: "idle",
+    source: "standing.webm",
+  });
+});

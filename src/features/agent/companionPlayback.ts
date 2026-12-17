@@ -182,6 +182,7 @@ export function transitionPlayback(
           ? { clip: "pet" }
           : IDLE
         : clip === "ambient" ||
+            (clip === "pet" && state.input.motion === "idle") ||
             (clip === "idle" && event.source !== state.input.idle)
           ? IDLE
           : POSTER;

@@ -32,17 +32,25 @@ import { markSeen } from "@/lib/whatsNew";
 export function FirstRunSetup({
   rerun = false,
   onFinish,
+  onCancel,
 }: {
   rerun?: boolean;
   onFinish: (page: BuiltinAppId) => void;
+  onCancel?: () => void;
 }) {
   const { data } = useSettingsQuery();
   return data && (rerun || data.firstRunNoticeConfirmed !== true) ? (
-    <Setup onFinish={onFinish} />
+    <Setup onFinish={onFinish} onCancel={rerun ? onCancel : undefined} />
   ) : null;
 }
 
-function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
+function Setup({
+  onFinish,
+  onCancel,
+}: {
+  onFinish: (page: BuiltinAppId) => void;
+  onCancel?: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const { data } = useSettingsQuery();
@@ -63,7 +71,7 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
   const [channelBusy, setChannelBusy] = useState(false);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const [error, setError] = useState("");
-  const zh = i18n.language.startsWith("zh");
+  const zh = (i18n?.resolvedLanguage ?? i18n?.language ?? language ?? "").startsWith("zh");
   const label = (chinese: string, english: string) => (zh ? chinese : english);
   const titles = [
     label("欢迎来到LoliCode！", "Welcome to LoliCode!"),
@@ -90,6 +98,7 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
   }
 
   function moveToStep(value: number) {
+    setSwitchingAccount(false);
     setPassword("");
     setError("");
     setStep(value);
@@ -140,10 +149,17 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
     (step === 3 && apps.isLoading);
 
   return (
-    <Dialog open>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && onCancel && !blocked) onCancel();
+      }}
+    >
       <DialogContent
         className="max-w-xl"
-        onEscapeKeyDown={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (!onCancel || blocked) event.preventDefault();
+        }}
       >
         <DialogHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <DialogTitle>{titles[step - 1]}</DialogTitle>
@@ -158,6 +174,7 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
                 onValueChange={(value) => {
                   if (blocked) return;
                   setMode(value);
+                  setSwitchingAccount(false);
                   setError("");
                   setPassword("");
                 }}
@@ -179,7 +196,7 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
                 language={language}
                 onLanguageChange={(value) => {
                   setLanguage(value);
-                  void i18n.changeLanguage(value);
+                  void i18n?.changeLanguage?.(value);
                 }}
               />
             </SettingsCard>
@@ -250,7 +267,21 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
                         disabled={account.isPending}
                       />
                     </label>
-                    <div className="flex justify-center">
+                    <div className="flex justify-center gap-2">
+                      {account.account && switchingAccount && (
+                        <Button
+                          type="button"
+                          variant="neutral"
+                          disabled={account.isPending}
+                          onClick={() => {
+                            setSwitchingAccount(false);
+                            setPassword("");
+                            setError("");
+                          }}
+                        >
+                          {label("取消", "Cancel")}
+                        </Button>
+                      )}
                       <Button
                         type="submit"
                         disabled={
@@ -313,6 +344,15 @@ function Setup({ onFinish }: { onFinish: (page: BuiltinAppId) => void }) {
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <span className="text-sm text-fg-3">{step}/3</span>
           <div className="flex gap-2">
+            {onCancel && (
+              <Button
+                variant="neutral"
+                disabled={blocked}
+                onClick={onCancel}
+              >
+                {label("取消", "Cancel")}
+              </Button>
+            )}
             {step > 1 && (
               <Button
                 variant="neutral"

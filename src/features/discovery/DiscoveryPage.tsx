@@ -68,7 +68,9 @@ function FreeAiDirectoryPage() {
   const [refreshed, setRefreshed] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const text = (value: DiscoveryText) =>
-    i18n.language.startsWith("zh") ? value.zh : value.en;
+    (i18n?.resolvedLanguage ?? i18n?.language ?? "").startsWith("zh")
+      ? value.zh
+      : value.en;
   const entries = query.data?.catalog.entries ?? [];
   const favorites = query.data?.favorites ?? [];
   const all = entries.filter((entry) => entry.kind === kind);

@@ -538,11 +538,9 @@ pub fn run() {
                     let _ = window.emit("remote-assistance-window-closing", ());
                 }
                 log::info!("收到窗口关闭请求: label={}", window.label());
-                // 数据库版本过新的恢复模式下没有托盘可唤回，关闭即退出，避免应用隐身后台
-                let in_db_recovery = crate::init_status::get_init_error()
-                    .map(|p| p.kind.as_deref() == Some("db_version_too_new"))
-                    .unwrap_or(false);
-                if in_db_recovery {
+                // 启动期数据目录/数据库恢复模式下尚未创建托盘，关闭即退出，避免应用隐身后台阻碍重启恢复
+                let in_startup_recovery = crate::init_status::get_init_error().is_some();
+                if in_startup_recovery {
                     api.prevent_close();
                     window.app_handle().exit(0);
                     return;

@@ -205,6 +205,7 @@ export function AgentCompanion({
     return next;
   }
   const playHeartNext = useRef(false);
+  const greetedOnReveal = useRef(false);
   const ambientSequence = useRef(0);
   const previousAmbient = useRef(-1);
   const ambientOfferedAt = useRef(0);
@@ -248,6 +249,11 @@ export function AgentCompanion({
   // The docking hook follows the actual element; the behavior owns the pose.
   const rest =
     behavior.place.kind === "docked" ? behavior.place.pose : undefined;
+  const shouldGreetOnMount = !rest && !greetedOnReveal.current;
+  useEffect(() => {
+    if (!visible) greetedOnReveal.current = false;
+    else if (!rest) greetedOnReveal.current = true;
+  }, [visible, rest]);
   const dockVisit =
     behavior.place.kind === "docked" ? behavior.visit : undefined;
 
@@ -1119,7 +1125,7 @@ export function AgentCompanion({
                     ? { source: companionTrot, left: travel.left }
                     : undefined
                 }
-                greetOnMount={!rest}
+                greetOnMount={shouldGreetOnMount}
               />
             ) : (
               <img
