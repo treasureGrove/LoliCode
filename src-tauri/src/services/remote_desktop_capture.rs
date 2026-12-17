@@ -1469,10 +1469,11 @@ mod windows {
     }
 
     struct GdiEngine {
-        display: DisplayDc,
-        target: CaptureDc,
-        _bitmap: Bitmap,
+        // Drop order is declaration order: unselect bitmap before deleting bitmap and DC.
         _selected: SelectedBitmap,
+        _bitmap: Bitmap,
+        target: CaptureDc,
+        display: DisplayDc,
         bits: NonNull<u8>,
         width: i32,
         height: i32,
@@ -2222,7 +2223,7 @@ mod windows {
                                 });
                             }
                         }
-                        if frame_info.AccumulatedFrames > 0 || !self.has_frame {
+                        if frame_info.AccumulatedFrames > 0 || frame_info.LastPresentTime != 0 {
                             let res = resource.ok_or(DxgiPollError::Fatal)?;
                             let tex: ID3D11Texture2D =
                                 res.cast().map_err(|_| DxgiPollError::Fatal)?;

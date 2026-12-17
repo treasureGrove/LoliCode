@@ -318,5 +318,25 @@ class DesktopAssistanceInputTest {
         assertNull(streamOptions(message().replace("accepted\":true", "accepted\":\"true\"")))
     }
 
+    @Test fun portraitTrackpadTwoFingerScrollNeverTriggersPinchZoom() {
+        val fit = checkNotNull(desktopFrame(1080f, 1920f, 1920, 1080))
+        val home = DesktopViewport()
+        val gesture = DesktopTwoFingerGesture(
+            fit = fit,
+            start = home,
+            first = Offset(400f, 1400f),
+            second = Offset(500f, 1400f),
+            slop = 8f,
+            wheelTick = 38f,
+            allowZoom = false,
+        )
+        // Slight natural finger spread + vertical drag should scroll without zooming.
+        assertEquals(0, gesture.update(Offset(380f, 1410f), Offset(520f, 1410f)))
+        assertEquals(home, gesture.viewport)
+        val steps = gesture.update(Offset(380f, 1460f), Offset(520f, 1460f))
+        assertTrue("Expected positive wheel steps", steps > 0)
+        assertEquals(home, gesture.viewport)
+    }
+
     private fun streamOptions(raw: String) = AssistanceStreamOptions.read(Json.parseToJsonElement(raw).jsonObject)
 }

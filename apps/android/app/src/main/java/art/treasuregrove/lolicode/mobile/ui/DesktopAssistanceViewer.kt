@@ -418,8 +418,16 @@ private fun DesktopFrame(
         val density = LocalDensity.current
         val bounds = desktopFrame(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), state.videoWidth, state.videoHeight)
         val home = bounds?.restingViewport(density.density, WindowInsets.safeDrawing.getTop(density)) ?: DesktopViewport()
-        val viewport = remember(viewer, state.displays?.selected, state.videoWidth, state.videoHeight, constraints, home) {
+        val viewport = remember(viewer, state.displays?.selected, state.videoWidth, state.videoHeight) {
             mutableStateOf(home)
+        }
+        LaunchedEffect(home, bounds) {
+            val current = viewport.value
+            viewport.value = if (current.zoom <= 1f) {
+                home
+            } else {
+                bounds?.zoomAt(current, Offset.Zero, Offset.Zero, 1f) ?: home
+            }
         }
         if (!ended && state.phase != AssistanceViewerPhase.IDLE) {
             val videoModifier = if (videoReady) {
@@ -1059,7 +1067,7 @@ private fun Modifier.desktopTouch(
                 val (a, b) = fingers
                 if (!a.previousPressed || !b.previousPressed) pair = null
                 val gesture = pair ?: DesktopTwoFingerGesture(
-                    fit, viewport.value, a.position, b.position, touchSlop, wheelTick,
+                    fit, viewport.value, a.position, b.position, touchSlop, wheelTick, allowZoom = !usePad,
                 ).also { pair = it }
                 val steps = gesture.update(a.position, b.position)
                 val next = if (gesture.viewport.zoom == 1f) home else gesture.viewport

@@ -395,10 +395,11 @@ class RemoteAssistanceViewer(
                 override fun onOpen(webSocket: WebSocket, response: Response) = post {
                     if (webSocket !== socket) return@post
                     if (reconnecting) {
-                        send(buildJsonObject {
+                        val resume = buildJsonObject {
                             put("type", "resume"); put("room", room)
                             put("token", handoff.credential()); put("received", handoff.received)
-                        }.toString())
+                        }.toString()
+                        if (socket?.send(resume) != true) retrySocket()
                         return@post
                     }
                     tierProtocol = response.header("Sec-WebSocket-Protocol") == assistanceTurnTiersProtocol
@@ -464,7 +465,12 @@ class RemoteAssistanceViewer(
                     val missing = handoff.resume(frame.requiredString("token"), frame.long("received"))
                     reconnecting = false
                     main.removeCallbacks(giveUp)
-                    missing.forEach(::send)
+                    for (replay in missing) {
+                        if (socket?.send(replay) != true) {
+                            retrySocket()
+                            return
+                        }
+                    }
                 }
                 "signal" -> {
                     require(paired && !reconnecting)
@@ -803,7 +809,10 @@ class RemoteAssistanceViewer(
                         post {
                             if (channel === incoming && incoming.state() == DataChannel.State.OPEN) {
                                 val current = mutableState.value.audio
-                                val next = current.response(message, transferGrant())
+                                val audioGrant = if (active() && connected && granted) {
+                                    clipboardNonce?.takeIf { offered.get().clipboardNonce == it }
+                                } else null
+                                val next = current.response(message, audioGrant)
                                 if (next != current) setAudio(next)
                             }
                         }

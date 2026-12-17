@@ -70,16 +70,20 @@ internal class DesktopTransfers(
         val result = CompletableDeferred<Uri?>()
         selection = result
         viewer.documentPicker(true)
+        var returned = false
         try {
             launchPicker(name)
-            val uri = result.await() ?: throw TransferFailure(TransferIssue.Cancelled)
+            val picked = result.await()
+            returned = true
+            val uri = picked ?: throw TransferFailure(TransferIssue.Cancelled)
             if (uri.scheme != ContentResolver.SCHEME_CONTENT) invalidTransfer()
             uri
         } finally {
             selection = null
             viewer.documentPicker(false)
             // Never keep the viewer connected in the background when a picker times out.
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) viewer.end()
+            // Normal SAF results arrive in onActivityResult before onStart() advances lifecycle to STARTED.
+            if (!returned && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) viewer.end()
         }
     }
 
@@ -143,7 +147,30 @@ internal class DesktopTransfers(
         val input = resolver.openInputStream(uri) ?: throw TransferFailure(TransferIssue.Unavailable)
         input.use { file.outputStream().use { output -> copyLimited(it, output) } }
         if (image) normalizeImage(file, file, requirePng = false)
-        return name
+        return if (image) name else sanitizeTransferFileName(name)
+    }
+
+    private fun sanitizeTransferFileName(raw: String): String {
+        val cleaned = buildString(raw.length) {
+            for (ch in raw) {
+                val illegal = ch.isISOControl() || ch in "/\\:*?\"<>|%" ||
+                    ch in '\u202a'..'\u202e' || ch in '\u2066'..'\u2069' ||
+                    ch == '\u061c' || ch == '\u200e' || ch == '\u200f'
+                append(if (illegal) '_' else ch)
+            }
+        }.trim().trimEnd('.')
+        if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") return "document.bin"
+        val stem = cleaned.substringBefore('.').trimEnd().uppercase()
+        val reserved = stem in setOf("CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$") ||
+            ((stem.startsWith("COM") || stem.startsWith("LPT")) && stem.length == 4 && stem[3] in "0123456789\u00b9\u00b2\u00b3")
+        val safe = if (reserved) "_$cleaned" else cleaned
+        if (safe.length <= 180) return safe
+        val dot = safe.lastIndexOf('.')
+        if (dot in 1 until safe.length - 1 && safe.length - dot <= 24) {
+            val ext = safe.substring(dot)
+            return safe.substring(0, (180 - ext.length).coerceAtLeast(1)).trimEnd('.') + ext
+        }
+        return safe.substring(0, 180).trimEnd('.')
     }
 
     private suspend fun saveImage(file: File) {

@@ -389,6 +389,27 @@ export function hostTransferIO(token: string): TransferIO {
   };
 }
 
+function sanitizeOutgoingFileName(raw: string): string {
+  const cleaned = raw
+    .replace(/[\\/:*?"<>|%\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "_")
+    .trim()
+    .replace(/\.+$/g, "");
+  if (!cleaned || cleaned === "." || cleaned === "..") return "document.bin";
+  const stem = (cleaned.split(".")[0] ?? "").trimEnd().toUpperCase();
+  const reserved =
+    /^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|CLOCK\$|(?:COM|LPT)[0-9\u00b9\u00b2\u00b3])$/.test(
+      stem,
+    );
+  const safe = reserved ? `_${cleaned}` : cleaned;
+  if (safe.length <= 180) return safe;
+  const dot = safe.lastIndexOf(".");
+  if (dot > 0 && dot < safe.length - 1 && safe.length - dot <= 24) {
+    const ext = safe.slice(dot);
+    return safe.slice(0, Math.max(1, 180 - ext.length)).replace(/\.+$/g, "") + ext;
+  }
+  return safe.slice(0, 180).replace(/\.+$/g, "");
+}
+
 export const viewerTransferIO: TransferIO = {
   async read(kind, _jobId, file) {
     let blob: Blob | undefined = file;
@@ -406,7 +427,10 @@ export const viewerTransferIO: TransferIO = {
       reader.onerror = () => reject(new Error("unavailable"));
       reader.readAsDataURL(blob);
     });
-    return { name: kind === "file" ? file!.name : "clipboard.png", data };
+    return {
+      name: kind === "file" ? sanitizeOutgoingFileName(file!.name) : "clipboard.png",
+      data,
+    };
   },
   async save(kind, _jobId, { name, data }) {
     const parts: BlobPart[] = [];

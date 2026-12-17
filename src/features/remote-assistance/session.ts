@@ -358,7 +358,19 @@ export class RemoteAssistanceSession {
   ) {
     this.media = new SessionMedia(
       role === "host",
-      (message) => this.sendChannel(message),
+      (message) => {
+        if (message === "audio-capability-v1" && role === "host") {
+          const channel = this.channel;
+          if (channel?.readyState !== "open") return false;
+          try {
+            channel.send(message);
+            return true;
+          } catch {
+            return false;
+          }
+        }
+        return this.sendChannel(message);
+      },
       (patch) => this.update(patch),
     );
     this.snapshot = {
@@ -1501,6 +1513,14 @@ export class RemoteAssistanceSession {
             this.update({ clipboardAvailable: this.snapshot.control });
             this.media.authorize(grant);
           }
+          return;
+        }
+        if (
+          event.data === "audio-capability-v1" &&
+          this.viewerGrant &&
+          this.clipboardGrant
+        ) {
+          this.media.handle(event.data);
           return;
         }
       }

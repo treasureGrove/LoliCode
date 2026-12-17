@@ -97,6 +97,7 @@ internal class DesktopTwoFingerGesture(
     second: Offset,
     private val slop: Float,
     private val wheelTick: Float,
+    private val allowZoom: Boolean = true,
 ) {
     private val origin = (first + second) / 2f
     private val span = (first - second).getDistance().coerceAtLeast(1f)
@@ -114,12 +115,14 @@ internal class DesktopTwoFingerGesture(
         val distance = (first - second).getDistance()
         val travel = center - origin
         if (!scrolling) {
-            // Two nearly parallel fingers produce some span jitter, especially on long scrolls.
-            if (abs(distance - span) >= maxOf(2 * slop, travel.getDistance() * 0.35f)) pinching = true
-            if (start.zoom > 1f && travel.getDistance() >= slop) panning = true
-            if (pinching || panning) {
-                viewport = fit.zoomAt(start, origin, center, if (pinching) distance / span else 1f)
-                return 0
+            if (allowZoom) {
+                // Two nearly parallel fingers produce some span jitter, especially on long scrolls.
+                if (abs(distance - span) >= maxOf(2 * slop, travel.getDistance() * 0.35f)) pinching = true
+                if (start.zoom > 1f && travel.getDistance() >= slop) panning = true
+                if (pinching || panning) {
+                    viewport = fit.zoomAt(start, origin, center, if (pinching) distance / span else 1f)
+                    return 0
+                }
             }
             if (abs(travel.y) < wheelTick || abs(travel.y) < abs(travel.x)) return 0
             scrolling = true

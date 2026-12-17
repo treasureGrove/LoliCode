@@ -2,7 +2,7 @@ use super::super::{
     authorize_remote_media, AssistanceTransferAction as Action,
     AssistanceTransferPayload as Payload, MobileCompanionState, WebviewWindow,
 };
-use super::{active, foreground, gate, locally_held_input, InputWindow, RemoteMediaGrant};
+use super::{active, gate, InputWindow, RemoteMediaGrant};
 use arboard::{Clipboard, ImageData};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{
@@ -95,12 +95,7 @@ fn access<T>(job: &Job, cost: u32, run: impl FnOnce() -> T) -> TransferResult<T>
     let mut state = gate();
     job.check()?;
     let grant = active(&mut state, media.owner, &media.token).ok_or("denied")?;
-    if !grant.consume(Instant::now(), cost)
-        || locally_held_input()
-        || !grant
-            .screen
-            .contains_window(foreground().ok_or("denied")?.hwndActive)
-    {
+    if !grant.consume(Instant::now(), cost) {
         return Err("denied");
     }
     grant.while_captured(run).ok_or("denied")

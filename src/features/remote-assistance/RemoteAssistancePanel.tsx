@@ -61,10 +61,26 @@ function CaptureFormatControls({
   const options = snapshot.streamOptions;
   const current = options?.current;
   if (!current || !options) return null;
-  const sizes = options.formats.filter(({ fps }) => fps === current.fps);
+  const sizes = options.formats.reduce<StreamFormat[]>((acc, item) => {
+    if (!acc.some(({ resolution }) => resolution === item.resolution)) {
+      acc.push(item);
+    }
+    return acc;
+  }, []);
   const frameRates = options.formats.filter(
     ({ resolution }) => resolution === current.resolution,
   );
+  const pickFormatForResolution = (resolution: string) => {
+    const candidates = options.formats.filter(
+      (item) => item.resolution === resolution,
+    );
+    const exact = candidates.find(({ fps }) => fps === current.fps);
+    if (exact) return exact;
+    const atOrBelow = candidates
+      .filter(({ fps }) => fps < current.fps)
+      .sort((a, b) => b.fps - a.fps);
+    return atOrBelow[0] ?? candidates.slice().sort((a, b) => a.fps - b.fps)[0];
+  };
   const disabled =
     !snapshot.channelReady ||
     !!snapshot.formatPending ||
@@ -80,9 +96,7 @@ function CaptureFormatControls({
           value={current.resolution}
           disabled={disabled}
           onChange={(event) => {
-            const format = sizes.find(
-              ({ resolution }) => resolution === event.target.value,
-            );
+            const format = pickFormatForResolution(event.target.value);
             if (format) change(format);
           }}
         >
