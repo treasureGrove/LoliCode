@@ -106,12 +106,12 @@ export function AgentImagePreview({
               ? { width: size.width * zoom, maxWidth: "none" }
               : undefined
           }
-          onLoad={({ currentTarget }) =>
-            setSize({
-              width: currentTarget.naturalWidth,
-              height: currentTarget.naturalHeight,
-            })
-          }
+          onLoad={({ currentTarget }) => {
+            const width = currentTarget.naturalWidth || currentTarget.clientWidth;
+            const height =
+              currentTarget.naturalHeight || currentTarget.clientHeight;
+            if (width > 0 && height > 0) setSize({ width, height });
+          }}
           onError={() => setFailed(true)}
         />
       </div>

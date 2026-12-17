@@ -225,6 +225,11 @@ pub async fn report_view_checked(
     }
     let selection = selection.filter(|s| !s.is_empty());
     if let Some(selection) = selection {
+        let normalized_selection = if document.kind == "pdf" {
+            Some(selection.split_whitespace().collect::<Vec<_>>().join(" "))
+        } else {
+            None
+        };
         if selection.chars().count() > MAX_SELECTION
             || !document.sections.iter().any(|section| {
                 section.text.contains(selection)
@@ -233,6 +238,15 @@ pub async fn report_view_checked(
                         .iter()
                         .flatten()
                         .any(|cell| cell.value.contains(selection))
+                    || normalized_selection.as_deref().is_some_and(|needle| {
+                        !needle.is_empty()
+                            && section
+                                .text
+                                .split_whitespace()
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                                .contains(needle)
+                    })
             })
         {
             return Err(

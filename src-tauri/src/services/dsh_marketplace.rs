@@ -1775,7 +1775,34 @@ pub async fn get_detail(
             })
             .collect()
     } else if let Some(inst) = installed_entry {
-        vec![ParsedVersionEntry {
+        let engines_dsh = local_pkg
+            .as_ref()
+            .and_then(|m| m["engines"]["dsh"].as_str().map(str::to_owned));
+        let (compatible, exempted) = is_version_compatible(
+            engines_dsh.as_deref(),
+            &runtime_version,
+            &name,
+            &inst.version,
+            &state.exemptions,
+        );
+        let mut fallback = Vec::new();
+        if ON_DEMAND_OFFICIAL.iter().any(|(pkg, ..)| *pkg == name)
+            && inst.version != runtime_version
+        {
+            fallback.push(ParsedVersionEntry {
+                version: runtime_version.clone(),
+                publish_timestamp: 0,
+                source_type: inst.source_type.clone(),
+                registry: inst.registry.clone(),
+                git_url: None,
+                git_commit: None,
+                git_path: None,
+                engines_dsh: Some(runtime_version.clone()),
+                compatible: true,
+                exempted: false,
+            });
+        }
+        fallback.push(ParsedVersionEntry {
             version: inst.version.clone(),
             publish_timestamp: 0,
             source_type: inst.source_type.clone(),
@@ -1783,12 +1810,11 @@ pub async fn get_detail(
             git_url: None,
             git_commit: None,
             git_path: None,
-            engines_dsh: local_pkg
-                .as_ref()
-                .and_then(|m| m["engines"]["dsh"].as_str().map(str::to_owned)),
-            compatible: true,
-            exempted: false,
-        }]
+            engines_dsh,
+            compatible,
+            exempted,
+        });
+        fallback
     } else {
         Vec::new()
     };

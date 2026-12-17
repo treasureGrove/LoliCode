@@ -271,15 +271,38 @@ export function AgentPdfPreview({
     return stop;
   }, [sessionId, path, revision, attempt]);
 
+  const userScrolled = useRef(false);
+  useEffect(() => {
+    userScrolled.current = false;
+    const stage = pages.current?.closest<HTMLElement>(".agent-document-stage");
+    if (!stage) return;
+    const markUserScroll = () => {
+      userScrolled.current = true;
+    };
+    stage.addEventListener("wheel", markUserScroll, { passive: true });
+    stage.addEventListener("pointerdown", markUserScroll, { passive: true });
+    stage.addEventListener("keydown", markUserScroll);
+    return () => {
+      stage.removeEventListener("wheel", markUserScroll);
+      stage.removeEventListener("pointerdown", markUserScroll);
+      stage.removeEventListener("keydown", markUserScroll);
+    };
+  }, [pdf]);
+
+  const targetSettled = Boolean(sizes[pageNumber]);
   useLayoutEffect(() => {
-    if (!pdf || located.current === pdf) return;
+    if (!pdf || userScrolled.current) return;
+    if (located.current === pdf && !targetSettled) return;
     located.current = pdf;
     if (pageNumber > 1) {
       pages.current
         ?.querySelector('[data-pdf-page="' + pageNumber + '"]')
         ?.scrollIntoView?.({ block: "start" });
     }
-  }, [pdf, pageNumber]);
+    if (targetSettled) {
+      userScrolled.current = true;
+    }
+  }, [pdf, pageNumber, targetSettled]);
 
   useEffect(() => {
     if (

@@ -502,4 +502,43 @@ describe("AgentDeepSeekMarketplacePanel", () => {
       "https://custom.example/index.json",
     );
   });
+
+  it("offers an upgrade button for outdated official on-demand plugins", async () => {
+    vi.mocked(agentApi.getDshMarketplaceOverview).mockResolvedValue({
+      ...baseOverview,
+      runtimeVersion: "0.3.0-rc.3",
+      onDemandOfficial: [
+        {
+          name: "@deepseek-ai/dsh-subagent-codex",
+          title: "Codex 子智能体",
+          titleEn: "Codex Subagent",
+          description: "委托 Codex CLI",
+          descriptionEn: "Delegate to Codex CLI",
+          targetVersion: "0.3.0-rc.3",
+          installed: true,
+          installedVersion: "0.2.2-rc.5",
+          enabled: true,
+        },
+      ],
+    });
+    vi.mocked(agentApi.updateDshMarketplacePlugin).mockResolvedValue({
+      ...baseOverview,
+      runtimeVersion: "0.3.0-rc.3",
+    });
+
+    render(<AgentDeepSeekMarketplacePanel open onClose={vi.fn()} />);
+    await flush();
+
+    const updateButton = screen.getByRole("button", {
+      name: "更新至 v0.3.0-rc.3",
+    });
+    fireEvent.click(updateButton);
+    await flush();
+
+    expect(agentApi.updateDshMarketplacePlugin).toHaveBeenCalledWith(
+      "@deepseek-ai/dsh-subagent-codex",
+      "0.3.0-rc.3",
+      undefined,
+    );
+  });
 });

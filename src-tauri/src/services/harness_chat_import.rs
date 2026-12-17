@@ -422,7 +422,7 @@ async fn run_helper(
         .env("DSH_TELEMETRY_DISABLED", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .kill_on_drop(true);
     #[cfg(windows)]
     {
@@ -440,19 +440,21 @@ async fn run_helper(
             .write_all(&input)
             .await
             .map_err(|_| FAILED)?;
+        let mut stdout = child.stdout.take().ok_or(FAILED)?.take(MAX_HELPER_OUTPUT + 1);
+        let mut stderr = child.stderr.take().ok_or(FAILED)?.take(4096);
         let mut bytes = Vec::new();
-        child
-            .stdout
-            .take()
-            .ok_or(FAILED)?
-            .take(MAX_HELPER_OUTPUT + 1)
-            .read_to_end(&mut bytes)
-            .await
-            .map_err(|_| FAILED)?;
+        let mut err_bytes = Vec::new();
+        let (out_res, err_res) = tokio::join!(
+            stdout.read_to_end(&mut bytes),
+            stderr.read_to_end(&mut err_bytes),
+        );
+        out_res.map_err(|_| FAILED)?;
+        let _ = err_res;
         if bytes.len() as u64 > MAX_HELPER_OUTPUT
             || !child.wait().await.map_err(|_| FAILED)?.success()
         {
-            return Err(FAILED);
+            let err_text = std::str::from_utf8(&err_bytes).unwrap_or_default();
+            return Err(map_helper_error(err_text));
         }
         let output = std::str::from_utf8(&bytes).map_err(|_| FAILED)?;
         let receipt = output
@@ -469,6 +471,27 @@ async fn run_helper(
     reply
         .map_err(|_| "DeepSeek 聊天 ZIP 导入超时，已有会话已保留")?
         .map_err(str::to_owned)
+}
+
+fn map_helper_error(stderr: &str) -> &'static str {
+    if stderr.contains("LOLICODE_DSH_IMPORT_DISK_SPACE") {
+        "磁盘空间不足，无法导入 DeepSeek 聊天 ZIP"
+    } else if stderr.contains("LOLICODE_DSH_IMPORT_TOO_LARGE") {
+        "DeepSeek 聊天 ZIP 超过大小限制，无法导入"
+    } else if stderr.contains("LOLICODE_DSH_IMPORT_UNSUPPORTED_VERSION") {
+        "不支持的 DeepSeek 导出版本，请重新从 DeepSeek 导出聊天记录"
+    } else if stderr.contains("LOLICODE_DSH_IMPORT_NO_CONVERSATIONS") {
+        "该 DeepSeek 聊天 ZIP 中没有可导入的会话"
+    } else if stderr.contains("LOLICODE_DSH_IMPORT_MISSING_MANIFEST")
+        || stderr.contains("LOLICODE_DSH_IMPORT_MISSING_INDEX")
+        || stderr.contains("LOLICODE_DSH_IMPORT_UNREADABLE_ARCHIVE")
+    {
+        "DeepSeek 聊天 ZIP 格式无效或已损坏，请确认导出文件完整"
+    } else if stderr.contains("LOLICODE_DSH_IMPORT_WORKSPACE_NOT_FOUND") {
+        "目标项目工作区不存在，请重新选择工作区"
+    } else {
+        FAILED
+    }
 }
 
 fn copy_archive(source: &Path, target: &Path) -> Result<String, String> {

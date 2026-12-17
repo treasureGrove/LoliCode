@@ -3,10 +3,19 @@ import { SessionMarkdown } from "@/features/sessions/reader/SessionMarkdown";
 import { agentFilesApi } from "@/lib/api/agent-files";
 import { isPreviewImageUrl } from "./AgentImagePreview";
 
+function decodeReference(reference: string) {
+  try {
+    return decodeURIComponent(reference);
+  } catch {
+    return reference;
+  }
+}
+
 function resolveReference(file: string, reference: string) {
-  if (/^(?:[\\/]|~[\\/]|[a-z]:[\\/])/i.test(reference)) return reference;
+  const decoded = decodeReference(reference);
+  if (/^(?:[\\/]|~[\\/]|[a-z]:[\\/])/i.test(decoded)) return decoded;
   const separator = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
-  return file.slice(0, separator + 1) + reference.replace(/^(?:\.[\\/])+/, "");
+  return file.slice(0, separator + 1) + decoded.replace(/^(?:\.[\\/])+/, "");
 }
 
 function MarkdownImage({
@@ -22,6 +31,7 @@ function MarkdownImage({
   const placeholder = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let active = true;
+    setUrl(undefined);
     const load = () => {
       if (!active) return;
       void agentFilesApi.preview(sessionId, path).then(
@@ -100,7 +110,7 @@ export function AgentMarkdownPreview({
         const resolved = resolveReference(path, reference);
         return (
           <MarkdownImage
-            key={resolved}
+            key={`${sessionId}:${resolved}`}
             sessionId={sessionId}
             path={resolved}
             alt={alt}

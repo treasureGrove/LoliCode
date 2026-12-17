@@ -308,6 +308,7 @@ export function AgentDocumentViewer({
   const loadCancel = useRef<() => void>(() => {});
   const content = useRef<HTMLDivElement>(null);
   const reportQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const programmaticScrollUntil = useRef(0);
   useEffect(() => {
     let disposed = false;
     setLoaded(null);
@@ -451,13 +452,30 @@ export function AgentDocumentViewer({
       .then(async () => {
         if (disposed) return;
         try {
-          const result = await agentDocumentsApi.report(
-            sessionId,
-            filePath,
-            location?.locator,
-            selection || undefined,
-            document.revision,
-          );
+          let result;
+          try {
+            result = await agentDocumentsApi.report(
+              sessionId,
+              filePath,
+              location?.locator,
+              selection || undefined,
+              document.revision,
+            );
+          } catch (selectionCause) {
+            // PDF.js TextLayer line breaks or CJK glyph spacing can diverge from backend lopdf text;
+            // fall back to syncing the page locator instead of breaking view sync with a raw error.
+            if (document.kind === "pdf" && selection) {
+              result = await agentDocumentsApi.report(
+                sessionId,
+                filePath,
+                location?.locator,
+                undefined,
+                document.revision,
+              );
+            } else {
+              throw selectionCause;
+            }
+          }
           if (result.revision !== document.revision)
             throw new Error("文件已变更，请重新读取后共享位置。");
           if (!disposed) setReport({ pending: false, error: "" });
@@ -487,6 +505,7 @@ export function AgentDocumentViewer({
     setLocatorDraft(target.locator);
     setLocationError(null);
     setSelection("");
+    programmaticScrollUntil.current = Date.now() + 300;
     requestAnimationFrame(() => {
       const element = Array.from(
         content.current?.querySelectorAll<HTMLElement>(
@@ -496,7 +515,9 @@ export function AgentDocumentViewer({
         (node) =>
           node.dataset.documentSection === document.sections[target.index].id,
       );
-      element?.scrollIntoView?.({ block: "nearest" });
+      element?.scrollIntoView?.({
+        block: embedded && document.kind === "pdf" ? "start" : "nearest",
+      });
     });
   };
   const captureSelection = () => {
@@ -987,6 +1008,7 @@ export function AgentDocumentViewer({
                 tabIndex={embedded && document.kind === "pdf" ? 0 : undefined}
                 aria-label={embedded && document.kind === "pdf" ? "PDF 页面" : undefined}
                 onScroll={embedded && document.kind === "pdf" ? ({ currentTarget }) => {
+                  if (Date.now() < programmaticScrollUntil.current) return;
                   const box = currentTarget.getBoundingClientRect();
                   const point = window.document.elementFromPoint?.(
                     box.left + currentTarget.clientWidth / 2,

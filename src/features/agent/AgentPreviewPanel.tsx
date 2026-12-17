@@ -135,7 +135,11 @@ export function AgentPreviewPanel({
   useEffect(() => {
     if (!expanded || !visible) return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
         event.preventDefault();
         setExpanded(false);
         expandButton.current?.focus();
@@ -148,12 +152,16 @@ export function AgentPreviewPanel({
       ).filter((element) => element.getClientRects().length > 0);
       const first = controls[0];
       const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (!first || !last) return;
+      if (!panel.current?.contains(document.activeElement)) {
         event.preventDefault();
-        last?.focus();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault();
-        first?.focus();
+        first.focus();
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -189,8 +197,11 @@ export function AgentPreviewPanel({
     let disposed = false;
     setPreview(null);
     setError(null);
-    if (!requestedPath || officeDocument) {
+    if (!requestedPath) {
       setLoading(false);
+      return;
+    }
+    if (officeDocument) {
       return;
     }
     setLoading(true);

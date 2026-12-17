@@ -1303,6 +1303,8 @@ export function AgentPage({
   const [expandedWorkspaces, setExpandedWorkspaces] = useState<
     Record<string, boolean>
   >({});
+  const expandedWorkspacesRef = useRef(expandedWorkspaces);
+  expandedWorkspacesRef.current = expandedWorkspaces;
   const [workspaceSessions, setWorkspaceSessions] = useState<
     Record<string, AgentSession[]>
   >({});
@@ -4635,7 +4637,7 @@ export function AgentPage({
             setSessions(items);
             discoverSessionActivity(items);
           }
-        } else if (expandedWorkspaces[project.path]) {
+        } else if (expandedWorkspacesRef.current[project.path]) {
           workspaceSessionLoads.current.delete(project.path);
           await loadWorkspaceSessions(project.path);
         }

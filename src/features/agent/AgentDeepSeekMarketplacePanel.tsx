@@ -205,7 +205,7 @@ export function AgentDeepSeekMarketplacePanel({
   onOpenExtensions?: (tab?: "skills" | "plugins" | "mcp") => void;
 }) {
   const { i18n } = useTranslation();
-  const chinese = i18n.language.startsWith("zh");
+  const chinese = (i18n?.resolvedLanguage ?? i18n?.language ?? "").startsWith("zh");
   const panelId = useId();
 
   const [tab, setTab] = useState<MarketTab>("official");
@@ -245,6 +245,7 @@ export function AgentDeepSeekMarketplacePanel({
 
   const generation = useRef(0);
   const queryRequest = useRef(0);
+  const detailRequest = useRef(0);
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -373,6 +374,7 @@ export function AgentDeepSeekMarketplacePanel({
   ]);
 
   const openDetail = async (name: string, version?: string) => {
+    const req = ++detailRequest.current;
     setDetailName(name);
     setDetail(null);
     setDetailError(null);
@@ -384,11 +386,13 @@ export function AgentDeepSeekMarketplacePanel({
         version,
         overview?.selectedSource ?? undefined,
       );
-      if (isCurrent(gen)) setDetail(next);
+      if (isCurrent(gen) && detailRequest.current === req) setDetail(next);
     } catch (cause) {
-      if (isCurrent(gen)) setDetailError(agentErrorMessage(cause));
+      if (isCurrent(gen) && detailRequest.current === req)
+        setDetailError(agentErrorMessage(cause));
     } finally {
-      if (isCurrent(gen)) setLoadingDetail(false);
+      if (isCurrent(gen) && detailRequest.current === req)
+        setLoadingDetail(false);
     }
   };
 
@@ -914,8 +918,11 @@ export function AgentDeepSeekMarketplacePanel({
                     type="button"
                     className="wb-market-btn-secondary"
                     onClick={() => {
+                      detailRequest.current += 1;
                       setDetailName(null);
                       setDetail(null);
+                      setDetailError(null);
+                      setLoadingDetail(false);
                     }}
                   >
                     <ArrowLeft size={14} />
@@ -1811,19 +1818,52 @@ export function AgentDeepSeekMarketplacePanel({
                                 <span>
                                   {item.name} · v
                                   {item.installedVersion || item.targetVersion}
+                                  {item.installed &&
+                                    item.installedVersion &&
+                                    item.installedVersion !== item.targetVersion &&
+                                    ` → v${item.targetVersion}`}
                                 </span>
                                 <div className="flex items-center gap-2">
                                   {item.installed ? (
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() =>
-                                        void handleUninstall(item.name)
-                                      }
-                                    >
-                                      <Trash2 size={12} />
-                                      卸载
-                                    </button>
+                                    <>
+                                      {item.installedVersion &&
+                                        item.installedVersion !==
+                                          item.targetVersion && (
+                                          <button
+                                            type="button"
+                                            className="wb-market-btn-primary"
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                              void handleUpdatePlugin(
+                                                item.name,
+                                                item.targetVersion,
+                                              )
+                                            }
+                                          >
+                                            {isBusy ? (
+                                              <Loader2
+                                                size={12}
+                                                className="animate-spin"
+                                              />
+                                            ) : (
+                                              <RefreshCw size={12} />
+                                            )}
+                                            {chinese
+                                              ? `更新至 v${item.targetVersion}`
+                                              : `Update to v${item.targetVersion}`}
+                                          </button>
+                                        )}
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          void handleUninstall(item.name)
+                                        }
+                                      >
+                                        <Trash2 size={12} />
+                                        卸载
+                                      </button>
+                                    </>
                                   ) : (
                                     <button
                                       type="button"
