@@ -117,10 +117,19 @@ test("prunes redundant WASM kit, PDBs, non-target prebuilds and domino tests whi
       "@deepseek-ai/libreoffice-kit/frame-forwarding/prebuilds/win32-x64/dsh_frame_forwarding_sdk.lib",
       "sdk",
     ),
-    f.put("@deepseek-ai/libreoffice-kit/frame-forwarding/LICENSE", "license"),
+    f.put(
+      "@deepseek-ai/libreoffice-kit/frame-forwarding/LICENSE",
+      "license",
+    ),
+    f.put("@deepseek-ai/dsh-experimental-inspector/package.json", "{}"),
+    f.put("@deepseek-ai/dsh-experimental-inspector/lib/index.js", "export {}"),
   ];
   const removed = [
     f.put("@deepseek-ai/libreoffice-kit-wasm/assets/dsoffice.wasm", "wasm"),
+    f.put(
+      "@deepseek-ai/dsh-experimental-inspector/lib/devtools/models/issues_manager/descriptions/emailVerificationRequestWellKnownAccountsEndpointCrossOrigin.md",
+      "devtools",
+    ),
     f.put("node-pty/prebuilds/win32-x64/conpty.pdb", "pdb"),
     f.put("node-pty/prebuilds/win32-arm64/conpty.node", "arm"),
     f.put("node-pty/third_party/conpty/1.0/win10-arm64/OpenConsole.exe", "arm"),

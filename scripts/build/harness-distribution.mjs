@@ -121,6 +121,18 @@ export function pruneHarnessRedundantAssets(
       candidates.push([file, bytes]);
       continue;
     }
+    // Standalone web DevTools frontend assets for Harness's experimental CDP
+    // inspector are not exposed by LoliCode desktop and include 60+ char
+    // Chromium description filenames that exceed Win32 MAX_PATH in NSIS.
+    if (
+      rel[0] === "@deepseek-ai" &&
+      rel[1] === "dsh-experimental-inspector" &&
+      rel[2] === "lib" &&
+      rel[3] === "devtools"
+    ) {
+      candidates.push([file, bytes]);
+      continue;
+    }
     // Frame forwarding loads the binary for this platform and architecture.
     // Leave the matching SDK, source, and license available in the bundle.
     if (
