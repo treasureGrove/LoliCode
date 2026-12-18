@@ -2,6 +2,13 @@
 
 LoliCode release information is maintained independently in this repository. Published packages are available from the [LoliCode website](https://lolicode.com/) and [public LoliCode Releases](https://github.com/treasureGrove/LoliCode-Releases/releases).
 
+## [1.2.0](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.2.0) — 2026-12-18
+
+- Add remote desktop assistance with desktop audio, clipboard sync, file transfer, tiered TURN relays, and Android companion handoff (matching Android `0.1.0-alpha.5`).
+- Upgrade the desktop companion to v6–v9 animations with a playback state machine and macOS fallback, and add a first-run setup wizard, favorite page navigation, and a model value frontier ranking.
+- Upgrade the bundled DeepSeek Harness runtime to `0.3.0-rc.3` with chat import and richer PDF/document previews.
+- Fix Windows auto-launch, unified tray behavior, DXGI/GDI capture, Android file picker lifecycle, official plugin upgrades, PDF scroll/selection sync, startup data recovery exit, and complete `zh`/`zh-TW`/`en`/`ja` localization coverage.
+
 ## [1.1.6](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.1.6) — 2026-12-01
 
 - Use requests attributed to the Agent session to report token usage, cache hits, request counts and cost.

@@ -16,8 +16,8 @@ android {
         applicationId = "art.treasuregrove.lolicode.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.1.0-alpha.4"
+        versionCode = 5
+        versionName = "0.1.0-alpha.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "PUSH_CONFIGURED", pushConfigured.toString())
         buildConfigField("boolean", "ALLOW_LOCAL_RELAY", allowLocalRelay.toString())

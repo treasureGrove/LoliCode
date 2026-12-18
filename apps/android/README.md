@@ -1,7 +1,7 @@
 # LoliCode Android companion
 
 Native Kotlin + Jetpack Compose client, package `art.treasuregrove.lolicode.mobile`.
-Current development version: **0.1.0-alpha.4** (`versionCode=4`). This project is independent
+Current development version: **0.1.0-alpha.5** (`versionCode=5`). This project is independent
 of the desktop application's version and native build. Previously published test APKs are available from
 [the Android download page](https://lolicode.com/mobile/).
 

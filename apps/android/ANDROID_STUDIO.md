@@ -1,6 +1,6 @@
 # Android Studio 开发与真机调试
 
-当前开发版为 `0.1.0-alpha.4`（`versionCode=4`）：同账号发现、电脑逐次设备授权、独立设备密钥和原生 WebRTC 直连。服务器只协调账号与加密信令，任务不经过中继，无 TURN、无失败回退。Debug 包名增加 `.debug`，与已签名安装包共存。登录密码不保存，设备票据仅在内存，账号资料和私钥由 AndroidKeyStore AES 密封。
+当前开发版为 `0.1.0-alpha.5`（`versionCode=5`）：同账号发现、电脑逐次设备授权、独立设备密钥和原生 WebRTC 直连。服务器只协调账号与加密信令，任务不经过中继，无 TURN、无失败回退。Debug 包名增加 `.debug`，与已签名安装包共存。登录密码不保存，设备票据仅在内存，账号资料和私钥由 AndroidKeyStore AES 密封。
 
 小米 8 Lite 已通过真实原生双端点、UDP host 候选与 AES 任务包往返；这不等于手机跨网络 NAT 已验收。首轮手机↔Rust host-only 测试在两端不同网段时失败，保留失败记录。手机熄屏时界面 instrumentation 未产生结果，未冒称 UI 点击通过。详细记录在构建目录 `build/account-v2-evidence/`；真实账号登录仍须用户自行输入。
 

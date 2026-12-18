@@ -1,0 +1,33 @@
+{
+  "version": "1.2.0",
+  "items": [
+    {
+      "type": "new",
+      "zh": "新增远程桌面协作，支持音频、剪贴板、文件传输与移动端接入。",
+      "zh-TW": "新增遠端桌面協作，支援音訊、剪貼簿、檔案傳輸與行動端接入。",
+      "en": "Add remote desktop assistance with audio, clipboard sync, file transfer, and mobile handoff.",
+      "ja": "音声・クリップボード・ファイル転送・モバイル連携対応のリモートデスクトップを追加。"
+    },
+    {
+      "type": "new",
+      "zh": "看板娘升级 v6–v9 动作状态机，新增首次引导与模型性价比榜单。",
+      "zh-TW": "看板娘升級 v6–v9 動作狀態機，新增首次引導與模型性價比榜單。",
+      "en": "Add v6-v9 companion animations, a first-run setup wizard, and a model value frontier ranking.",
+      "ja": "コンパニオンの v6–v9 動作演出、初回セットアップ案内、モデルコスパ比較を追加。"
+    },
+    {
+      "type": "improve",
+      "zh": "引擎升级 Harness 0.3.0-rc.3，支持聊天导入与文档预览。",
+      "zh-TW": "引擎升級 Harness 0.3.0-rc.3，支援聊天匯入與文件預覽。",
+      "en": "Upgrade DeepSeek Harness runtime to 0.3.0-rc.3 with chat import and richer PDF/document previews.",
+      "ja": "Harness を 0.3.0-rc.3 に更新し、チャット取込と PDF 等プレビューを強化。"
+    },
+    {
+      "type": "fix",
+      "zh": "修复托盘、自启动、插件升级与 PDF 预览等问题，补齐四语界面文案。",
+      "zh-TW": "修復系統匣、自動啟動、外掛升級與 PDF 預覽等問題，補齊四語介面文案。",
+      "en": "Fix tray, auto-launch, plugin upgrades, and PDF preview sync, and complete 4-locale UI copy.",
+      "ja": "トレイ・自動起動・プラグイン更新・PDF 同期を修正し、4 言語の UI 文言を補完。"
+    }
+  ]
+}
