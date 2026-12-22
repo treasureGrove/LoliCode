@@ -1,6 +1,6 @@
 {
   "name": "lolicode",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "LoliCode desktop coding agent with shared model channels",
   "type": "module",
   "scripts": {

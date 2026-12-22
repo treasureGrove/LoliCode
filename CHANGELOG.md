@@ -2,6 +2,13 @@
 
 LoliCode release information is maintained independently in this repository. Published packages are available from the [LoliCode website](https://lolicode.com/) and [public LoliCode Releases](https://github.com/treasureGrove/LoliCode-Releases/releases).
 
+## [1.2.1](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.2.1) — 2026-12-22
+
+- Introduce a persistent single-process DeepSeek Harness daemon (`HarnessDaemon`) and dynamic gateway (`HarnessGatewayHub`) to reduce pre-response latency, support mid-run model switching, and serve in-daemon history reads.
+- Fix legacy per-session Harness directory migration and cold-read fallback so existing session transcripts remain accessible without falling back to snapshot-only mode.
+- Fix remote desktop PC-to-PC connectivity (host readiness, desktop peer listing, and dual-PC signaling/ICE reliability).
+- Fix text selection highlight contrast across light/dark themes and sidebar selection styles.
+
 ## [1.2.0](https://github.com/treasureGrove/LoliCode-Releases/releases/tag/lolicode-v1.2.0) — 2026-12-18
 
 - Add remote desktop assistance with desktop audio, clipboard sync, file transfer, tiered TURN relays, and Android companion handoff (matching Android `0.1.0-alpha.5`).
