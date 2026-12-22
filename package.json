@@ -23,7 +23,7 @@
   },
   "keywords": [],
   "author": "LoliCode contributors",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "packageManager": "pnpm@10.12.3",
   "devDependencies": {
     "@tauri-apps/cli": "^2.10.1",

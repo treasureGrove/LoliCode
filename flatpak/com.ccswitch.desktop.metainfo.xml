@@ -4,7 +4,7 @@
   <name>LoliCode</name>
   <summary>Desktop coding agent and model channel manager</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>LicenseRef-MITNC-1.0 AND MIT</project_license>
 
   <description>
     <p>LoliCode brings an integrated coding agent and shared model channels into one desktop workspace.</p>

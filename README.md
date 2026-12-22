@@ -97,4 +97,6 @@ See [Contributing](CONTRIBUTING.md) for development and [the release guide](docs
 
 Report problems in [LoliCode Issues](https://github.com/treasureGrove/LoliCode/issues). See the [community](https://lolicode.com/all), [release notes](CHANGELOG.md), [Support](SUPPORT.md), [Security](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+Original code owned by treasureGrove is licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE).
+
 LoliCode is maintained independently. Its configuration foundation originates from [CC Switch](https://github.com/farion1231/cc-switch); the original [MIT license](LICENSE), copyright notices, and [pinned baseline](FORK_BASELINE.md) remain intact. Other reused components and their notices are listed in [Third-party notices](THIRD_PARTY_NOTICES.md). Reference projects and future integration candidates do not imply that their complete programs or plugin ecosystems are included.

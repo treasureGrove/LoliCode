@@ -3,7 +3,7 @@
   "version": "0.1.0-alpha.1",
   "description": "Your little coding companion in the terminal. Windows, Linux and macOS.",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": { "node": ">=24.9.0" },
   "bin": { "lolicode": "bin/lolicode.mjs" },
   "files": ["bin", "src", "runtime", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],

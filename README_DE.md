@@ -79,4 +79,6 @@ Für Rückmeldungen stehen [LoliCode Issues](https://github.com/treasureGrove/Lo
 
 [Community und Konto](https://lolicode.com/all) · [Änderungen](CHANGELOG.md)
 
+Für den eigenen Code von treasureGrove gilt [MIT + NO CLAUDE (MITNC-1.0)](LICENSE).
+
 LoliCode wird unabhängig gepflegt. Die Konfigurationsgrundlage stammt aus CC Switch; die ursprüngliche [MIT-Lizenz](LICENSE), Urheberrechtshinweise und die [Basisrevision](FORK_BASELINE.md) bleiben erhalten. Weitere übernommene Komponenten stehen in den [Drittanbieterhinweisen](THIRD_PARTY_NOTICES.md). Die Nennung eines Referenzprojekts bedeutet keine vollständige Integration oder Plugin-Kompatibilität.

@@ -79,4 +79,6 @@ pnpm dev --additional-watch-folders ../crates/lolicode-agent
 
 [コミュニティ・アカウント](https://lolicode.com/all) · [更新履歴](CHANGELOG.md)
 
+treasureGrove が権利を持つ独自コードのライセンスは [MIT + NO CLAUDE (MITNC-1.0)](LICENSE) です。
+
 LoliCode は独立して保守しています。設定基盤は CC Switch に由来し、元の [MIT ライセンス](LICENSE)、著作権表示、[ベースライン記録](FORK_BASELINE.md)を保持しています。他の再利用コンポーネントは[第三者通知](THIRD_PARTY_NOTICES.md)に記載しています。参照プロジェクトの全機能やプラグイン互換性を約束するものではありません。
