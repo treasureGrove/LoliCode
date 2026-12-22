@@ -12,7 +12,9 @@ import { installSecretaryReport, reportToolName } from "./host-secretary-report.
 import {
   formatBoundedSessionMarkdown, logCold, logMissing, materializedSessionPath, sessionMarkdownError,
 } from "./host-session-markdown.mjs";
-import { findLocalCatalogChild, followNativeSession, nativePagination, nativeSessionError, notifyNativeSessionFrame, prepareNativeSession, readNativeSession } from "./host-session-native.mjs";
+import { resolve } from "node:path";
+import { brandString } from "@deepseek-ai/dsh-brand";
+import { findLocalCatalogChild, followNativeSession, nativePagination, nativeSessionError, notifyNativeSessionFrame, prepareNativeSession, readNativeImage, readNativeSession } from "./host-session-native.mjs";
 
 export { Config };
 export const name = "lolicode-host-operations";
@@ -115,6 +117,8 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
   #nativeFollows = new Map();
   #nativeOutput;
   #completedTurns = new WeakMap();
+  #gatewayHandle;
+  #daemonHostTools = new Map();
 
   constructor(ctx, transport, options, output) {
     super(ctx, transport, options);
@@ -172,11 +176,19 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
         this.#roots.delete(agent.id);
         this.#rootPolicies.delete(agent.session.id);
         this.#modeSignatures.delete(agent.session.id);
+        this.#daemonHostTools.delete(agent.session.id);
       }
     });
   }
 
   async handleRequest(method, params) {
+    if (method === "lolicode/daemon/sync-models") return this.#daemonSyncModels(params);
+    if (method === "lolicode/daemon/open-session") return this.#daemonOpenSession(params);
+    if (method === "lolicode/daemon/park-session") return this.#daemonParkSession(params);
+    if (method === "lolicode/daemon/close-session") return this.#daemonCloseSession(params);
+    if (method === "lolicode/daemon/read-native") return this.#daemonReadNative(params);
+    if (method === "lolicode/daemon/read-markdown") return this.#daemonReadMarkdown(params);
+    if (method === "lolicode/daemon/read-native-image") return this.#daemonReadNativeImage(params);
     if (method === "lolicode/runtime/prepare") {
       if (!this.initialized) throw new Error("SDK server is not initialized");
       if (!params || typeof params !== "object" || Array.isArray(params) || Object.keys(params).length !== 0) {
@@ -533,6 +545,11 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     } else if (this.#hostWorkers.get(agent.session.id)?.parent === parent) {
       this.#ctx.approval.setPolicy(agent, "ask");
     }
+    try {
+      const root = this.#ctx.subagents.rootOf(agent);
+      const rootTools = this.#daemonHostTools.get(root.session.id);
+      if (rootTools) this.#hostTools(agent, rootTools, agent.ctx, { replace: true });
+    } catch { /* An unmanaged worker has no root host tools. */ }
     this.#enableSecretaryReports(agent);
   }
 
@@ -738,6 +755,240 @@ class LoliCodeSdkServer extends HarnessSdkJsonRpcServer {
     }
   }
 
+  async #daemonSyncModels(params) {
+    const { baseURL, models } = params ?? {};
+    if (typeof baseURL !== "string" || !baseURL.trim() || !Array.isArray(models) || models.length === 0) {
+      throw new Error("Invalid LoliCode daemon model catalog");
+    }
+    const registry = this.#ctx.get("piAiProviders");
+    if (!registry) throw new Error("piAiProviders service is unavailable");
+    const sanitized = models.map((entry) => {
+      if (!entry || typeof entry.id !== "string" || !entry.id.trim()) {
+        throw new Error("Invalid LoliCode daemon model entry");
+      }
+      return {
+        id: entry.id,
+        name: typeof entry.name === "string" && entry.name.trim() ? entry.name : entry.id,
+        input: Array.isArray(entry.input) && entry.input.length ? entry.input : ["text", "image"],
+        ...(Number.isSafeInteger(entry.contextWindow) && entry.contextWindow > 0 ? { contextWindow: entry.contextWindow } : {}),
+        ...(Number.isSafeInteger(entry.maxTokens) && entry.maxTokens > 0 ? { maxTokens: entry.maxTokens } : {}),
+      };
+    });
+    const profile = {
+      apiKeyEnv: "DSH_LOLICODE_GATEWAY_TOKEN",
+      api: "openai-completions",
+      baseURL,
+      compat: { supportsDeveloperRole: false, maxTokensField: "max_tokens" },
+      models: sanitized,
+    };
+    if (!this.#gatewayHandle) {
+      this.#gatewayHandle = registry.register("lolicode-gateway", profile);
+    } else {
+      this.#gatewayHandle.replace(profile);
+    }
+    return { synced: sanitized.length };
+  }
+
+  async #daemonOpenSession(params) {
+    if (!this.initialized) throw new Error("SDK server is not initialized");
+    if (this.shuttingDown) throw new Error("SDK server is shutting down");
+    const {
+      sessionId, resume = false, cwd, model, reasoningEffort, maxTokens,
+      workspace, mcpTools, hostTools, secretary = false, workerQueues,
+      autoTitle = false, manualTitle,
+    } = params ?? {};
+    if (!validSessionId(sessionId) || typeof cwd !== "string" || !cwd.trim() || typeof model !== "string" || !model.trim()) {
+      throw new Error("Invalid LoliCode daemon open-session parameters");
+    }
+    await prepareNativeSession(this.#ctx);
+    const agentOptions = {
+      provider: "lolicode-gateway",
+      model,
+      ...(typeof reasoningEffort === "string" && reasoningEffort.length > 0 ? { reasoningEffort: brandString(reasoningEffort) } : {}),
+      ...(Number.isSafeInteger(maxTokens) && maxTokens > 0 ? { maxTokens } : {}),
+    };
+    let rec = this.sessions.get(sessionId);
+    const wasResident = Boolean(rec);
+    if (!rec) {
+      const pending = this.sessionCreations.get(sessionId);
+      if (pending) {
+        rec = await pending;
+      } else {
+        const shouldResume = Boolean(resume) && Boolean(await this.#ctx.get("sessionPersistence")?.stat(brandString(sessionId)));
+        const fs = this.#ctx.get("fs");
+        const resolvedCwd = fs ? fs.processPath(await fs.resolve(cwd)) : resolve(cwd);
+        const presets = this.#ctx.get("agentPresets");
+        const createdPreset = presets === void 0 || shouldResume ? void 0 : (await presets.resolve()).id;
+        const creation = (async () => {
+          const handle = await (shouldResume
+            ? this.#ctx.agents.resume({
+              resumeSessionId: brandString(sessionId),
+              agentOptions,
+              setup: async (agentCtx, agent) => {
+                await presets?.mount(agentCtx, presets.presetForSession(agent.session) ?? void 0);
+                agent.model.select(agentOptions);
+              },
+            })
+            : this.#ctx.agents.create({
+              sessionId: brandString(sessionId),
+              meta: createdPreset === void 0 ? { cwd: resolvedCwd } : { cwd: resolvedCwd, agentPreset: createdPreset },
+              agentOptions,
+              setup: async (agentCtx) => {
+                await presets?.mount(agentCtx, createdPreset);
+              },
+            }));
+          const created = { handle, failure: undefined, disposal: undefined };
+          this.sessions.set(sessionId, created);
+          this.#roots.set(sessionId, handle.agent);
+          return created;
+        })();
+        this.sessionCreations.set(sessionId, creation);
+        try {
+          rec = await creation;
+        } finally {
+          this.sessionCreations.delete(sessionId);
+        }
+        if (shouldResume) await this.#restoreLegacyContext(rec.handle.agent);
+        if (autoTitle === false && typeof manualTitle === "string" && manualTitle.trim()) {
+          try {
+            await this.#ctx.get("sessionTitle")?.rename?.(rec.handle.agent.session, manualTitle);
+          } catch { /* title may already be set or rename unavailable */ }
+        }
+      }
+    } else {
+      this.assertLiveAgent(rec, sessionId);
+      if (rec.handle.agent.status === "idle") {
+        rec.handle.agent.model.select(agentOptions);
+      }
+    }
+    const agent = rec.handle.agent;
+    this.#roots.set(sessionId, agent);
+    if (workspace && typeof workspace === "object") {
+      configureWorkspace(this.#ctx, agent, workspace, { replace: true });
+      if (!wasResident && workspace.restoreLegacyDirectory === true) {
+        await restoreLegacyDirectory(this.#ctx, agent, cwd);
+      }
+      this.#rootPolicies.set(sessionId, workspace.policy);
+    }
+    if (Array.isArray(mcpTools)) {
+      this.#hostMcp(agent, mcpTools, agent.ctx, { replace: true });
+    }
+    if (Array.isArray(hostTools)) {
+      this.#hostTools(agent, hostTools, agent.ctx, { replace: true });
+      this.#daemonHostTools.set(sessionId, hostTools);
+    }
+    if (secretary === true) {
+      if (!this.#secretaries.has(agent)) {
+        agent.ctx.systemPrompt.section({
+          name: "lolicode:secretary",
+          order: agent.ctx.systemPrompt.getSectionOrder("TEAM_POLICY"),
+          text: secretaryInstructions,
+          interpolate: false,
+        });
+        this.#secretaries.add(agent);
+        for (const child of this.#ctx.agents.list()) {
+          this.#enableSecretaryReports(child);
+        }
+      }
+      if (Array.isArray(workerQueues)) {
+        for (const entry of workerQueues) {
+          if (validSessionId(entry?.childSessionId) && Array.isArray(entry.requestIds) && entry.requestIds.every(validSessionId)) {
+            this.#parkedWorkerInputs.set(entry.childSessionId, new Set(entry.requestIds));
+          }
+        }
+      }
+    }
+    const effectiveCwd = await this.#ctx.workingDirectory.ensure(agent);
+    this.#publishMode(sessionId);
+    return { cwd: effectiveCwd, reused: wasResident };
+  }
+
+  #canParkDaemonSession(agent) {
+    const id = agent.session.id;
+    if (this.#ctx.agents.get(agent.id) !== agent || agent.status !== "idle" ||
+        this.#prompts.has(id) || this.#injections.has(id) || agent.inbox.hasPending) return false;
+    const jobs = this.#ctx.get("jobs");
+    const projections = this.#ctx.get("sessionProjections");
+    if (jobs && jobs.list(id).some(job => job.status === "running" || job.status === "stopping")) return false;
+    const goal = this.#ctx.get("goals")?.get(agent);
+    if (goal?.phase === "active" || goal?.activation === "armed") return false;
+    if (projections) {
+      const { values } = projections.getProjections(agent.session, ["userQuestions"]);
+      if (Array.isArray(values.userQuestions?.active) && values.userQuestions.active.length > 0) return false;
+    }
+    return true;
+  }
+
+  async #daemonParkSession(params) {
+    const agent = this.#ownedRoot(readSessionId(params));
+    if (!this.#canParkDaemonSession(agent)) return { parked: false };
+    const seq = agent.session.seq;
+    const flushed = await this.#ctx.sessions.flush(agent.session);
+    return { parked: flushed && agent.session.seq === seq && this.#canParkDaemonSession(agent) };
+  }
+
+  async #daemonCloseSession(params) {
+    const id = readSessionId(params);
+    const rec = this.sessions.get(id);
+    if (!rec) return { closed: false };
+    if (rec.handle.agent.status !== "idle") return { closed: false };
+    await this.#ctx.sessions.flush(rec.handle.agent.session);
+    await this.#ctx.get("subagents")?.drainDescendants([rec.handle.agent]);
+    await rec.handle.dispose();
+    this.sessions.delete(id);
+    this.#roots.delete(id);
+    this.#rootPolicies.delete(id);
+    this.#modeSignatures.delete(id);
+    this.#daemonHostTools.delete(id);
+    return { closed: true };
+  }
+
+  async #daemonReadNative(params) {
+    if (!params || Object.keys(params).some((key) =>
+      !["sessionId", "childSessionId", "directChild", "beforeSeq", "throughSeq", "maxMessages"].includes(key))) {
+      throw new Error("Invalid native session parameters");
+    }
+    const { sessionId, childSessionId, directChild = false, ...request } = params;
+    if (!validSessionId(sessionId)) throw new Error("Invalid LoliCode session");
+    if (childSessionId !== undefined && (!validSessionId(childSessionId) || childSessionId === sessionId)) {
+      throw new Error("Invalid LoliCode worker session");
+    }
+    const pagination = nativePagination(request);
+    const targetId = childSessionId ?? sessionId;
+    const parentId = directChild ? sessionId : undefined;
+    try {
+      return await readNativeSession(this.#ctx, targetId, pagination, parentId);
+    } catch (error) {
+      throw new Error(nativeSessionError(error));
+    }
+  }
+
+  async #daemonReadMarkdown(params) {
+    const id = readSessionId(params, "childSessionId");
+    const { childSessionId } = params;
+    if (childSessionId !== undefined && (!validSessionId(childSessionId) || childSessionId === id)) {
+      throw new Error("Invalid LoliCode worker session");
+    }
+    const targetId = childSessionId ?? id;
+    try {
+      const { events } = await this.#ctx.sessionQuery.readSession(targetId);
+      const sourcePath = await materializedSessionPath(this.#ctx.sessionPersistence, targetId);
+      if (!sourcePath) throw new Error(logMissing);
+      return formatBoundedSessionMarkdown(events, sourcePath);
+    } catch (error) {
+      throw new Error(sessionMarkdownError(error));
+    }
+  }
+
+  async #daemonReadNativeImage(params) {
+    if (!params || Object.keys(params).some((key) =>
+      !["sessionId", "projectPath", "eventSeq", "blockIndex"].includes(key))) {
+      throw new Error("Invalid native image parameters");
+    }
+    const { sessionId, projectPath, eventSeq, blockIndex } = params;
+    return readNativeImage(this.#ctx, sessionId, { eventSeq, blockIndex }, projectPath);
+  }
+
   async #restoreLegacyContext(agent) {
     // Graceful SDK shutdown can clear unclaimed inbox entries. Re-stage the
     // same historical input after resume when no real prompt has arrived.
@@ -761,6 +1012,9 @@ export function apply(ctx, config = {}) {
   process.env.DSH_USER_AGENT_SUFFIX ??= agentName;
   ctx.on("llm-pi-ai/request-headers", (request, headers, next) => {
     if (!headers.has(clientHeader)) headers.set(clientHeader, agentName);
+    if (request?.sessionId && !headers.has("x-lolicode-session-id")) {
+      headers.set("x-lolicode-session-id", `lc:${String(request.sessionId)}`);
+    }
     if (isOpenRouterUrl(request?.baseURL)) {
       if (!headers.has("http-referer")) {
         headers.set("HTTP-Referer", headers.get("referer") ?? agentUrl);
@@ -803,7 +1057,7 @@ export function apply(ctx, config = {}) {
 
   let shutdownScheduled = false;
   transport.onRequest(async (method, params) => {
-    if (method === "initialize") await ctx.get("loader")?.await();
+    if (method === "initialize" || method === "lolicode/daemon/sync-models") await ctx.get("loader")?.await();
     const result = await server.handleRequest(method, params);
     if (method === "shutdown" && !shutdownScheduled) {
       shutdownScheduled = true;

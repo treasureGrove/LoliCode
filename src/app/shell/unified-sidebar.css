@@ -63,6 +63,11 @@
   --wb-sidebar: #310b19;
 }
 
+.lolicode-unified-sidebar ::selection {
+  background: #e6c387;
+  color: #3b0d1b;
+}
+
 .lolicode-unified-sidebar[data-embedded="true"] {
   flex: 1 1 auto;
   width: 100%;

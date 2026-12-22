@@ -80,7 +80,9 @@ struct Configuration {
 struct Catalog {
     tools: HashMap<(String, String), Tool>,
     statuses: HashMap<(String, String), Value>,
+    failures: HashMap<(u64, String, String), tokio::time::Instant>,
 }
+const AUTO_DISCOVERY_FAILURE_COOLDOWN: Duration = Duration::from_secs(60);
 struct Connection {
     session: Mutex<Option<transport::Session>>,
     stop: watch::Sender<bool>,
@@ -492,6 +494,21 @@ impl NativeMcpTools {
         project: &Path,
         cancel: watch::Receiver<bool>,
     ) -> Result<Vec<Value>, String> {
+        self.discover_inner(project, cancel, false).await
+    }
+    async fn discover_for_turn(
+        &self,
+        project: &Path,
+        cancel: watch::Receiver<bool>,
+    ) -> Result<Vec<Value>, String> {
+        self.discover_inner(project, cancel, true).await
+    }
+    async fn discover_inner(
+        &self,
+        project: &Path,
+        cancel: watch::Receiver<bool>,
+        skip_fresh: bool,
+    ) -> Result<Vec<Value>, String> {
         let project = project_key(project)?;
         let (generation, servers) = {
             let config = self
@@ -515,6 +532,45 @@ impl NativeMcpTools {
             if let Some(error) = &server.unsupported {
                 self.status(&project, &server, "error", Some(error.clone()), 0);
                 continue;
+            }
+            if skip_fresh {
+                let connected = self.catalog.read().ok().is_some_and(|catalog| {
+                    catalog
+                        .statuses
+                        .get(&(project.clone(), server.id.clone()))
+                        .is_some_and(|entry| entry["status"] == "connected")
+                });
+                if connected {
+                    let key = (project.clone(), server.id.clone(), server.fingerprint.clone());
+                    let open = self
+                        .connections
+                        .lock()
+                        .await
+                        .get(&key)
+                        .cloned()
+                        .is_some_and(|slot| {
+                            slot.session
+                                .try_lock()
+                                .ok()
+                                .is_some_and(|session| {
+                                    session
+                                        .as_ref()
+                                        .is_some_and(|active| !active.is_closed())
+                                })
+                        });
+                    if open {
+                        continue;
+                    }
+                }
+                let in_cooldown = self.catalog.read().ok().is_some_and(|catalog| {
+                    catalog
+                        .failures
+                        .get(&(generation, project.clone(), server.id.clone()))
+                        .is_some_and(|at| at.elapsed() < AUTO_DISCOVERY_FAILURE_COOLDOWN)
+                });
+                if in_cooldown {
+                    continue;
+                }
             }
             self.status(&project, &server, "connecting", None, 0);
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -562,9 +618,16 @@ impl NativeMcpTools {
                             tool,
                         );
                     }
+                    catalog
+                        .failures
+                        .remove(&(generation, project.clone(), server.id.clone()));
                     catalog.statuses.insert((project.clone(),server.id.clone()),json!({"name":server.id,"status":"connected","error":Value::Null,"toolCount":count}));
                 }
                 Err(error) => {
+                    catalog.failures.insert(
+                        (generation, project.clone(), server.id.clone()),
+                        tokio::time::Instant::now(),
+                    );
                     catalog.statuses.insert((project.clone(),server.id.clone()),json!({"name":server.id,"status":"error","error":server.redact(&error),"toolCount":0}));
                 }
             }
@@ -847,7 +910,7 @@ impl ApplicationTools for NativeMcpTools {
                 .read()
                 .is_ok_and(|config| config.servers.values().any(|server| !server.disabled));
             if enabled {
-                if let Err(error) = self.discover(project, cancel.clone()).await {
+                if let Err(error) = self.discover_for_turn(project, cancel.clone()).await {
                     if *cancel.borrow() {
                         return Err("任务已停止".into());
                     }

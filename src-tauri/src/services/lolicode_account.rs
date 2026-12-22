@@ -2,14 +2,22 @@
 //! Only public profile data crosses IPC; credentials live in the OS vault.
 use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
 
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use futures::StreamExt;
+use p256::pkcs8::EncodePublicKey;
 use reqwest::{Client, Response, StatusCode};
+use ring::{
+    rand::SystemRandom,
+    signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::Mutex;
 use url::Url;
 
 const ORIGIN: &str = "https://lolicode.com";
+const DEVICE_LOGIN_CONTEXT: &str = "lolicode-device-login-v1";
+const DEVICE_AUTHORIZE_CONTEXT: &str = "lolicode-device-authorize-v1";
 const VAULT_SERVICE: &str = "com.lolicode.desktop.forum-account.v1";
 const VAULT_USER: &str = "current-account";
 const VAULT_WARNING: &str = "系统凭据库不可用，本次登录仅在当前应用会话中保留。";
@@ -37,9 +45,73 @@ pub struct LolicodeAccountStatus {
 
 // Deliberately neither Debug nor exposed through commands/events.
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RemoteDeviceEnrollment {
+    receipt: String,
+    private_key: String,
+}
+
+// Deliberately neither Debug nor exposed through commands/events.
+#[derive(Clone, Serialize, Deserialize)]
 struct Credential {
     id: String,
     token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    remote_device: Option<RemoteDeviceEnrollment>,
+}
+
+enum RemoteDeviceAuthFailure {
+    SignInAgain,
+    Unavailable,
+}
+
+fn generate_device_login_key() -> Result<(String, String), ()> {
+    let rng = SystemRandom::new();
+    let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).map_err(|_| ())?;
+    let pair =
+        EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
+            .map_err(|_| ())?;
+    let public = p256::PublicKey::from_sec1_bytes(pair.public_key().as_ref()).map_err(|_| ())?;
+    let spki = public.to_public_key_der().map_err(|_| ())?;
+    Ok((
+        URL_SAFE_NO_PAD.encode(pkcs8.as_ref()),
+        URL_SAFE_NO_PAD.encode(spki.as_bytes()),
+    ))
+}
+
+fn sign_device_login_transcript(private_key_b64: &str, transcript: &str) -> Result<String, ()> {
+    if private_key_b64.is_empty()
+        || private_key_b64.len() > 512
+        || private_key_b64.contains('=')
+    {
+        return Err(());
+    }
+    let pkcs8 = URL_SAFE_NO_PAD.decode(private_key_b64).map_err(|_| ())?;
+    if URL_SAFE_NO_PAD.encode(&pkcs8) != private_key_b64 {
+        return Err(());
+    }
+    let rng = SystemRandom::new();
+    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng)
+        .map_err(|_| ())?;
+    let signature = pair.sign(&rng, transcript.as_bytes()).map_err(|_| ())?;
+    Ok(URL_SAFE_NO_PAD.encode(signature.as_ref()))
+}
+
+fn valid_device_login_receipt(value: &str) -> bool {
+    (1..=4096).contains(&value.len())
+        && value.starts_with("lcd1.")
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+}
+
+fn valid_challenge_nonce(value: &str) -> bool {
+    if value.contains('=') {
+        return false;
+    }
+    URL_SAFE_NO_PAD
+        .decode(value)
+        .is_ok_and(|bytes| bytes.len() == 32 && URL_SAFE_NO_PAD.encode(&bytes) == value)
 }
 
 #[derive(Clone, Copy)]
@@ -68,6 +140,17 @@ trait ForumApi: Send + Sync {
         password: &'a str,
     ) -> ForumFuture<'a, Credential>;
     fn profile<'a>(&'a self, credential: &'a Credential) -> ForumFuture<'a, LolicodeAccount>;
+    fn authorize_remote_device<'a>(
+        &'a self,
+        _credential: &'a Credential,
+        _host_device_id: &'a str,
+        _host_fingerprint: &'a str,
+        _viewer_device_id: &'a str,
+        _viewer_fingerprint: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<String>, RemoteDeviceAuthFailure>> + Send + 'a>>
+    {
+        Box::pin(async { Ok(None) })
+    }
 }
 
 trait CredentialVault: Send + Sync {
@@ -121,17 +204,48 @@ impl CredentialVault for SystemVault {
     }
 }
 
-struct LiveForum;
+struct LiveForum {
+    origin: String,
+    https_only: bool,
+}
+
+impl LiveForum {
+    fn production() -> Self {
+        Self {
+            origin: ORIGIN.to_owned(),
+            https_only: true,
+        }
+    }
+
+    #[cfg(test)]
+    fn for_test(origin: String) -> Self {
+        let parsed = Url::parse(&origin).expect("valid test origin");
+        assert!(
+            matches!(parsed.host_str(), Some("127.0.0.1" | "localhost")),
+            "test origin must be loopback"
+        );
+        Self {
+            origin: origin.trim_end_matches('/').to_owned(),
+            https_only: false,
+        }
+    }
+
+    fn client(&self) -> Result<Client, ForumFailure> {
+        let mut builder = Client::builder()
+            .https_only(self.https_only)
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(8))
+            .timeout(Duration::from_secs(15))
+            .user_agent(concat!("LoliCodeDesktop/", env!("CARGO_PKG_VERSION")));
+        if !self.https_only {
+            builder = builder.no_proxy();
+        }
+        builder.build().map_err(|_| ForumFailure::Network)
+    }
+}
 
 fn forum_client() -> Result<Client, ForumFailure> {
-    Client::builder()
-        .https_only(true)
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(8))
-        .timeout(Duration::from_secs(15))
-        .user_agent(concat!("LoliCodeDesktop/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|_| ForumFailure::Network)
+    LiveForum::production().client()
 }
 
 async fn response_json(response: Response, limit: usize) -> Result<Value, ForumFailure> {
@@ -158,13 +272,32 @@ async fn response_json(response: Response, limit: usize) -> Result<Value, ForumF
     serde_json::from_slice(&bytes).map_err(|_| ForumFailure::InvalidResponse)
 }
 
-fn login_request(client: &Client, identification: &str, password: &str) -> reqwest::RequestBuilder {
+fn login_request_at(
+    client: &Client,
+    origin: &str,
+    identification: &str,
+    password: &str,
+) -> reqwest::RequestBuilder {
     client
-        .post(format!("{ORIGIN}/api/token"))
+        .post(format!("{origin}/api/token"))
         .header("Accept", "application/json")
         // Flarum's ordinary session token expires after one hour. The desktop
         // stores a remember token in the OS vault to support persistent login.
         .json(&json!({ "identification": identification, "password": password, "remember": true }))
+}
+
+fn login_request(client: &Client, identification: &str, password: &str) -> reqwest::RequestBuilder {
+    login_request_at(client, ORIGIN, identification, password)
+}
+
+fn issuer_missing(status: StatusCode) -> bool {
+    matches!(
+        status,
+        StatusCode::NOT_FOUND
+            | StatusCode::METHOD_NOT_ALLOWED
+            | StatusCode::NOT_IMPLEMENTED
+            | StatusCode::BAD_GATEWAY
+    )
 }
 
 impl ForumApi for LiveForum {
@@ -174,13 +307,72 @@ impl ForumApi for LiveForum {
         password: &'a str,
     ) -> ForumFuture<'a, Credential> {
         Box::pin(async move {
-            let response = login_request(&forum_client()?, identification, password)
+            let client = self.client()?;
+            let challenge_response = client
+                .post(format!("{}/api/remote-device/challenge", self.origin))
+                .header("Accept", "application/json")
+                .json(&json!({ "purpose": "login" }))
+                .send()
+                .await
+                .map_err(|_| ForumFailure::Network)?;
+            if issuer_missing(challenge_response.status()) {
+                let response = login_request_at(&client, &self.origin, identification, password)
+                    .send()
+                    .await
+                    .map_err(|_| ForumFailure::Network)?;
+                if matches!(
+                    response.status(),
+                    StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY
+                ) {
+                    return Err(ForumFailure::Unauthorized);
+                }
+                let value = response_json(response, 16_384).await?;
+                let id = value
+                    .get("userId")
+                    .and_then(value_id)
+                    .ok_or(ForumFailure::InvalidResponse)?;
+                let token = value
+                    .get("token")
+                    .and_then(Value::as_str)
+                    .ok_or(ForumFailure::InvalidResponse)?;
+                let credential = Credential {
+                    id,
+                    token: token.to_owned(),
+                    remote_device: None,
+                };
+                validate_credential(&credential)?;
+                return Ok(credential);
+            }
+            let challenge_value = response_json(challenge_response, 16_384).await?;
+            let nonce = challenge_value
+                .get("nonce")
+                .and_then(Value::as_str)
+                .filter(|value| valid_challenge_nonce(value))
+                .ok_or(ForumFailure::InvalidResponse)?;
+            let (private_key, public_key) =
+                generate_device_login_key().map_err(|_| ForumFailure::InvalidResponse)?;
+            let transcript = format!("{DEVICE_LOGIN_CONTEXT}\n{nonce}\n{public_key}");
+            let proof = sign_device_login_transcript(&private_key, &transcript)
+                .map_err(|_| ForumFailure::InvalidResponse)?;
+            let response = client
+                .post(format!("{}/api/remote-device/login", self.origin))
+                .header("Accept", "application/json")
+                .json(&json!({
+                    "identification": identification,
+                    "password": password,
+                    "publicKey": public_key,
+                    "nonce": nonce,
+                    "proof": proof,
+                }))
                 .send()
                 .await
                 .map_err(|_| ForumFailure::Network)?;
             if matches!(
                 response.status(),
-                StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY
+                StatusCode::BAD_REQUEST
+                    | StatusCode::UNAUTHORIZED
+                    | StatusCode::FORBIDDEN
+                    | StatusCode::UNPROCESSABLE_ENTITY
             ) {
                 return Err(ForumFailure::Unauthorized);
             }
@@ -193,9 +385,18 @@ impl ForumApi for LiveForum {
                 .get("token")
                 .and_then(Value::as_str)
                 .ok_or(ForumFailure::InvalidResponse)?;
+            let enrollment = value
+                .get("enrollment")
+                .and_then(Value::as_str)
+                .filter(|receipt| valid_device_login_receipt(receipt))
+                .ok_or(ForumFailure::InvalidResponse)?;
             let credential = Credential {
                 id,
                 token: token.to_owned(),
+                remote_device: Some(RemoteDeviceEnrollment {
+                    receipt: enrollment.to_owned(),
+                    private_key,
+                }),
             };
             validate_credential(&credential)?;
             Ok(credential)
@@ -205,14 +406,109 @@ impl ForumApi for LiveForum {
     fn profile<'a>(&'a self, credential: &'a Credential) -> ForumFuture<'a, LolicodeAccount> {
         Box::pin(async move {
             validate_credential(credential)?;
-            let response = forum_client()?
-                .get(format!("{ORIGIN}/api/users/{}", credential.id))
+            let response = self
+                .client()?
+                .get(format!("{}/api/users/{}", self.origin, credential.id))
                 .header("Accept", "application/json")
                 .header("Authorization", format!("Token {}", credential.token))
                 .send()
                 .await
                 .map_err(|_| ForumFailure::Network)?;
             parse_profile(response_json(response, 131_072).await?, &credential.id)
+        })
+    }
+
+    fn authorize_remote_device<'a>(
+        &'a self,
+        credential: &'a Credential,
+        host_device_id: &'a str,
+        host_fingerprint: &'a str,
+        viewer_device_id: &'a str,
+        viewer_fingerprint: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<String>, RemoteDeviceAuthFailure>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            let Some(enrollment) = credential.remote_device.as_ref() else {
+                return Ok(None);
+            };
+            if !valid_device_login_receipt(&enrollment.receipt)
+                || enrollment.private_key.is_empty()
+            {
+                return Err(RemoteDeviceAuthFailure::SignInAgain);
+            }
+            let client = self
+                .client()
+                .map_err(|_| RemoteDeviceAuthFailure::Unavailable)?;
+            let challenge_response = client
+                .post(format!("{}/api/remote-device/challenge", self.origin))
+                .header("Accept", "application/json")
+                .json(&json!({ "purpose": "authorize" }))
+                .send()
+                .await
+                .map_err(|_| RemoteDeviceAuthFailure::Unavailable)?;
+            if issuer_missing(challenge_response.status()) {
+                return Ok(None);
+            }
+            if !challenge_response.status().is_success() {
+                return Err(RemoteDeviceAuthFailure::Unavailable);
+            }
+            let challenge_value = response_json(challenge_response, 16_384)
+                .await
+                .map_err(|_| RemoteDeviceAuthFailure::Unavailable)?;
+            let nonce = challenge_value
+                .get("nonce")
+                .and_then(Value::as_str)
+                .filter(|value| valid_challenge_nonce(value))
+                .ok_or(RemoteDeviceAuthFailure::Unavailable)?;
+            let transcript = [
+                DEVICE_AUTHORIZE_CONTEXT,
+                nonce,
+                &credential.id,
+                host_device_id,
+                host_fingerprint,
+                viewer_device_id,
+                viewer_fingerprint,
+            ]
+            .join("\n");
+            let proof = sign_device_login_transcript(&enrollment.private_key, &transcript)
+                .map_err(|_| RemoteDeviceAuthFailure::SignInAgain)?;
+            let response = client
+                .post(format!("{}/api/remote-device/authorize", self.origin))
+                .header("Accept", "application/json")
+                .header(
+                    "Authorization",
+                    format!("Bearer lc1.{}.{}", credential.id, credential.token),
+                )
+                .json(&json!({
+                    "enrollment": enrollment.receipt,
+                    "hostDeviceId": host_device_id,
+                    "hostFingerprint": host_fingerprint,
+                    "viewerDeviceId": viewer_device_id,
+                    "viewerFingerprint": viewer_fingerprint,
+                    "nonce": nonce,
+                    "proof": proof,
+                }))
+                .send()
+                .await
+                .map_err(|_| RemoteDeviceAuthFailure::Unavailable)?;
+            if matches!(
+                response.status(),
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+            ) {
+                return Err(RemoteDeviceAuthFailure::SignInAgain);
+            }
+            if !response.status().is_success() {
+                return Err(RemoteDeviceAuthFailure::Unavailable);
+            }
+            let value = response_json(response, 16_384)
+                .await
+                .map_err(|_| RemoteDeviceAuthFailure::Unavailable)?;
+            let grant = value
+                .get("grant")
+                .and_then(Value::as_str)
+                .filter(|receipt| valid_device_login_receipt(receipt))
+                .ok_or(RemoteDeviceAuthFailure::Unavailable)?;
+            Ok(Some(grant.to_owned()))
         })
     }
 }
@@ -348,13 +644,49 @@ impl Default for LolicodeAccountState {
     fn default() -> Self {
         Self {
             session: Mutex::default(),
-            api: Arc::new(LiveForum),
+            api: Arc::new(LiveForum::production()),
             vault: Arc::new(SystemVault),
         }
     }
 }
 
 impl LolicodeAccountState {
+    /// Native transport only. Never expose the credential or enrollment through renderer IPC.
+    pub(crate) async fn authorize_remote_device_connection(
+        &self,
+        expected_account_id: &str,
+        host_device_id: &str,
+        host_fingerprint: &str,
+        viewer_device_id: &str,
+        viewer_fingerprint: &str,
+    ) -> Result<Option<String>, String> {
+        self.status(false).await;
+        let credential = {
+            let session = self.session.lock().await;
+            let credential = session
+                .credential
+                .as_ref()
+                .filter(|credential| credential.id == expected_account_id)
+                .cloned()
+                .ok_or_else(|| "remoteAssistanceSignIn".to_owned())?;
+            validate_credential(&credential).map_err(|_| "remoteAssistanceSignIn".to_owned())?;
+            credential
+        };
+        self.api
+            .authorize_remote_device(
+                &credential,
+                host_device_id,
+                host_fingerprint,
+                viewer_device_id,
+                viewer_fingerprint,
+            )
+            .await
+            .map_err(|error| match error {
+                RemoteDeviceAuthFailure::SignInAgain => "remoteAssistanceSignInAgain".into(),
+                RemoteDeviceAuthFailure::Unavailable => "remoteAssistanceAccountUnavailable".into(),
+            })
+    }
+
     /// Native transport only. Never expose this bearer through renderer IPC.
     pub(crate) async fn relay_credential(
         &self,
@@ -519,6 +851,7 @@ mod tests {
         Credential {
             id: "42".to_owned(),
             token: "a".repeat(40),
+            remote_device: None,
         }
     }
 
@@ -945,5 +1278,230 @@ mod tests {
         assert!(refresh.await.unwrap().account.is_some());
         assert!(logout.await.unwrap().account.is_none());
         assert!(state.status(false).await.account.is_none());
+    }
+
+    #[test]
+    fn device_login_keygen_and_signing_produce_verifiable_p256_proofs() {
+        let (private_key, public_key) = generate_device_login_key().unwrap();
+        let spki_bytes = URL_SAFE_NO_PAD.decode(&public_key).unwrap();
+        assert!((80..=160).contains(&spki_bytes.len()));
+        let transcript = format!("{DEVICE_LOGIN_CONTEXT}\n{}\n{public_key}", URL_SAFE_NO_PAD.encode([7u8; 32]));
+        let sig_b64 = sign_device_login_transcript(&private_key, &transcript).unwrap();
+        let sig_bytes = URL_SAFE_NO_PAD.decode(&sig_b64).unwrap();
+        assert!((8..=72).contains(&sig_bytes.len()));
+
+        let parsed_pub =
+            <p256::PublicKey as p256::pkcs8::DecodePublicKey>::from_public_key_der(&spki_bytes)
+                .unwrap();
+        let sec1 = parsed_pub.to_sec1_bytes();
+        ring::signature::UnparsedPublicKey::new(
+            &ring::signature::ECDSA_P256_SHA256_ASN1,
+            sec1.as_ref(),
+        )
+        .verify(transcript.as_bytes(), &sig_bytes)
+        .unwrap();
+
+        assert!(valid_device_login_receipt("lcd1.abc-123_def.sig"));
+        assert!(!valid_device_login_receipt("bad.abc"));
+        assert!(valid_challenge_nonce(&URL_SAFE_NO_PAD.encode([3u8; 32])));
+        assert!(!valid_challenge_nonce("short"));
+    }
+
+    #[test]
+    fn legacy_credential_json_without_remote_device_deserializes() {
+        let legacy = json!({ "id": "42", "token": "a".repeat(40) }).to_string();
+        let parsed: Credential = serde_json::from_str(&legacy).unwrap();
+        assert_eq!(parsed.id, "42");
+        assert!(parsed.remote_device.is_none());
+        let encoded = serde_json::to_value(&parsed).unwrap();
+        assert!(encoded.get("remote_device").is_none());
+        assert!(encoded.get("remoteDevice").is_none());
+    }
+
+    #[tokio::test]
+    async fn live_forum_supports_issuer_login_authorize_and_legacy_fallback() {
+        use axum::{
+            extract::State,
+            http::HeaderMap,
+            routing::{get, post},
+            Json, Router,
+        };
+
+        #[derive(Clone)]
+        struct MockIssuer {
+            issuer_enabled: Arc<AtomicBool>,
+            auth_status: Arc<SyncMutex<StatusCode>>,
+            last_nonce: Arc<SyncMutex<String>>,
+            enrolled_pubkey: Arc<SyncMutex<Option<String>>>,
+        }
+
+        fn verify_sig(spki_b64: &str, proof_b64: &str, transcript: &str) -> bool {
+            let Ok(spki) = URL_SAFE_NO_PAD.decode(spki_b64) else {
+                return false;
+            };
+            let Ok(sig) = URL_SAFE_NO_PAD.decode(proof_b64) else {
+                return false;
+            };
+            let Ok(pk) =
+                <p256::PublicKey as p256::pkcs8::DecodePublicKey>::from_public_key_der(&spki)
+            else {
+                return false;
+            };
+            ring::signature::UnparsedPublicKey::new(
+                &ring::signature::ECDSA_P256_SHA256_ASN1,
+                pk.to_sec1_bytes().as_ref(),
+            )
+            .verify(transcript.as_bytes(), &sig)
+            .is_ok()
+        }
+
+        let state = MockIssuer {
+            issuer_enabled: Arc::new(AtomicBool::new(false)),
+            auth_status: Arc::new(SyncMutex::new(StatusCode::OK)),
+            last_nonce: Arc::new(SyncMutex::new(String::new())),
+            enrolled_pubkey: Arc::new(SyncMutex::new(None)),
+        };
+
+        let app = Router::new()
+            .route(
+                "/api/token",
+                post(|| async { Json(json!({ "userId": 42, "token": "a".repeat(40) })) }),
+            )
+            .route(
+                "/api/users/42",
+                get(|| async { Json(profile_document()) }),
+            )
+            .route(
+                "/api/remote-device/challenge",
+                post(|State(st): State<MockIssuer>, Json(body): Json<Value>| async move {
+                    if !st.issuer_enabled.load(Ordering::SeqCst) {
+                        return (StatusCode::NOT_FOUND, Json(json!({ "code": "not_found" })));
+                    }
+                    let purpose = body.get("purpose").and_then(Value::as_str).unwrap_or("");
+                    assert!(purpose == "login" || purpose == "authorize");
+                    let nonce = URL_SAFE_NO_PAD.encode([9u8; 32]);
+                    *st.last_nonce.lock().unwrap() = nonce.clone();
+                    (StatusCode::OK, Json(json!({ "nonce": nonce })))
+                }),
+            )
+            .route(
+                "/api/remote-device/login",
+                post(|State(st): State<MockIssuer>, Json(body): Json<Value>| async move {
+                    let pubkey = body["publicKey"].as_str().unwrap().to_owned();
+                    let nonce = body["nonce"].as_str().unwrap();
+                    let proof = body["proof"].as_str().unwrap();
+                    assert_eq!(nonce, *st.last_nonce.lock().unwrap());
+                    let transcript = format!("{DEVICE_LOGIN_CONTEXT}\n{nonce}\n{pubkey}");
+                    assert!(verify_sig(&pubkey, proof, &transcript));
+                    *st.enrolled_pubkey.lock().unwrap() = Some(pubkey);
+                    Json(json!({
+                        "userId": "42",
+                        "token": "b".repeat(40),
+                        "enrollment": "lcd1.enrollment-payload.sig",
+                    }))
+                }),
+            )
+            .route(
+                "/api/remote-device/authorize",
+                post(
+                    |State(st): State<MockIssuer>, headers: HeaderMap, Json(body): Json<Value>| async move {
+                        let status = *st.auth_status.lock().unwrap();
+                        if status != StatusCode::OK {
+                            return (status, Json(json!({ "code": "unauthorized" })));
+                        }
+                        assert_eq!(
+                            headers.get("authorization").and_then(|v| v.to_str().ok()),
+                            Some(format!("Bearer lc1.42.{}", "b".repeat(40)).as_str())
+                        );
+                        let pubkey = st.enrolled_pubkey.lock().unwrap().clone().unwrap();
+                        let nonce = body["nonce"].as_str().unwrap();
+                        let proof = body["proof"].as_str().unwrap();
+                        let transcript = [
+                            DEVICE_AUTHORIZE_CONTEXT,
+                            nonce,
+                            "42",
+                            body["hostDeviceId"].as_str().unwrap(),
+                            body["hostFingerprint"].as_str().unwrap(),
+                            body["viewerDeviceId"].as_str().unwrap(),
+                            body["viewerFingerprint"].as_str().unwrap(),
+                        ]
+                        .join("\n");
+                        assert!(verify_sig(&pubkey, proof, &transcript));
+                        (
+                            StatusCode::OK,
+                            Json(json!({ "grant": "lcd1.connection-grant.sig" })),
+                        )
+                    },
+                ),
+            )
+            .with_state(state.clone());
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let origin = format!("http://{addr}");
+
+        // 1) Legacy fallback when issuer returns 404
+        let api = Arc::new(LiveForum::for_test(origin.clone()));
+        let vault = Arc::new(FakeVault::default());
+        let account_state = LolicodeAccountState {
+            session: Mutex::default(),
+            api: api.clone(),
+            vault: vault.clone(),
+        };
+        let status = account_state
+            .login("user".into(), "pass".into())
+            .await
+            .unwrap();
+        assert_eq!(status.account.as_ref().unwrap().id, "42");
+        assert!(vault.value.lock().unwrap().as_ref().unwrap().remote_device.is_none());
+        assert_eq!(
+            account_state
+                .authorize_remote_device_connection("42", "h", "hf", "v", "vf")
+                .await
+                .unwrap(),
+            None
+        );
+
+        // 2) Full device-login enrollment + connection grant signing
+        state.issuer_enabled.store(true, Ordering::SeqCst);
+        let status = account_state
+            .login("user".into(), "pass".into())
+            .await
+            .unwrap();
+        let status_json = serde_json::to_string(&status).unwrap();
+        assert!(!status_json.contains("remoteDevice"));
+        assert!(!status_json.contains("remote_device"));
+        assert!(!status_json.contains("lcd1."));
+        assert!(!status_json.contains("privateKey"));
+        assert!(vault.value.lock().unwrap().as_ref().unwrap().remote_device.is_some());
+
+        let grant = account_state
+            .authorize_remote_device_connection(
+                "42",
+                "11111111-1111-4111-8111-111111111111",
+                &"1".repeat(64),
+                "22222222-2222-4222-8222-222222222222",
+                &"2".repeat(64),
+            )
+            .await
+            .unwrap();
+        assert_eq!(grant.as_deref(), Some("lcd1.connection-grant.sig"));
+
+        // 3) 401 on authorize maps to remoteAssistanceSignInAgain
+        *state.auth_status.lock().unwrap() = StatusCode::UNAUTHORIZED;
+        let err = account_state
+            .authorize_remote_device_connection(
+                "42",
+                "11111111-1111-4111-8111-111111111111",
+                &"1".repeat(64),
+                "22222222-2222-4222-8222-222222222222",
+                &"2".repeat(64),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err, "remoteAssistanceSignInAgain");
+
+        server.abort();
     }
 }

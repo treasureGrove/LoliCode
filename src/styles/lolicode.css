@@ -25,6 +25,8 @@
   --bg-sidebar: #6a1930;
   --bg-subtle: #f2e9df;
   --bg-selected: #f5e2e7;
+  --text-selection-bg: #8c2745;
+  --text-selection-fg: #fff9f4;
   --bg-card: #fffdfa;
   --text-1: #2d1920;
   --text-2: #614a53;
@@ -118,6 +120,8 @@
   --bg-sidebar: #3a0e1e;
   --bg-subtle: #251e27;
   --bg-selected: #3b1a29;
+  --text-selection-bg: #c73c65;
+  --text-selection-fg: #ffffff;
   --bg-card: #1b161c;
   --text-1: #f5eef2;
   --text-2: #cabbc3;
@@ -410,8 +414,8 @@
   outline-offset: 2px;
 }
 ::selection {
-  background: var(--bg-selected);
-  color: var(--text-1);
+  background: var(--text-selection-bg);
+  color: var(--text-selection-fg);
 }
 
 /* Menus remain fully opaque: no wallpaper through a model name or submenu. */

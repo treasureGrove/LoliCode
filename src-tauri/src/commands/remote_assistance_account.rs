@@ -211,13 +211,16 @@ pub async fn remote_assistance_account_revoke_elevated_device(
     window: WebviewWindow,
     app: AppHandle,
     state: State<'_, MobileCompanionState>,
+    device_id: Option<String>,
 ) -> Result<RemoteAssistanceUnattendedSetting, String> {
     local(&window)?;
     #[cfg(windows)]
-    return state.remote_assistance_revoke_elevated_device(&app).await;
+    return state
+        .remote_assistance_revoke_elevated_device(&app, device_id.as_deref())
+        .await;
     #[cfg(not(windows))]
     {
-        let _ = (app, state);
+        let _ = (app, state, device_id);
         Err(UNAVAILABLE.into())
     }
 }
@@ -231,7 +234,7 @@ async fn confirm_elevated_device(
 ) -> bool {
     let name = device_name.chars().filter(|c| !c.is_control() && !matches!(*c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')).collect::<String>();
     let prompt = format!(
-        "仅在这台 Windows 电脑已登录且解锁时，允许以下设备直接查看屏幕、使用键鼠、读取或覆盖剪贴板文字和图片，以及开启系统声音传输（默认关闭）。连接时将无需再次确认。\n\n每次收发文件均需在本机选择文件或保存位置，单个文件最大 32 MiB。\n\n设备：{name}\n设备 ID：{device_id}\n设备指纹：{fingerprint}\n\n每次只授权一台设备。可在远程桌面设置中撤销，也可按 Ctrl+Shift+F11 结束当前控制。"
+        "仅在这台 Windows 电脑已登录且解锁时，允许以下设备直接查看屏幕、使用键鼠、读取或覆盖剪贴板文字和图片，以及开启系统声音传输（默认关闭）。连接时将无需再次确认。\n\n每次收发文件均需在本机选择文件或保存位置，单个文件最大 32 MiB。\n\n设备：{name}\n设备 ID：{device_id}\n设备指纹：{fingerprint}\n\n可在远程桌面设置中随时撤销授权，也可按 Ctrl+Shift+F11 结束当前控制。"
     );
     confirm_local_assistance(main, prompt, true).await
 }

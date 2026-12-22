@@ -271,4 +271,34 @@ describe("incoming desktop assistance notice", () => {
       restore();
     }
   });
+
+  it("becomes ready when elevated authorization lists peers in authorizedDeviceIds only", async () => {
+    const restore = hostEnvironment();
+    let dispose: (() => void) | undefined;
+    try {
+      mocks.incoming.mockResolvedValue([request]);
+      mocks.unattended.mockResolvedValue({
+        enabled: true,
+        available: true,
+        requiresDeviceAuthorization: true,
+        authorizedDeviceIds: ["desktop-1"],
+      });
+      mocks.acceptUnattended.mockResolvedValue({
+        requestId: request.requestId,
+        status: "approved",
+        connection,
+      });
+      dispose = startAssistanceHost();
+      await waitFor(() =>
+        expect(mocks.connect).toHaveBeenCalledWith({
+          ...connection,
+          unattendedRequestId: request.requestId,
+        }),
+      );
+      expect(mocks.acceptUnattended).toHaveBeenCalledWith(request.requestId);
+    } finally {
+      dispose?.();
+      restore();
+    }
+  });
 });

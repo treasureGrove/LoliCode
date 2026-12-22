@@ -2,6 +2,7 @@ mod native_contract;
 fn main() {
     println!("cargo:rerun-if-env-changed=LOLICODE_BUILD_CHANNEL");
     println!("cargo:rerun-if-env-changed=LOLICODE_BUILD_NUMBER");
+    println!("cargo:rerun-if-env-changed=LOLICODE_REMOTE_LOGIN_ISSUER_PUBLIC_KEY");
     for field in ["BRANCH", "REVISION", "TIMESTAMP", "DIRTY"] {
         println!("cargo:rerun-if-env-changed=LOLICODE_BUILD_{field}");
     }

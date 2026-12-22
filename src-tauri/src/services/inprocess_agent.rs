@@ -104,6 +104,7 @@ impl InprocessAgentState {
         if let Err(error) = self.sync_mcp_config().await {
             log::warn!("MCP 暂不可用：{error}");
         }
+        self.harness.warm_daemon(app);
         Ok(())
     }
 
@@ -275,6 +276,10 @@ impl InprocessAgentState {
     }
 
     pub(super) async fn workspace_skills(&self) -> Value {
+        if let Some(snapshot) = self.skill_snapshot.read().await.as_ref() {
+            return serde_json::to_value(&snapshot.verified_skills)
+                .unwrap_or_else(|_| json!([]));
+        }
         if let Err(error) = self.sync_skills().await {
             log::warn!("无法读取已启用的技能：{error}");
             return json!([]);
@@ -526,8 +531,13 @@ impl InprocessAgentState {
                 .read()
                 .await
                 .query_command(id()?, argument(args, "requestId")?),
-            "renameSession" | "setSessionMetadata" | "updateSession" => {
-                self.harness.retire_idle(Some(id()?)).await?;
+            "renameSession" | "setSessionMetadata" => {
+                self.harness.close_idle_session(id()?).await?;
+                let catalog =
+                    channel_center::agent_catalog(&state.db).map_err(|error| error.to_string())?;
+                encode(sessions.write().await.update(method, args, &catalog)?)
+            }
+            "updateSession" => {
                 let catalog =
                     channel_center::agent_catalog(&state.db).map_err(|error| error.to_string())?;
                 encode(sessions.write().await.update(method, args, &catalog)?)
@@ -536,7 +546,7 @@ impl InprocessAgentState {
                 if self.harness.session_busy(id()?).await {
                     return Err("请先结束此会话的任务".into());
                 }
-                self.harness.retire_idle(Some(id()?)).await?;
+                self.harness.delete_session_state(id()?).await?;
                 sessions.write().await.delete(id()?)?;
                 Ok(Value::Null)
             }
@@ -606,10 +616,11 @@ impl InprocessAgentState {
         })
     }
     pub async fn catalog(&self, state: &AppState) -> Result<AgentCatalog, String> {
-        if let Some(binding) = self.binding.read().await.as_ref() {
-            return Ok(binding.catalog.clone());
+        let catalog = channel_center::agent_catalog(&state.db).map_err(|e| e.to_string())?;
+        if let Some(binding) = self.binding.write().await.as_mut() {
+            binding.catalog = catalog.clone();
         }
-        channel_center::agent_catalog(&state.db).map_err(|e| e.to_string())
+        Ok(catalog)
     }
 
     pub(crate) async fn import_deepseek_chat_archive(

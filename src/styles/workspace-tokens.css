@@ -21,6 +21,8 @@
   --bg-card: #fffefb;
   --bg-subtle: #f5ecdf;
   --bg-selected: #f6e4ea;
+  --text-selection-bg: #8c2745;
+  --text-selection-fg: #fff9f4;
   --border-strong: #d8c7b8;
   --text-1: #2d1920;
   --text-2: #614a53;
@@ -72,6 +74,8 @@
   --bg-card: #1b161c;
   --bg-subtle: #251e27;
   --bg-selected: #3b1a29;
+  --text-selection-bg: #c73c65;
+  --text-selection-fg: #ffffff;
   --border-strong: #584350;
   --text-1: #f5eef2;
   --text-2: #cabbc3;

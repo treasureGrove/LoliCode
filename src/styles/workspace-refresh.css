@@ -42,6 +42,11 @@
   background: linear-gradient(180deg, #431122 0%, #310b19 56%, #220712 100%);
 }
 
+:root .lolicode-workbench.wb-unified .wb-sidebar ::selection {
+  background: #e6c387;
+  color: #3b0d1b;
+}
+
 :root .lolicode-workbench.wb-unified .wb-sidebar::before,
 :root .lolicode-workbench.wb-unified .wb-sidebar::after,
 :root .lolicode-workbench.wb-unified .wb-composer::after {

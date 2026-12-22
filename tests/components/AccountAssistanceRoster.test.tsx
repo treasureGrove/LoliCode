@@ -261,7 +261,7 @@ describe("desktop assistance account devices", () => {
     }
   });
 
-  it("authorizes one online mobile device with native consent and lets the host revoke it", async () => {
+  it("authorizes online desktop and mobile devices with native consent and lets the host revoke them individually", async () => {
     const agent = vi
       .spyOn(navigator, "userAgent", "get")
       .mockReturnValue("Windows");
@@ -274,11 +274,22 @@ describe("desktop assistance account devices", () => {
       requiresDeviceAuthorization: true,
     };
     api.unattended.mockResolvedValue(available);
-    api.authorizeElevatedDevice.mockResolvedValue({
+    api.authorizeElevatedDevice
+      .mockResolvedValueOnce({
+        ...available,
+        authorizedDeviceId: tablet.deviceId,
+        authorizedDeviceIds: [tablet.deviceId],
+      })
+      .mockResolvedValueOnce({
+        ...available,
+        authorizedDeviceId: tablet.deviceId,
+        authorizedDeviceIds: [tablet.deviceId, viewer.deviceId],
+      });
+    api.revokeElevatedDevice.mockResolvedValue({
       ...available,
-      authorizedDeviceId: tablet.deviceId,
+      authorizedDeviceId: viewer.deviceId,
+      authorizedDeviceIds: [viewer.deviceId],
     });
-    api.revokeElevatedDevice.mockResolvedValue(available);
     api.presence.mockResolvedValue({
       device: host,
       devices: [host, viewer, tablet, otherPhone, offlinePhone],
@@ -290,13 +301,20 @@ describe("desktop assistance account devices", () => {
       const row = (name: string) =>
         within(screen.getByText(name).closest("li")!);
       const authorize = "account.authorizeDevice";
+      const setting = await screen.findByRole("switch", {
+        name: "account.unattended",
+      });
+      expect(setting).toHaveAccessibleDescription(
+        "account.unattendedAuthorizedHelp account.unattendedAuthorizeFirst",
+      );
+      expect(
+        screen.getByText("account.unattendedAuthorizeFirst"),
+      ).toBeInTheDocument();
       await screen.findByText(tablet.deviceName);
       await row(tablet.deviceName).findByRole("button", { name: authorize });
+      await row(viewer.deviceName).findByRole("button", { name: authorize });
       expect(
         row(offlinePhone.deviceName).queryByRole("button", { name: authorize }),
-      ).not.toBeInTheDocument();
-      expect(
-        row(viewer.deviceName).queryByRole("button", { name: authorize }),
       ).not.toBeInTheDocument();
       expect(api.authorizeElevatedDevice).not.toHaveBeenCalled();
 
@@ -326,11 +344,19 @@ describe("desktop assistance account devices", () => {
       expect(
         row(tablet.deviceName).getByText(/account.deviceAuthorized/),
       ).toBeInTheDocument();
+      expect(
+        screen.queryByText("account.unattendedAuthorizeFirst"),
+      ).not.toBeInTheDocument();
       expect(api.authorizeElevatedDevice).toHaveBeenCalledTimes(1);
       expect(api.authorizeElevatedDevice).toHaveBeenCalledWith(tablet.deviceId);
-      expect(
-        screen.queryByRole("button", { name: authorize }),
-      ).not.toBeInTheDocument();
+      // Other online devices (including desktops) can still be authorized.
+      fireEvent.click(
+        row(viewer.deviceName).getByRole("button", { name: authorize }),
+      );
+      await row(viewer.deviceName).findByRole("button", {
+        name: "account.revokeDeviceAuthorization",
+      });
+      expect(api.authorizeElevatedDevice).toHaveBeenCalledWith(viewer.deviceId);
 
       hostStatus({
         requestId: incoming.requestId,
@@ -339,11 +365,28 @@ describe("desktop assistance account devices", () => {
       fireEvent.click(revoke);
       await waitFor(() => expect(revoke).not.toBeInTheDocument());
       expect(api.revokeElevatedDevice).toHaveBeenCalledTimes(1);
+      expect(api.revokeElevatedDevice).toHaveBeenCalledWith(tablet.deviceId);
       expect(onConnect).not.toHaveBeenCalled();
       expect(api.request).not.toHaveBeenCalled();
     } finally {
       agent.mockRestore();
     }
+  });
+
+  it("prompts to sign in again when device login grant authorization expires", async () => {
+    api.presence.mockResolvedValue({
+      device: viewer,
+      devices: [host],
+      requests: [],
+    });
+    api.request.mockRejectedValue("remoteAssistanceSignInAgain");
+    render(<AccountAssistanceRoster onConnect={vi.fn()} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "account.connect" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "account.signInAgain",
+    );
   });
 
   it("selects device details from the sidebar without starting a connection", async () => {

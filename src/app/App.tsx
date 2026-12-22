@@ -944,7 +944,7 @@ function App() {
         <LayoutGroup id="desktop-navigation">
           <div
             ref={paneLayout.containerRef}
-            className="tai-shell lolicode-refreshed-shell flex h-screen overflow-hidden bg-app text-fg-1 selection:bg-action/25"
+            className="tai-shell lolicode-refreshed-shell flex h-screen overflow-hidden bg-app text-fg-1"
           >
             <div className="lolicode-workbench wb-unified shrink-0">
               <aside

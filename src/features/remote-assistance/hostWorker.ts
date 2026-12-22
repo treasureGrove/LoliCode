@@ -158,7 +158,9 @@ export function startAssistanceHost(): (() => void) | undefined {
       (setting.accountLoginConfigured === true
         ? setting.accountLoginEnabled === true &&
           setting.accountLoginAvailable === true
-        : !setting.requiresDeviceAuthorization || !!setting.authorizedDeviceId);
+        : !setting.requiresDeviceAuthorization ||
+          !!setting.authorizedDeviceId ||
+          (setting.authorizedDeviceIds?.length ?? 0) > 0);
     if (!ready) active?.transport.end();
     publish();
     if (ready) await synchronize();

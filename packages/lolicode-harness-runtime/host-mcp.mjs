@@ -10,19 +10,30 @@ export function installHostMcp(
     workspacePolicy = () => undefined,
   } = {},
 ) {
-  const configured = new WeakSet();
-  return (agent, tools, scope = agent.ctx) => {
-    if (!Array.isArray(tools) || tools.length > 512 || configured.has(agent)) {
+  const registrations = new WeakMap();
+  return (agent, tools, scope = agent.ctx, { replace = false } = {}) => {
+    if (!Array.isArray(tools) || tools.length > 512 || (!replace && registrations.has(agent))) {
       throw new Error("Invalid or repeated LoliCode MCP registration");
     }
-    configured.add(agent);
+    const signature = JSON.stringify(tools);
+    const existing = registrations.get(agent);
+    if (replace && existing?.signature === signature) {
+      return { registered: existing.count };
+    }
+    if (replace && existing) {
+      for (const dispose of existing.disposers) {
+        try { dispose(); } catch { /* already disposed */ }
+      }
+      registrations.delete(agent);
+    }
+    const disposers = [];
     let registered = 0;
     for (const entry of tools) {
       const tool = entry?.function;
       if (!tool || typeof tool.name !== "string" || !acceptsName(tool.name) ||
           tool.parameters === null || typeof tool.parameters !== "object" || Array.isArray(tool.parameters)) continue;
       try {
-        scope.tools.register(createMcpToolDefinition(scope, {
+        const dispose = scope.tools.register(createMcpToolDefinition(scope, {
           name: tool.name,
           rawName: tool.name,
           description: typeof tool.description === "string" ? tool.description : "",
@@ -45,6 +56,7 @@ export function installHostMcp(
             }
           },
         }));
+        if (typeof dispose === "function") disposers.push(dispose);
         onRegistered(tool.name);
         registered++;
       } catch {
@@ -52,6 +64,7 @@ export function installHostMcp(
         // Agent turn from running. Do not print untrusted schema details.
       }
     }
+    registrations.set(agent, { signature, count: registered, disposers });
     return { registered };
   };
 }

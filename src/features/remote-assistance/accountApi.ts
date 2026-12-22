@@ -45,6 +45,7 @@ export interface UnattendedAssistanceSetting {
   accountLoginConfigured?: boolean;
   requiresDeviceAuthorization?: boolean;
   authorizedDeviceId?: string | null;
+  authorizedDeviceIds?: string[];
 }
 
 export const assistanceAccountApi = {
@@ -69,9 +70,10 @@ export const assistanceAccountApi = {
       "remote_assistance_account_authorize_elevated_device",
       { deviceId },
     ),
-  revokeElevatedDevice: () =>
+  revokeElevatedDevice: (deviceId?: string) =>
     invoke<UnattendedAssistanceSetting>(
       "remote_assistance_account_revoke_elevated_device",
+      deviceId ? { deviceId } : {},
     ),
   acceptUnattended: (requestId: string) =>
     invoke<AssistanceRequest>("remote_assistance_account_accept_unattended", {

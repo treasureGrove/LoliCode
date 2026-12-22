@@ -1,7 +1,7 @@
 //! Stdio boundary for the pinned upstream process. It does not run Agent logic.
 use super::{
     agent_browser::ProcessTree,
-    harness_gateway::{HarnessGateway, PROVIDER, TOKEN_ENV},
+    harness_gateway::{HarnessGateway, HarnessGatewayHub, BOOTSTRAP_MODEL_ID, PROVIDER, TOKEN_ENV},
     harness_paths::HarnessPaths,
 };
 use serde_json::{json, Value};
@@ -380,6 +380,108 @@ impl HarnessClient {
         }
     }
 
+    pub(super) fn is_alive(&self) -> bool {
+        self.stopped.borrow().is_none() && !self.outbox.is_closed()
+    }
+
+    pub(super) async fn daemon_sync_models(
+        &self,
+        base_url: &str,
+        models: &[Value],
+    ) -> Result<(), String> {
+        self.request(
+            "lolicode/daemon/sync-models",
+            json!({"baseURL": base_url, "models": models}),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub(super) async fn daemon_open_session(&self, params: Value) -> Result<Value, String> {
+        self.request("lolicode/daemon/open-session", params).await
+    }
+
+    pub(super) async fn daemon_park_session(&self, session_id: &str) -> Result<bool, String> {
+        self.request("lolicode/daemon/park-session", json!({"sessionId": session_id}))
+            .await
+            .map(|value| value["parked"] == true)
+    }
+
+    pub(super) async fn daemon_close_session(&self, session_id: &str) -> Result<bool, String> {
+        self.request("lolicode/daemon/close-session", json!({"sessionId": session_id}))
+            .await
+            .map(|value| value["closed"] == true)
+    }
+
+    pub(super) async fn daemon_read_native(
+        &self,
+        root_id: &str,
+        child_id: Option<&str>,
+        direct_child: bool,
+        request: &Value,
+    ) -> Result<Value, String> {
+        let mut params = request.clone();
+        params["sessionId"] = json!(root_id);
+        if let Some(child) = child_id {
+            params["childSessionId"] = json!(child);
+        }
+        if direct_child {
+            params["directChild"] = json!(true);
+        }
+        match self.request("lolicode/daemon/read-native", params).await {
+            Ok(value) => validate_native(value),
+            Err(error) => match error.as_str() {
+                "LOLICODE_SESSION_LOG_MISSING" => Err(NATIVE_MISSING.into()),
+                "LOLICODE_SESSION_NATIVE_TOO_LARGE" => Err(NATIVE_TOO_LARGE.into()),
+                "Worker is not owned by this LoliCode session"
+                | "Worker is not a direct child of this LoliCode session" => {
+                    Err(NATIVE_CHILD_NOT_OWNED.into())
+                }
+                _ => Err(NATIVE_READ_FAILED.into()),
+            },
+        }
+    }
+
+    pub(super) async fn daemon_read_markdown(
+        &self,
+        root_id: &str,
+        child_id: Option<&str>,
+    ) -> Result<String, String> {
+        let mut params = json!({"sessionId": root_id});
+        if let Some(child) = child_id {
+            params["childSessionId"] = json!(child);
+        }
+        match self.request("lolicode/daemon/read-markdown", params).await {
+            Ok(Value::String(markdown)) => validate_markdown(markdown),
+            Err(error) => match error.as_str() {
+                "LOLICODE_SESSION_LOG_MISSING" => Err(MARKDOWN_MISSING.into()),
+                "LOLICODE_SESSION_MARKDOWN_TOO_LARGE" => Err(MARKDOWN_TOO_LARGE.into()),
+                _ => Err(MARKDOWN_READ_FAILED.into()),
+            },
+            Ok(_) => Err(MARKDOWN_READ_FAILED.into()),
+        }
+    }
+
+    pub(super) async fn daemon_read_native_image(
+        &self,
+        session_id: &str,
+        project_path: &Path,
+        event_seq: u64,
+        block_index: u32,
+    ) -> Result<Value, String> {
+        self.request(
+            "lolicode/daemon/read-native-image",
+            json!({
+                "sessionId": session_id,
+                "projectPath": project_path,
+                "eventSeq": event_seq.to_string(),
+                "blockIndex": block_index,
+            }),
+        )
+        .await
+        .map_err(|_| NATIVE_IMAGE_UNAVAILABLE.to_owned())
+    }
+
     pub(super) async fn shutdown(&self) -> Result<(), String> {
         let _shutdown = self.shutdown_lock.lock().await;
         let mut stopped = self.stopped.clone();
@@ -585,6 +687,11 @@ async fn read_cold_native(
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
+        if let Some(cache_dir) =
+            node_compile_cache_dir(&crate::config::get_app_config_dir().join("agent/harness-desktop"))
+        {
+            command.env("NODE_COMPILE_CACHE", cache_dir);
+        }
         match operation {
             NativeRead::History { parent: Some(parent) } => {
                 command.arg(parent);
@@ -682,6 +789,11 @@ pub(super) async fn read_cold_session_markdown(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
+    if let Some(cache_dir) =
+        node_compile_cache_dir(&crate::config::get_app_config_dir().join("agent/harness-desktop"))
+    {
+        command.env("NODE_COMPILE_CACHE", cache_dir);
+    }
     #[cfg(windows)]
     {
         command.creation_flags(0x08000000);
@@ -875,6 +987,9 @@ impl HarnessRuntime {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
+        if let Some(cache_dir) = node_compile_cache_dir(private.parent().unwrap_or(private)) {
+            command.env("NODE_COMPILE_CACHE", cache_dir);
+        }
         for name in [
             "HOME",
             "USERPROFILE",
@@ -1007,6 +1122,177 @@ impl HarnessRuntime {
         if initialized["serverInfo"]["name"] != "deepseek-harness-sdk-runtime" {
             shutdown_preparation(&client).await?;
             return Err("DeepSeek Harness 握手身份不匹配".into());
+        }
+        Ok((client, events))
+    }
+
+    pub(super) async fn start_daemon(
+        node: &Path,
+        runtime_package: &Path,
+        daemon_home: &Path,
+        hub: &HarnessGatewayHub,
+        plugin_patches: &[PathBuf],
+    ) -> Result<(HarnessClient, mpsc::Receiver<HarnessEvent>), String> {
+        let entry = runtime_package.join("node_modules/@deepseek-ai/dsh/lib/bin.js");
+        let profile = runtime_package.join("profile.cordis.patch.yml");
+        let host_ops = runtime_package.join("host-operations.cordis.patch.yml");
+        if !entry.is_file() || !profile.is_file() || !host_ops.is_file() {
+            return Err("请先准备固定版本的 DeepSeek Harness 开发运行包".into());
+        }
+        std::fs::create_dir_all(daemon_home).map_err(|_| "无法创建 Harness 守护目录")?;
+        let private = daemon_home.parent().ok_or("Harness 守护目录无效")?;
+        let route_patch = serde_json::to_vec(&hub.bootstrap_patch())
+            .map_err(|_| "无法生成 Harness 守护网关配置")?;
+        let mut overlay = tempfile::Builder::new()
+            .prefix("daemon-hub-")
+            .suffix(".cordis.patch.yml")
+            .tempfile_in(private)
+            .map_err(|_| "无法创建 Harness 守护网关配置")?;
+        overlay
+            .write_all(&route_patch)
+            .map_err(|_| "无法写入 Harness 守护网关配置")?;
+        let mut command = Command::new(node);
+        command.arg(entry).args(["--profile", "sdk"]);
+        for patch in plugin_patches {
+            command.arg("--patch").arg(patch);
+        }
+        command
+            .arg("--patch")
+            .arg(profile)
+            .arg("--patch")
+            .arg(host_ops)
+            .arg("--patch")
+            .arg(overlay.path())
+            .current_dir(daemon_home)
+            .env_clear()
+            .env("DSH_HOME", daemon_home)
+            .env("DSH_TELEMETRY_DISABLED", "1")
+            .env(TOKEN_ENV, &hub.token)
+            .env("NO_PROXY", "127.0.0.1,localhost")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        if let Some(cache_dir) = node_compile_cache_dir(private.parent().unwrap_or(private)) {
+            command.env("NODE_COMPILE_CACHE", cache_dir);
+        }
+        for name in [
+            "HOME",
+            "USERPROFILE",
+            "SYSTEMROOT",
+            "TEMP",
+            "TMP",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "COMSPEC",
+            "PATHEXT",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
+        let inherited_path = std::env::var_os("PATH").unwrap_or_default();
+        let entries = node
+            .parent()
+            .filter(|path| path.is_absolute())
+            .map(Path::to_path_buf)
+            .into_iter()
+            .chain(std::env::split_paths(&inherited_path));
+        command.env(
+            "PATH",
+            std::env::join_paths(entries).map_err(|_| "Harness 运行路径无效")?,
+        );
+        #[cfg(windows)]
+        command.creation_flags(0x08000000);
+        #[cfg(not(windows))]
+        command.process_group(0);
+        let mut child = command.spawn().map_err(|_| "无法启动 DeepSeek Harness 守护进程")?;
+        let process_tree = match ProcessTree::attach(&child) {
+            Ok(tree) => tree,
+            Err(_) => {
+                let _ = child.kill().await;
+                return Err("无法管理 DeepSeek Harness 守护进程树".into());
+            }
+        };
+        let input = child.stdin.take().ok_or("Harness 守护进程没有打开输入流")?;
+        let output = child.stdout.take().ok_or("Harness 守护进程没有打开输出流")?;
+        let (outbox, writes) = mpsc::channel(REQUEST_CAPACITY);
+        let (publish, events) = mpsc::channel(EVENT_CAPACITY);
+        let (stop, mut should_stop) = watch::channel(false);
+        let (terminated, stopped) = watch::channel(None);
+        let pending = Arc::new(Requests::default());
+        let client = HarnessClient {
+            outbox: outbox.clone(),
+            pending: pending.clone(),
+            sequence: Arc::new(AtomicU64::new(1)),
+            stop,
+            stopped: stopped.clone(),
+            shutdown_lock: Arc::new(tokio::sync::Mutex::new(())),
+            native_follows: Arc::new(NativeFollows::default()),
+        };
+        let client_native_follows = client.native_follows.clone();
+        tokio::spawn(async move {
+            let result = tokio::select! {
+                result = read_frames(output, &pending, &publish, outbox, stopped, &client_native_follows) => result,
+                result = write_frames(input, writes) => result,
+                _ = should_stop.changed() => Err("Harness 守护连接已关闭".into()),
+                _ = publish.closed() => Err("Harness 守护事件接收已关闭".into()),
+            };
+            let outcome = match result {
+                Ok(()) => match timeout(SHUTDOWN_TIMEOUT, child.wait()).await {
+                    Ok(Ok(status)) if status.success() => Ok(()),
+                    Ok(Ok(status)) => Err(status.code().map_or_else(
+                        || "Harness 守护进程异常退出".to_owned(),
+                        |code| format!("Harness 守护进程异常退出（{code}）"),
+                    )),
+                    _ => Err("Harness 守护进程异常退出".into()),
+                },
+                Err(error) => Err(error),
+            };
+            drop(process_tree);
+            let reaped = if outcome.is_err() {
+                child.kill().await.is_ok() || child.try_wait().ok().flatten().is_some()
+            } else {
+                true
+            };
+            let failure = outcome
+                .clone()
+                .err()
+                .unwrap_or_else(|| "Harness 守护进程已断开".into());
+            for (_, waiter) in pending.lock().unwrap().drain() {
+                let _ = waiter.send(Err(failure.clone()));
+            }
+            drop(overlay);
+            if reaped {
+                terminated.send_replace(Some(outcome));
+            }
+        });
+        let initialized = match client
+            .request(
+                "initialize",
+                json!({
+                    "cwd": daemon_home,
+                    "provider": PROVIDER,
+                    "model": BOOTSTRAP_MODEL_ID,
+                    "approvalRequests": true,
+                    "capabilities": {"userQuestions": true},
+                }),
+            )
+            .await
+        {
+            Ok(value) => value,
+            Err(error) => {
+                let _ = client.shutdown().await;
+                return Err(error);
+            }
+        };
+        if initialized["serverInfo"]["name"] != "deepseek-harness-sdk-runtime" {
+            let _ = client.shutdown().await;
+            return Err("DeepSeek Harness 守护进程握手身份不匹配".into());
+        }
+        if let Err(error) = client.request("lolicode/runtime/prepare", json!({})).await {
+            let _ = client.shutdown().await;
+            return Err(error);
         }
         Ok((client, events))
     }
@@ -1150,6 +1436,12 @@ async fn read_frames(
         }
     }
     Ok(())
+}
+
+fn node_compile_cache_dir(base: &Path) -> Option<PathBuf> {
+    let dir = base.join("node-compile-cache");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
 }
 
 fn encode(value: &Value) -> Result<Vec<u8>, String> {

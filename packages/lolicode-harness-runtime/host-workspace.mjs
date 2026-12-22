@@ -14,12 +14,25 @@ export function applyWorkspacePreset(ctx, agent, policy) {
   ctx.permissionPresets.set(agent.session, policy === "full" ? "danger-full-access" : "workspace-write");
 }
 
+const agentWorkspaces = new WeakMap();
+
 export function installWorkspacePolicy(ctx, policyFor, isHostTool) {
   requireToolReview(ctx, execution => policyFor(execution.agent) === "review" && !isHostTool(execution.name));
-  ctx.tools.guard(execution => policyFor(execution.agent) !== "plan" || readTools.has(execution.name) ||
-    /^mcp_remote_(read_file|view_image|list_files|search_files|open_preview)$/.test(execution.name) ||
-    isHostTool(execution.name)
-    ? undefined : "Plan mode allows read-only tools");
+  ctx.tools.guard(execution => {
+    const policy = policyFor(execution.agent);
+    if (policy === "plan") {
+      return readTools.has(execution.name) ||
+        /^mcp_remote_(read_file|view_image|list_files|search_files|open_preview)$/.test(execution.name) ||
+        isHostTool(execution.name)
+        ? undefined : "Plan mode allows read-only tools";
+    }
+    if ((execution.name === "cua" || execution.name === "computer-use" ||
+        execution.name === "cua_run_code" || execution.name.startsWith("cua_")) &&
+        policy !== "full" && policy !== "review") {
+      return "Computer use requires full or review permission mode";
+    }
+    return undefined;
+  });
 }
 
 export function requireToolReview(ctx, shouldReview = () => true) {
@@ -41,8 +54,12 @@ export function requireToolReview(ctx, shouldReview = () => true) {
   });
 }
 
-export function configureWorkspace(ctx, agent, options, alreadyConfigured) {
+export function configureWorkspace(ctx, agent, options, alreadyConfiguredOrOpts) {
   const { policy, skills, memory } = options;
+  const replace = typeof alreadyConfiguredOrOpts === "object" && alreadyConfiguredOrOpts !== null && alreadyConfiguredOrOpts.replace === true;
+  const alreadyConfigured = typeof alreadyConfiguredOrOpts === "boolean"
+    ? alreadyConfiguredOrOpts
+    : alreadyConfiguredOrOpts?.alreadyConfigured === true;
   if (!workspacePolicies.includes(policy) ||
       !Array.isArray(skills) || skills.length > 64 ||
       typeof memory !== "string" || memory.length > 5000) {
@@ -50,7 +67,7 @@ export function configureWorkspace(ctx, agent, options, alreadyConfigured) {
   }
   // A policy update can reuse the root. Its memory and skills belong to the
   // original admission and a new configuration requires a fresh host.
-  if (alreadyConfigured && (skills.length || memory.trim())) {
+  if (!replace && alreadyConfigured && (skills.length || memory.trim())) {
     throw new Error("LoliCode workspace already registered");
   }
 
@@ -58,21 +75,53 @@ export function configureWorkspace(ctx, agent, options, alreadyConfigured) {
   // Full access cannot leave that preset behind for a normal desktop turn.
   applyWorkspacePreset(ctx, agent, policy);
 
+  const signature = JSON.stringify({ skills, memory });
+  const existing = agentWorkspaces.get(agent);
+  if (replace && existing?.signature === signature) {
+    return { registered: existing.count };
+  }
+  if (replace && existing) {
+    for (const dispose of existing.disposers) {
+      try { dispose(); } catch { /* already disposed */ }
+    }
+    agentWorkspaces.delete(agent);
+  }
+
+  const disposers = [];
   const registered = new Set();
+  const validSkills = [];
   for (const skill of skills) {
     const name = isSkillName(skill?.name) ? skill.name : skill?.id?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     if (typeof name !== "string" || !isSkillName(name) || registered.has(name) ||
         typeof skill.description !== "string" || typeof skill.content !== "string") continue;
-    ctx.skills.register({ name, source: "bundled", description: skill.description, content: skill.content });
+    validSkills.push({ name, source: "bundled", description: skill.description, content: skill.content });
     registered.add(name);
   }
+  if (validSkills.length > 0) {
+    if (replace) {
+      // Mount skills inside agent.ctx's scope so multi-session daemons isolate them per agent.
+      const fiber = agent.ctx.inject(["skills"], (scoped) => {
+        for (const skill of validSkills) {
+          scoped.skills.register(skill);
+        }
+      });
+      if (typeof fiber?.dispose === "function") disposers.push(() => fiber.dispose());
+    } else {
+      for (const skill of validSkills) {
+        const dispose = ctx.skills.register(skill);
+        if (typeof dispose === "function") disposers.push(dispose);
+      }
+    }
+  }
   if (memory.trim()) {
-    agent.ctx.systemPrompt.section({
+    const dispose = agent.ctx.systemPrompt.section({
       name: "lolicode:memory",
       order: agent.ctx.systemPrompt.getSectionOrder("TEAM_POLICY"),
       text: memory,
       interpolate: false,
     });
+    if (typeof dispose === "function") disposers.push(dispose);
   }
+  agentWorkspaces.set(agent, { signature, count: registered.size, disposers });
   return { registered: registered.size };
 }

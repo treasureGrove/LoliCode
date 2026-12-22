@@ -1,4 +1,6 @@
 //! Desktop host for the upstream Harness session process.
+#[path = "harness_daemon.rs"]
+mod daemon;
 #[path = "harness_prepare.rs"]
 mod prepare;
 #[path = "harness_warm.rs"]
@@ -40,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -60,7 +62,7 @@ const LEGACY_MARKDOWN: &str = "旧引擎迁移会话的完整历史不在原生 
 const NATIVE_LEGACY_HISTORY: &str = "LOLICODE_SESSION_LEGACY_HISTORY";
 
 #[derive(Clone, Default)]
-pub(crate) struct HarnessDesktop(Arc<Mutex<DesktopState>>);
+pub(crate) struct HarnessDesktop(Arc<Mutex<DesktopState>>, daemon::DaemonManager);
 
 #[derive(Default)]
 struct DesktopState {
@@ -241,6 +243,34 @@ impl PermissionSelection {
         }
         Ok(())
     }
+
+    fn check_queue_model(
+        &self,
+        active_model: &str,
+        session: &lolicode_agent::AgentSession,
+    ) -> Result<(), String> {
+        self.check_queue(session)?;
+        if session_model_key(session).as_deref() != Some(active_model) {
+            return Err("模型已更改。请等待当前回复结束，或停止后再用新模型发送。".into());
+        }
+        Ok(())
+    }
+}
+
+fn session_model_key(session: &lolicode_agent::AgentSession) -> Option<String> {
+    session
+        .model
+        .as_ref()
+        .map(|model| format!("{}/{}", model.provider_id, model.model_id))
+}
+
+fn apply_session_config_update(target: &mut lolicode_agent::AgentSession, updated: &lolicode_agent::AgentSession) {
+    target.model = updated.model.clone();
+    target.reasoning_effort = updated.reasoning_effort.clone();
+    target.context_limit = updated.context_limit;
+    target.mode = updated.mode.clone();
+    target.permission_mode = updated.permission_mode.clone();
+    target.updated_at = target.updated_at.max(updated.updated_at);
 }
 
 enum Control {
@@ -409,7 +439,15 @@ async fn verified_sessions_directory(
     missing: &'static str,
 ) -> Result<PathBuf, String> {
     tokio::task::spawn_blocking(move || {
-        existing_markdown_directory(&root.join("home/sessions"))?.ok_or_else(|| missing.to_owned())
+        if let Some(dir) = existing_markdown_directory(&root.join("home/sessions"))? {
+            return Ok(dir);
+        }
+        if let Some(profile) = root.parent().and_then(Path::parent).and_then(Path::parent) {
+            if let Some(dir) = existing_markdown_directory(&daemon::daemon_sessions_dir(profile))? {
+                return Ok(dir);
+            }
+        }
+        Err(missing.to_owned())
     })
     .await
     .map_err(|_| "无法读取 Harness 日志目录")?
@@ -432,13 +470,57 @@ fn native_alias_context_error(error: String) -> String {
 }
 
 impl HarnessDesktop {
+    pub(super) fn warm_daemon(&self, app: &AppHandle) {
+        let daemon = self.1.clone();
+        let app = app.clone();
+        tokio::spawn(async move {
+            let profile = config::get_app_config_dir();
+            let Ok(paths) = HarnessPaths::resolve(&app) else {
+                return;
+            };
+            let plugins = PluginSelection::load(&profile).unwrap_or_else(|error| {
+                log::warn!("{error}");
+                PluginSelection::default()
+            });
+            if let Err(error) = daemon.ensure_ready(&profile, &paths, &plugins).await {
+                log::debug!("Harness 守护进程预热未完成：{error}");
+            }
+        });
+    }
+
+    pub(super) async fn close_idle_session(&self, id: &str) -> Result<(), String> {
+        prepare::retire_preparations(self, Some(id)).await?;
+        let handle = self.0.lock().await.warm.remove(id);
+        if let Some(handle) = handle {
+            handle.retire().await?;
+        }
+        if let Some(sdk_id) = id.strip_prefix("lc:") {
+            self.1.close_session(sdk_id).await?;
+        }
+        Ok(())
+    }
+
+    pub(super) async fn delete_session_state(&self, id: &str) -> Result<(), String> {
+        self.close_idle_session(id).await?;
+        if let Some(sdk_id) = id.strip_prefix("lc:") {
+            let profile = config::get_app_config_dir();
+            daemon::delete_daemon_session_data(&profile, sdk_id)?;
+        }
+        Ok(())
+    }
+
     pub(crate) async fn prepare_session(
         &self,
         app: &AppHandle,
-        carrier: &InprocessAgentState,
+        _carrier: &InprocessAgentState,
         id: &str,
     ) -> Result<(), String> {
-        prepare::prepare(self, app, carrier, id).await
+        let profile = config::get_app_config_dir();
+        if let Err(error) = daemon::migrate_session_home_to_daemon(&profile, id) {
+            log::debug!("迁移 Harness 会话目录未完成：{error}");
+        }
+        self.warm_daemon(app);
+        Ok(())
     }
 
     pub(crate) async fn wait_for_preparation(&self, id: &str) -> Result<(), String> {
@@ -454,18 +536,48 @@ impl HarnessDesktop {
     /// Remove idle SDKs atomically, then wait for their write leases to close
     /// outside the state lock. Active turns remain governed by `flights`.
     pub(super) async fn retire_idle(&self, id: Option<&str>) -> Result<(), String> {
-        prepare::retire_preparations(self, id).await?;
-        let handles = {
-            let mut state = self.0.lock().await;
-            match id {
-                Some(id) => state.warm.remove(id).into_iter().collect(),
-                None => state.warm.drain(),
-            }
-        };
+        if let Some(session_id) = id {
+            return self.close_idle_session(session_id).await;
+        }
+        prepare::retire_preparations(self, None).await?;
+        let handles = self.0.lock().await.warm.drain();
         for handle in handles {
             handle.retire().await?;
         }
+        self.1.retire_daemon().await;
         Ok(())
+    }
+
+    /// Cancel idle preparations and detach idle warm runtimes without blocking
+    /// the caller. Warm entries keep their `RetirementBarrier` in `retiring` so
+    /// any subsequent turn for the same session still waits for clean exit.
+    pub(super) async fn detach_idle_for_retirement(&self, id: Option<&str>) {
+        let handles = {
+            let mut state = self.0.lock().await;
+            match id {
+                Some(id) => {
+                    if let Some(prep) = state.preparing.get(id) {
+                        prep.cancel();
+                    }
+                    state.warm.remove(id).into_iter().collect::<Vec<_>>()
+                }
+                None => {
+                    for prep in state.preparing.values() {
+                        prep.cancel();
+                    }
+                    state.warm.drain()
+                }
+            }
+        };
+        if !handles.is_empty() {
+            tokio::spawn(async move {
+                for handle in handles {
+                    if let Err(error) = handle.retire().await {
+                        log::warn!("{error}");
+                    }
+                }
+            });
+        }
     }
 
     pub(super) async fn busy(&self) -> bool {
@@ -593,7 +705,10 @@ impl HarnessDesktop {
             (None, Some(aliases))
         };
         let warm_reader = if controls.is_none() {
-            self.0.lock().await.warm.reader(&owner)
+            match self.0.lock().await.warm.reader(&owner) {
+                Some(reader) => Some(reader),
+                None => self.1.try_live().await.map(|live| live.client.clone()),
+            }
         } else {
             None
         };
@@ -685,16 +800,46 @@ impl HarnessDesktop {
                 Some(Ok(None)) | None => {}
             }
         }
+        let profile = config::get_app_config_dir();
+        let _ = daemon::migrate_session_home_to_daemon(&profile, &context.owner_id);
         if let Some(reader) = &context.warm_reader {
             let owner = context
                 .owner_id
                 .strip_prefix("lc:")
                 .ok_or("无效的 Harness 会话归属")?;
-            if let Some(markdown) = reader
+            match reader
+                .daemon_read_markdown(owner, context.child.as_deref())
+                .await
+            {
+                Ok(markdown) => return Ok(markdown),
+                Err(error) if error == "完整会话 Markdown 超过 8 MiB，无法复制" => {
+                    return Err(error);
+                }
+                Err(_) => {}
+            }
+            if let Ok(Some(markdown)) = reader
                 .read_session_markdown(owner, context.child.as_deref())
-                .await?
+                .await
             {
                 return Ok(markdown);
+            }
+        }
+        if let Ok(paths) = HarnessPaths::resolve(app) {
+            let plugins = PluginSelection::load(&profile).unwrap_or_default();
+            if let Ok(live) = self.1.ensure_ready(&profile, &paths, &plugins).await {
+                if let Some(owner) = context.owner_id.strip_prefix("lc:") {
+                    match live
+                        .client
+                        .daemon_read_markdown(owner, context.child.as_deref())
+                        .await
+                    {
+                        Ok(markdown) => return Ok(markdown),
+                        Err(error) if error == "完整会话 Markdown 超过 8 MiB，无法复制" => {
+                            return Err(error);
+                        }
+                        Err(_) => {}
+                    }
+                }
             }
         }
         let sessions = verified_sessions_directory(context.owner_root, MARKDOWN_MISSING).await?;
@@ -751,11 +896,29 @@ impl HarnessDesktop {
                 }
             }
         }
+        let profile = config::get_app_config_dir();
+        let _ = daemon::migrate_session_home_to_daemon(&profile, &context.owner_id);
         if let Some(reader) = &context.warm_reader {
             let owner = context
                 .owner_id
                 .strip_prefix("lc:")
                 .ok_or("无效的 Harness 会话归属")?;
+            match reader
+                .daemon_read_native(owner, context.child.as_deref(), root.is_some(), &request)
+                .await
+            {
+                Ok(mut value) => {
+                    if root.is_none() {
+                        value["messageAliases"] =
+                            to_value(self.native_aliases_for_context(context).await?)?;
+                    }
+                    return Ok(value);
+                }
+                Err(error) if matches!(error.as_str(), "原生会话页面超过 8 MiB，请缩小读取范围" | "此子代理不属于当前会话") => {
+                    return Err(error);
+                }
+                Err(_) => {}
+            }
             match reader
                 .read_session_native(owner, context.child.as_deref(), &live_request)
                 .await
@@ -769,6 +932,30 @@ impl HarnessDesktop {
                 }
                 Err(error) if error != NATIVE_READ_FAILED => return Err(error),
                 Ok(None) | Err(_) => {}
+            }
+        }
+        if let Ok(paths) = HarnessPaths::resolve(app) {
+            let plugins = PluginSelection::load(&profile).unwrap_or_default();
+            if let Ok(live) = self.1.ensure_ready(&profile, &paths, &plugins).await {
+                if let Some(owner) = context.owner_id.strip_prefix("lc:") {
+                    match live
+                        .client
+                        .daemon_read_native(owner, context.child.as_deref(), root.is_some(), &request)
+                        .await
+                    {
+                        Ok(mut value) => {
+                            if root.is_none() {
+                                value["messageAliases"] =
+                                    to_value(self.native_aliases_for_context(context).await?)?;
+                            }
+                            return Ok(value);
+                        }
+                        Err(error) if matches!(error.as_str(), "原生会话页面超过 8 MiB，请缩小读取范围" | "此子代理不属于当前会话") => {
+                            return Err(error);
+                        }
+                        Err(_) => {}
+                    }
+                }
             }
         }
         let sessions =
@@ -808,6 +995,20 @@ impl HarnessDesktop {
         let remote = carrier.remote_projects(&app.state::<AppState>()).await;
         if remote.owns(&selected_project) || remote.owns(&project) {
             return Err(NATIVE_IMAGE_UNAVAILABLE.into());
+        }
+        let profile = config::get_app_config_dir();
+        let _ = daemon::migrate_session_home_to_daemon(&profile, &context.owner_id);
+        if let Ok(paths) = HarnessPaths::resolve(app) {
+            let plugins = PluginSelection::load(&profile).unwrap_or_default();
+            if let Ok(live) = self.1.ensure_ready(&profile, &paths, &plugins).await {
+                if let Ok(value) = live
+                    .client
+                    .daemon_read_native_image(&context.sdk_id, &project, event_seq, block_index)
+                    .await
+                {
+                    return Ok(value);
+                }
+            }
         }
         let sessions = verified_sessions_directory(context.owner_root, NATIVE_IMAGE_UNAVAILABLE)
             .await
@@ -1143,32 +1344,37 @@ impl HarnessDesktop {
         }
         if method == "updateSession" {
             if owner == id {
-                let _admission = carrier.lock_harness_admission().await;
-                self.retire_idle(Some(id)).await?;
-                let retiring =
-                    self.0
-                        .lock()
-                        .await
-                        .flights
-                        .get(id)
+                let admission = carrier.lock_harness_admission().await;
+                self.detach_idle_for_retirement(Some(id)).await;
+                let result: AgentSession = carrier.call(method, args.clone(), false).await?;
+                let (active_record, retiring) = {
+                    let state = self.0.lock().await;
+                    let flight = state.flights.get(id);
+                    let active_record = flight.map(|flight| flight.record.clone());
+                    let retiring = flight
                         .filter(|flight| {
                             flight.retained
-                                && (args["permissionMode"].as_str().is_some_and(|mode| {
-                                    mode != flight.permission_selection.permission
-                                }) || args["mode"]
-                                    .as_str()
-                                    .is_some_and(|mode| mode != flight.permission_selection.mode)
-                                    || args["modelId"]
-                                        .as_str()
-                                        .is_some_and(|model| model != flight.model))
+                                && (result.permission_mode != flight.permission_selection.permission
+                                    || result.mode != flight.permission_selection.mode
+                                    || session_model_key(&result).as_deref()
+                                        != Some(flight.model.as_str()))
                         })
-                        .map(|flight| (flight.controls.clone(), flight.stopped.clone()));
-                if let Some((controls, mut stopped)) = retiring {
-                    if controls.send(Control::Shutdown).await.is_ok() {
-                        let _ = stopped.wait_for(|stopped| *stopped).await;
+                        .map(|flight| flight.controls.clone());
+                    (active_record, retiring)
+                };
+                if let Some(record) = active_record {
+                    let mut saved = record.lock().await;
+                    apply_session_config_update(&mut saved.snapshot.session, &result);
+                }
+                if let Some(controls) = retiring {
+                    if controls.try_send(Control::Shutdown).is_err() {
+                        tokio::spawn(async move {
+                            let _ = controls.send(Control::Shutdown).await;
+                        });
                     }
                 }
-                let result: AgentSession = carrier.call(method, args.clone(), false).await?;
+                drop(admission);
+                notify_snapshot_changed(app, id);
                 return to_value(result).map(Some);
             }
             let mode = super::harness_sessions::validate_worker_permission(args)?;
@@ -1390,10 +1596,11 @@ impl HarnessDesktop {
                 (
                     flight.controls.clone(),
                     flight.permission_selection.clone(),
+                    flight.model.clone(),
                     flight.record.clone(),
                 )
             });
-            if let Some((controls, selection, record)) = active {
+            if let Some((controls, selection, active_model, record)) = active {
                 let foreground = unsettled(&record.lock().await.snapshot.status);
                 if !foreground && args["delivery"] == "steer" {
                     return Err("当前任务已经结束，草稿已保留。".into());
@@ -1414,7 +1621,7 @@ impl HarnessDesktop {
                 let session: lolicode_agent::AgentSession = carrier
                     .call("getSessionMetadata", json!({"sessionId": id}), false)
                     .await?;
-                selection.check_queue(&session)?;
+                selection.check_queue_model(&active_model, &session)?;
                 drop(admission);
                 send_control(&controls, |reply| Control::Enqueue {
                     args: args.clone(),
@@ -1784,7 +1991,6 @@ impl HarnessDesktop {
         secretary: Option<SecretaryCommand>,
     ) -> Result<Value, String> {
         let id = native.session.id.clone();
-        prepare::wait_preparation(self, &id).await?;
         if args["sessionId"].as_str() != Some(id.as_str())
             || native.session.archived
             || matches!(
@@ -2021,6 +2227,7 @@ impl HarnessDesktop {
         );
         std::fs::create_dir_all(&root).map_err(|_| "无法创建 Harness 会话目录")?;
         save_record(&file, &record)?;
+        let claimed_preparation = prepare::claim_preparation(&mut desktop, &id);
         let record = Arc::new(Mutex::new(record));
         let (controls, inbox) = mpsc::channel(8);
         let (done, stopped) = tokio::sync::watch::channel(false);
@@ -2028,7 +2235,7 @@ impl HarnessDesktop {
             id.clone(),
             Flight {
                 request_id: request_id.clone(),
-                permission_selection,
+                permission_selection: permission_selection.clone(),
                 plugins: plugins.clone(),
                 model: model.clone(),
                 project: project.clone(),
@@ -2040,6 +2247,7 @@ impl HarnessDesktop {
             },
         );
         drop(desktop);
+        notify_snapshot_changed(app, &id);
 
         let host = self.clone();
         let app = app.clone();
@@ -2065,6 +2273,7 @@ impl HarnessDesktop {
                 paths,
                 plugins,
                 model,
+                admission_permission: permission_selection,
                 accounts,
                 content,
                 auto_title,
@@ -2083,6 +2292,7 @@ impl HarnessDesktop {
                 skills,
                 record: record.clone(),
                 inbox,
+                claimed_preparation,
                 desktop: host.clone(),
             })
             .await;
@@ -2169,6 +2379,7 @@ impl HarnessDesktop {
         if let Err(error) = self.retire_idle(None).await {
             log::warn!("{error}");
         }
+        self.1.shutdown().await;
     }
 }
 
@@ -3641,6 +3852,7 @@ struct Turn<'a> {
     paths: HarnessPaths,
     plugins: Option<PluginSelection>,
     model: String,
+    admission_permission: PermissionSelection,
     accounts: Vec<(String, String)>,
     content: Value,
     auto_title: bool,
@@ -3659,6 +3871,7 @@ struct Turn<'a> {
     skills: Value,
     record: Arc<Mutex<SessionRecord>>,
     inbox: mpsc::Receiver<Control>,
+    claimed_preparation: Option<(prepare::Preparation, oneshot::Receiver<warm::WarmRuntime>)>,
     desktop: HarnessDesktop,
 }
 
@@ -3702,9 +3915,333 @@ fn can_keep_warm(record: &SessionRecord) -> bool {
         && record.worker_queues.is_empty()
 }
 
+async fn run_daemon_turn(mut turn: Turn<'_>) -> Result<ReceiptStatus, String> {
+    let preparing_since = tokio::time::Instant::now();
+    let migration = HarnessMigration::new(&turn.profile)?;
+    let committed = migration
+        .receipt(turn.id)?
+        .filter(|receipt| receipt.state() == MigrationState::Committed);
+    let mut context = None;
+    let receipt = if committed.is_some() {
+        committed
+    } else if migration.find_legacy(turn.id)?.is_some() {
+        let (legacy, receipt) = migration.prepare(turn.id)?;
+        context = Some(legacy_context(&legacy));
+        turn.record
+            .lock()
+            .await
+            .secretary
+            .import_legacy(turn.id, legacy.secretary_tasks());
+        Some(receipt)
+    } else {
+        None
+    };
+    let sdk_id = receipt
+        .as_ref()
+        .map(|receipt| receipt.harness_session_id())
+        .or_else(|| turn.id.strip_prefix("lc:"))
+        .ok_or("无效的 Harness 会话编号")?
+        .to_owned();
+    daemon::migrate_session_home_to_daemon(&turn.profile, turn.id)?;
+    let global_plugins = PluginSelection::load(&turn.profile).unwrap_or_else(|error| {
+        log::warn!("{error}");
+        PluginSelection::default()
+    });
+    let mut early_controls = VecDeque::new();
+    let live = {
+        let daemon = turn.desktop.1.clone();
+        let ensure = daemon.ensure_ready(&turn.profile, &turn.paths, &global_plugins);
+        tokio::pin!(ensure);
+        loop {
+            tokio::select! {
+                biased;
+                control = turn.inbox.recv() => match control {
+                    Some(Control::Stop { expected_request, reply }) => {
+                        let _ = reply.send(Ok(()));
+                        if expected_request.as_deref().is_some_and(|request| request != turn.request_id) {
+                            continue;
+                        }
+                        return Ok(ReceiptStatus::Cancelled);
+                    }
+                    Some(Control::Shutdown) => return Ok(ReceiptStatus::Cancelled),
+                    Some(other) => early_controls.push_back(other),
+                    None => return Ok(ReceiptStatus::Cancelled),
+                },
+                ready = &mut ensure => break ready?,
+            }
+        }
+    };
+    let descriptor = turn
+        .desktop
+        .1
+        .sync_model(&live, &turn.state, &turn.model, &turn.accounts)
+        .await?;
+    log::info!(target: "lolicode::harness_prepare", "stage=daemon_ready elapsed_ms={}", preparing_since.elapsed().as_millis());
+    let prepare_workspace = async {
+        let mut memory = lolicode_agent::native::memory::desktop_context(
+            &turn.profile.join("agent/native"),
+            &super::agent_preferences::path_key(&turn.project.to_string_lossy()),
+        )
+        .await
+        .unwrap_or_default();
+        let confirmed = super::harness_automation::context(&turn.profile, turn.id);
+        if !confirmed.is_empty() {
+            memory.push('\n');
+            memory.push_str(&confirmed);
+        }
+        memory.chars().take(2400).collect::<String>()
+    };
+    let prepare_tools = HarnessMcp::prepare_local(
+        turn.mcp_host.clone(),
+        turn.applications.clone(),
+        &turn.project,
+        turn.policy == "plan",
+        turn.local_interactive
+            .then(|| turn.profile.join("agent/native")),
+    );
+    let (memory, bridge) = tokio::join!(prepare_workspace, prepare_tools);
+    let (host_tools, mcp_tools) = bridge.local_schemas();
+    let (_route_guard, mut events) = live.register_turn(&sdk_id);
+    let outcome = async {
+        let (exists, reasoning_effort, manual_title, is_secretary, worker_queues) = {
+            let mut saved = turn.record.lock().await;
+            saved.secretary.reset_live_projection();
+            let exists = saved.root_created;
+            let reasoning_effort = saved.snapshot.session.reasoning_effort.clone();
+            let manual_title = (!turn.auto_title)
+                .then(|| saved.snapshot.session.title.clone())
+                .filter(|t| !t.trim().is_empty());
+            let is_secretary = saved
+                .snapshot
+                .session
+                .coordination
+                .as_ref()
+                .is_some_and(|entry| entry.role == "secretary");
+            let worker_queues = if is_secretary {
+                saved
+                    .worker_queues
+                    .iter()
+                    .filter_map(|(session, queue)| {
+                        let child = saved.secretary.child_sdk_id(session)?;
+                        let request_ids = queue
+                            .inputs
+                            .iter()
+                            .map(|input| input.message.id.as_str())
+                            .chain(
+                                queue
+                                    .withdrawn
+                                    .iter()
+                                    .filter_map(|args| args["requestId"].as_str()),
+                            )
+                            .map(worker_rpc_id)
+                            .collect::<Vec<_>>();
+                        (!request_ids.is_empty())
+                            .then(|| json!({"childSessionId": child, "requestIds": request_ids}))
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            };
+            (exists, reasoning_effort, manual_title, is_secretary, worker_queues)
+        };
+        let mut open_params = json!({
+            "sessionId": sdk_id,
+            "resume": exists,
+            "cwd": turn.project,
+            "model": descriptor.id,
+            "workspace": {
+                "policy": turn.policy,
+                "skills": turn.skills,
+                "memory": memory,
+                "restoreLegacyDirectory": exists && turn.remote_tools.is_none(),
+            },
+            "mcpTools": mcp_tools,
+            "hostTools": host_tools,
+            "secretary": is_secretary,
+            "workerQueues": worker_queues,
+            "autoTitle": turn.auto_title,
+        });
+        if let Some(effort) = reasoning_effort.filter(|s| !s.trim().is_empty()) {
+            open_params["reasoningEffort"] = json!(effort);
+        }
+        if let Some(title) = manual_title {
+            open_params["manualTitle"] = json!(title);
+        }
+        let opened = live.client.daemon_open_session(open_params).await?;
+        let reused = opened["reused"] == true;
+        if let Some(cwd) = opened["cwd"].as_str() {
+            turn.execution_directory = authorized_directory(&turn.project, Path::new(cwd));
+        }
+        log::info!(target: "lolicode::harness_prepare", "stage=daemon_session_open elapsed_ms={} reused={}", preparing_since.elapsed().as_millis(), reused);
+        if let Some(context) = context.filter(|text| !reused && !text.trim().is_empty()) {
+            live.client
+                .request(
+                    "lolicode/session/inject-legacy-context",
+                    json!({"sessionId": sdk_id, "context": context}),
+                )
+                .await?;
+        }
+        if !exists {
+            let mut saved = turn.record.lock().await;
+            saved.root_created = true;
+            save_record(&turn.root.join("desktop.json"), &saved)?;
+        }
+        if let Some(receipt) = &receipt {
+            migration.commit(receipt)?;
+        }
+        for _ in 0..turn.inbox.len() {
+            let Ok(control) = turn.inbox.try_recv() else {
+                break;
+            };
+            match control {
+                Control::Stop {
+                    expected_request,
+                    reply,
+                } => {
+                    let _ = reply.send(Ok(()));
+                    if expected_request
+                        .as_deref()
+                        .is_some_and(|request| request != turn.request_id)
+                    {
+                        continue;
+                    }
+                    return Ok(ReceiptStatus::Cancelled);
+                }
+                Control::Shutdown => return Ok(ReceiptStatus::Cancelled),
+                Control::Approval { reply, .. } => {
+                    let _ = reply.send(Err("本轮尚未请求审批".into()));
+                }
+                Control::Question { reply, .. } => {
+                    let _ = reply.send(Err("本轮尚未发出提问".into()));
+                }
+                Control::StopWorker { reply, .. } => {
+                    let _ = reply.send(Err("子任务尚未启动".into()));
+                }
+                Control::Enqueue { args, reply }
+                    if !turn.compact && args["delivery"] != "steer" =>
+                {
+                    early_controls.push_back(Control::Enqueue { args, reply });
+                }
+                Control::Enqueue { reply, .. } => {
+                    let _ = reply.send(Err("会话正在启动，请稍后再加入队列".into()));
+                }
+                Control::ModeCommand { reply, .. } => {
+                    let _ = reply.send(Err("会话正在启动，请稍后再运行命令".into()));
+                }
+                Control::ReadMarkdown { child, reply } => {
+                    reply_live_markdown(&live.client, &sdk_id, child, reply);
+                }
+                Control::ReadNative {
+                    child,
+                    request,
+                    reply,
+                } => {
+                    reply_live_native(&live.client, &sdk_id, child, request, reply);
+                }
+                Control::FollowNative {
+                    child,
+                    direct_child,
+                    id,
+                    max_messages,
+                    reply,
+                } => {
+                    reply_live_native_follow(&live.client, &sdk_id, child, direct_child, id, max_messages, reply);
+                }
+                Control::WorkerEnqueue { reply, .. } => {
+                    let _ = reply.send(Err("子任务正在启动，请稍后再加入队列".into()));
+                }
+                Control::QueuedAction { reply, .. } => {
+                    let _ = reply.send(Err("会话正在启动，请稍后再调整队列".into()));
+                }
+                Control::WorkerQueuedAction { reply, .. } => {
+                    let _ = reply.send(Err("子任务正在启动，请稍后再调整队列".into()));
+                }
+                Control::SecretaryAction { reply, .. } if turn.compact => {
+                    let _ = reply.send(Err("请等 /compact 执行完成后再派工".into()));
+                }
+                action @ Control::SecretaryAction { .. } => early_controls.push_back(action),
+            }
+        }
+        if turn.compact {
+            return run_compaction(&mut turn, &live.client, &mut events, &sdk_id).await;
+        }
+        let worker = turn.worker.take();
+        let mut command_id = None;
+        let message_id = if let Some(worker) = &worker {
+            let request = turn
+                .worker_queue_request
+                .as_deref()
+                .unwrap_or(turn.request_id);
+            let message = send_worker_action(&turn, &live.client, &sdk_id, request, worker).await?;
+            if turn.worker_queue_request.is_some() {
+                let mut saved = turn.record.lock().await;
+                let session = format!("lc:{}", worker.child);
+                mark_worker_input_live(&mut saved, &session, request, message.clone());
+                save_record(&turn.root.join("desktop.json"), &saved)?;
+            }
+            message
+        } else if turn.mode_command {
+            let (id, result) = query_mode_command(&live.client, &sdk_id, &turn.content).await?;
+            push_mode_result(&mut turn.record.lock().await.snapshot, &id, &result);
+            command_id = Some(id);
+            String::new()
+        } else {
+            live.client
+                .request(
+                    "session/prompt",
+                    json!({"sessionId": sdk_id, "contentBlocks": turn.content}),
+                )
+                .await?["messageId"]
+                .as_str()
+                .ok_or("Harness 缺少消息回执")?
+                .into()
+        };
+        log::info!(target: "lolicode::harness_prepare", "stage=prompt_accepted elapsed_ms={}", preparing_since.elapsed().as_millis());
+        if worker.is_none() && !turn.mode_command {
+            let mut saved = turn.record.lock().await;
+            remember_native_message_alias(&mut saved, &message_id, turn.request_id);
+            save_record(&turn.root.join("desktop.json"), &saved)?;
+            notify_native_message_aliases_changed(turn.app, turn.id);
+        }
+        observe_turn(
+            &mut turn,
+            &live.client,
+            &mut events,
+            &sdk_id,
+            &message_id,
+            worker.as_ref().map(|worker| worker.child.as_str()),
+            early_controls,
+            command_id.as_deref(),
+            Some(&bridge),
+        )
+        .await
+    }
+    .await;
+    let outcome = outcome?;
+    if outcome == ReceiptStatus::Completed {
+        let _ = live.client.daemon_park_session(&sdk_id).await;
+        publish_web_preview(&turn).await;
+    }
+    live.touch_resident(&sdk_id).await;
+    let active_sdk_ids = {
+        let state = turn.desktop.0.lock().await;
+        state
+            .flights
+            .keys()
+            .filter_map(|id| id.strip_prefix("lc:").map(str::to_owned))
+            .collect::<HashSet<_>>()
+    };
+    live.evict_lru_if_needed(&active_sdk_ids).await;
+    Ok(outcome)
+}
+
 async fn run_turn(
     mut turn: Turn<'_>,
 ) -> Result<(ReceiptStatus, Option<warm::WarmRuntime>), String> {
+    if turn.local_interactive {
+        let status = run_daemon_turn(turn).await?;
+        return Ok((status, None));
+    }
     let preparing_since = tokio::time::Instant::now();
     let migration = HarnessMigration::new(&turn.profile)?;
     let committed = migration
@@ -3799,9 +4336,57 @@ async fn run_turn(
     let mut configuration = warm_session_configuration(&turn.record.lock().await.snapshot.session)?;
     configuration["automaticTitle"] = json!(turn.auto_title);
     let route = gateway.reuse_fingerprint.clone();
-    let candidate = turn.desktop.0.lock().await.warm.take(turn.id);
+    let mut early_controls = VecDeque::new();
     let reuse_allowed =
         turn.local_interactive && !turn.compact && !turn.mode_command && turn.worker.is_none();
+    let claimed = turn.claimed_preparation.take();
+    let mut handoff_runtime = None;
+    if let Some((prep, mut rx)) = claimed {
+        if !reuse_allowed {
+            prep.cancel();
+            drop(rx);
+            let _ = prep.wait().await;
+        } else {
+            loop {
+                tokio::select! {
+                    biased;
+                    control = turn.inbox.recv() => match control {
+                        Some(Control::Stop { expected_request, reply }) => {
+                            let _ = reply.send(Ok(()));
+                            if expected_request.as_deref().is_some_and(|request| request != turn.request_id) {
+                                continue;
+                            }
+                            prep.cancel();
+                            drop(rx);
+                            return Ok((ReceiptStatus::Cancelled, None));
+                        }
+                        Some(Control::Shutdown) => {
+                            prep.cancel();
+                            drop(rx);
+                            return Ok((ReceiptStatus::Cancelled, None));
+                        }
+                        Some(other) => early_controls.push_back(other),
+                        None => {
+                            prep.cancel();
+                            drop(rx);
+                            return Ok((ReceiptStatus::Cancelled, None));
+                        }
+                    },
+                    received = &mut rx => {
+                        if let Ok(runtime) = received {
+                            handoff_runtime = Some(runtime);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let candidate = if handoff_runtime.is_none() {
+        turn.desktop.0.lock().await.warm.take(turn.id)
+    } else {
+        None
+    };
     let candidate = if reuse_allowed {
         candidate
     } else {
@@ -3811,7 +4396,50 @@ async fn run_turn(
         None
     };
     let mut host_reused = false;
-    let (runtime, memory, bridge, reused) = if let Some(candidate) = candidate {
+    let (runtime, memory, bridge, reused) = if let Some(runtime) = handoff_runtime {
+        let (memory, bridge) = tokio::join!(prepare_workspace, prepare_tools);
+        let workspace = json!({"policy":turn.policy,"skills":turn.skills,"memory":memory});
+        let fingerprint = warm_fingerprint(
+            &configuration,
+            &route,
+            &turn.paths.version,
+            &turn.plugins,
+            &workspace,
+            &bridge.reuse_configuration(),
+        )?;
+        let boot_fingerprint =
+            prepare::boot_fingerprint(&configuration, &route, &turn.paths.version, &turn.plugins)?;
+        if runtime.fingerprint == fingerprint || runtime.fingerprint == boot_fingerprint {
+            drop(gateway);
+            host_reused = true;
+            let configured = runtime.configured;
+            (runtime, memory, bridge, configured)
+        } else {
+            runtime.retire().await?;
+            let born_at = tokio::time::Instant::now();
+            let (client, events) = HarnessRuntime::start_live(
+                &turn.paths.node,
+                &turn.paths.package,
+                &turn.project,
+                &home,
+                gateway,
+                &plugin_patches,
+            )
+            .await?;
+            (
+                warm::WarmRuntime {
+                    client,
+                    events,
+                    born_at,
+                    fingerprint,
+                    configured: false,
+                },
+                memory,
+                bridge,
+                false,
+            )
+        }
+    } else if let Some(candidate) = candidate {
         let (memory, bridge) = tokio::join!(prepare_workspace, prepare_tools);
         let workspace = json!({"policy":turn.policy,"skills":turn.skills,"memory":memory});
         let fingerprint = warm_fingerprint(
@@ -3915,6 +4543,7 @@ async fn run_turn(
     )?;
     let mut configured = reused;
     log::info!(target: "lolicode::harness_prepare", "stage=runtime_ready elapsed_ms={} host_reused={} session_ready={}", preparing_since.elapsed().as_millis(), host_reused, reused);
+    let has_legacy_context = context.is_some();
     let outcome = async {
         turn.record.lock().await.secretary.reset_live_projection();
         let exists = turn.record.lock().await.root_created;
@@ -4019,7 +4648,6 @@ async fn run_turn(
         }
         log::info!(target: "lolicode::harness_prepare", "stage=tools_ready elapsed_ms={}", preparing_since.elapsed().as_millis());
         let mcp = Some(bridge);
-        let mut early_controls = VecDeque::new();
         // Check every control already waiting for startup so that a Stop can
         // cancel admission even when an earlier enqueue is waiting for the SDK.
         for _ in 0..turn.inbox.len() {
@@ -4150,13 +4778,20 @@ async fn run_turn(
         .await
     }
     .await;
+    let config_unchanged = {
+        let saved = turn.record.lock().await;
+        session_model_key(&saved.snapshot.session).as_deref() == Some(turn.model.as_str())
+            && saved.snapshot.session.mode == turn.admission_permission.mode
+            && saved.snapshot.session.permission_mode == turn.admission_permission.permission
+    };
     let eligible = outcome == Ok(ReceiptStatus::Completed)
         && configured
+        && config_unchanged
         && !turn.compact
         && !turn.mode_command
         && turn.local_interactive
         && turn.inbox.is_empty()
-        && receipt.is_none()
+        && !has_legacy_context
         && can_keep_warm(&*turn.record.lock().await);
     if eligible {
         // session/wait is not a persistence flush. Park must confirm official
@@ -5765,6 +6400,39 @@ mod permission_tests {
         session.mode = "plan".into();
         assert!(admitted.check_queue(&session).is_err());
     }
+
+    #[test]
+    fn queue_admission_and_config_sync_detect_mid_run_model_switch() {
+        let mut session: lolicode_agent::AgentSession = serde_json::from_value(json!({
+            "id":"lc:fixture", "title":"Fixture", "projectPath":"fixture", "mode":"build",
+            "permissionMode":"full_access",
+            "model":{"providerId":"lolicode","modelId":"ch/model-a"},
+            "createdAt":1, "updatedAt":2
+        }))
+        .unwrap();
+        let admitted = PermissionSelection::from_session(&session);
+        let active_model = session_model_key(&session).unwrap();
+        assert!(admitted.check_queue_model(&active_model, &session).is_ok());
+
+        let updated: lolicode_agent::AgentSession = serde_json::from_value(json!({
+            "id":"lc:fixture", "title":"Fixture", "projectPath":"fixture", "mode":"build",
+            "permissionMode":"full_access",
+            "model":{"providerId":"lolicode","modelId":"ch/model-b"},
+            "reasoningEffort":"high",
+            "contextLimit":64000,
+            "createdAt":1, "updatedAt":5
+        }))
+        .unwrap();
+        apply_session_config_update(&mut session, &updated);
+        assert_eq!(
+            session_model_key(&session).as_deref(),
+            Some("lolicode/ch/model-b")
+        );
+        assert_eq!(session.reasoning_effort.as_deref(), Some("high"));
+        assert_eq!(session.context_limit, Some(64000));
+        assert_eq!(session.updated_at, 5);
+        assert!(admitted.check_queue_model(&active_model, &session).is_err());
+    }
 }
 
 #[cfg(test)]
@@ -6146,5 +6814,33 @@ mod native_watch_tests {
             .unwrap()
             .entries
             .contains_key(&key));
+    }
+
+    #[tokio::test]
+    async fn verified_sessions_directory_resolves_legacy_and_daemon_sessions() {
+        let temp = tempfile::tempdir().unwrap();
+        let profile = temp.path();
+        let id = format!("lc:{}", Uuid::new_v4());
+        let root = private_root(profile, &id).unwrap();
+        let daemon_sessions = daemon::daemon_sessions_dir(profile);
+        std::fs::create_dir_all(&daemon_sessions).unwrap();
+
+        let resolved_daemon = verified_sessions_directory(root.clone(), NATIVE_MISSING)
+            .await
+            .unwrap();
+        assert_eq!(
+            resolved_daemon,
+            canonical_project(&daemon_sessions.to_string_lossy()).unwrap()
+        );
+
+        let legacy_sessions = root.join("home/sessions");
+        std::fs::create_dir_all(&legacy_sessions).unwrap();
+        let resolved_legacy = verified_sessions_directory(root, NATIVE_MISSING)
+            .await
+            .unwrap();
+        assert_eq!(
+            resolved_legacy,
+            canonical_project(&legacy_sessions.to_string_lossy()).unwrap()
+        );
     }
 }

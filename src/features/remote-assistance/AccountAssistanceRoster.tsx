@@ -54,9 +54,20 @@ function AccountControlSetting({
       </p>
     ) : null;
   const accountLogin = usesAccountLoginSetting(setting);
+  const authorizedDeviceIds = setting.authorizedDeviceIds?.length
+    ? setting.authorizedDeviceIds
+    : setting.authorizedDeviceId
+      ? [setting.authorizedDeviceId]
+      : [];
   const unavailable = accountLogin
     ? !setting.accountLoginAvailable
     : !setting.available;
+  const needsAuthorization =
+    !accountLogin &&
+    setting.available &&
+    setting.enabled &&
+    setting.requiresDeviceAuthorization === true &&
+    authorizedDeviceIds.length === 0;
   return (
     <div className="flex items-start justify-between gap-4 rounded-panel border border-border p-3">
       <div className="min-w-0 space-y-1">
@@ -77,11 +88,13 @@ function AccountControlSetting({
             {t(
               accountLogin
                 ? "account.accountLoginUnavailable"
-                : setting.requiresDeviceAuthorization &&
-                    !setting.authorizedDeviceId
-                  ? "account.unattendedAuthorizeFirst"
-                  : "account.unattendedPrivileges",
+                : "account.unattendedPrivileges",
             )}
+          </p>
+        )}
+        {needsAuthorization && (
+          <p id={`${id}-availability`} className="text-caption text-fg-2">
+            {t("account.unattendedAuthorizeFirst")}
           </p>
         )}
         {error && (
@@ -102,7 +115,9 @@ function AccountControlSetting({
       <Switch
         id={id}
         aria-describedby={
-          unavailable ? `${id}-help ${id}-availability` : `${id}-help`
+          unavailable || needsAuthorization
+            ? `${id}-help ${id}-availability`
+            : `${id}-help`
         }
         checked={
           setting.enabled &&
@@ -368,8 +383,13 @@ function SignedInRoster({
               ],
             },
         );
-      } catch {
-        if (generation.current === epoch) setFailure("account.unavailable");
+      } catch (error) {
+        if (generation.current === epoch)
+          setFailure(
+            error === "remoteAssistanceSignInAgain"
+              ? "account.signInAgain"
+              : "account.unavailable",
+          );
       } finally {
         if (generation.current === epoch) setBusy(false);
       }
@@ -414,28 +434,34 @@ function SignedInRoster({
   );
   const selected = devices?.find((device) => device.deviceId === focusedDevice);
   const actionsDisabled = busy || locked;
-  const authorizedDeviceId = setting?.authorizedDeviceId;
+  const authorizedDeviceIds = setting?.authorizedDeviceIds?.length
+    ? setting.authorizedDeviceIds
+    : setting?.authorizedDeviceId
+      ? [setting.authorizedDeviceId]
+      : [];
 
-  const revokeDevice = () =>
+  const revokeDevice = (deviceId?: string) =>
     void changeSetting(
-      assistanceAccountApi.revokeElevatedDevice,
+      () => assistanceAccountApi.revokeElevatedDevice(deviceId),
       "account.deviceAuthorizationError",
     );
 
   function deviceAuthorization(device: AssistanceDevice) {
     if (setting?.accountLoginConfigured) return null;
-    if (device.deviceId === authorizedDeviceId) {
+    if (authorizedDeviceIds.includes(device.deviceId)) {
       return (
-        <Button variant="neutral" disabled={settingBusy} onClick={revokeDevice}>
+        <Button
+          variant="neutral"
+          disabled={settingBusy}
+          onClick={() => revokeDevice(device.deviceId)}
+        >
           {t("account.revokeDeviceAuthorization")}
         </Button>
       );
     }
     if (
-      device.kind !== "phone" ||
       !setting?.requiresDeviceAuthorization ||
       !setting.enabled ||
-      authorizedDeviceId ||
       !device.online ||
       locked ||
       hostActive
@@ -555,22 +581,26 @@ function SignedInRoster({
         />
       )}
       {!setting?.accountLoginConfigured &&
-        authorizedDeviceId &&
         devices &&
-        !devices.some(({ deviceId }) => deviceId === authorizedDeviceId) && (
-          <div className="flex items-center justify-between gap-3 rounded-panel border border-border p-3">
-            <p className="text-caption text-fg-2">
-              {t("account.authorizedDeviceMissing")}
-            </p>
-            <Button
-              variant="neutral"
-              disabled={settingBusy}
-              onClick={revokeDevice}
+        authorizedDeviceIds
+          .filter((id) => !devices.some(({ deviceId }) => deviceId === id))
+          .map((missingId) => (
+            <div
+              key={missingId}
+              className="flex items-center justify-between gap-3 rounded-panel border border-border p-3"
             >
-              {t("account.revokeDeviceAuthorization")}
-            </Button>
-          </div>
-        )}
+              <p className="text-caption text-fg-2">
+                {t("account.authorizedDeviceMissing")}
+              </p>
+              <Button
+                variant="neutral"
+                disabled={settingBusy}
+                onClick={() => revokeDevice(missingId)}
+              >
+                {t("account.revokeDeviceAuthorization")}
+              </Button>
+            </div>
+          ))}
       {!failure && !directory && (
         <p role="status" className="text-caption text-fg-2">
           {t("account.loadingDevices")}
@@ -633,7 +663,7 @@ function SignedInRoster({
               />
               {t(selected.online ? "account.available" : "account.unreachable")}
               {selected.kind === "phone" && <> · {t("account.controller")}</>}
-              {selected.deviceId === authorizedDeviceId && (
+              {authorizedDeviceIds.includes(selected.deviceId) && (
                 <> · {t("account.deviceAuthorized")}</>
               )}
             </p>
@@ -695,7 +725,7 @@ function SignedInRoster({
                                 : "account.unreachable",
                             )}
                             {controller && <> · {t("account.controller")}</>}
-                            {device.deviceId === authorizedDeviceId && (
+                            {authorizedDeviceIds.includes(device.deviceId) && (
                               <> · {t("account.deviceAuthorized")}</>
                             )}
                           </p>

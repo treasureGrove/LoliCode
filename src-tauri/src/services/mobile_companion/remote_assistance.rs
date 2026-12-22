@@ -255,6 +255,8 @@ pub(crate) struct RemoteAssistanceUnattendedSetting {
     account_login_configured: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     authorized_device_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    authorized_device_ids: Vec<String>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -519,13 +521,12 @@ impl RemoteRuntime {
     fn elevated_binding_matches(
         &self,
         binding: Option<&RequestBinding>,
-        trusted: Option<ElevatedBinding>,
+        trusted: &[ElevatedBinding],
     ) -> bool {
         self.scope
             .as_ref()
             .zip(binding)
-            .zip(trusted)
-            .is_some_and(|((scope, binding), trusted)| trusted.matches(scope, binding))
+            .is_some_and(|(scope, binding)| trusted.iter().any(|entry| entry.matches(scope, binding)))
     }
 
     fn reserve_unattended(
@@ -945,10 +946,15 @@ impl MobileCompanionState {
         }
         let remote = &self.0.account.remote;
         let _enrolling = remote.elevated_enrollment.try_lock().map_err(|_| RELOAD)?;
-        if crate::remote_assistance_trust::load_elevated_peer()?.is_some() {
+        let (scope, device) = remote.runtime.lock().await.elevated_candidate(device_id)?;
+        let existing = crate::remote_assistance_trust::load_elevated_peers()?;
+        if existing.len() >= crate::remote_assistance_trust::MAX_ELEVATED_PEERS
+            || existing
+                .iter()
+                .any(|peer| peer.account_id == scope.account_id && peer.device_id == device_id)
+        {
             return Err(DEVICE_AUTHORIZATION_EXISTS.into());
         }
-        let (scope, device) = remote.runtime.lock().await.elevated_candidate(device_id)?;
         if !confirm(device.device_name, device.fingerprint.clone()).await {
             return Err(DEVICE_AUTHORIZATION_DECLINED.into());
         }
@@ -959,6 +965,14 @@ impl MobileCompanionState {
             || !can_confirm_elevated_device()
         {
             return Err(RELOAD.into());
+        }
+        let existing = crate::remote_assistance_trust::load_elevated_peers()?;
+        if existing.len() >= crate::remote_assistance_trust::MAX_ELEVATED_PEERS
+            || existing
+                .iter()
+                .any(|peer| peer.account_id == scope.account_id && peer.device_id == device_id)
+        {
+            return Err(DEVICE_AUTHORIZATION_EXISTS.into());
         }
         crate::remote_assistance_trust::save_elevated_peer(
             &crate::remote_assistance_trust::ElevatedPeer {
@@ -977,7 +991,13 @@ impl MobileCompanionState {
     pub(crate) async fn remote_assistance_revoke_elevated_device(
         &self,
         app: &AppHandle,
+        device_id: Option<&str>,
     ) -> Result<RemoteAssistanceUnattendedSetting, String> {
+        if let Some(id) = device_id {
+            if !keys::uuid(id) {
+                return Err(INVALID.into());
+            }
+        }
         if unattended_host() != UnattendedHost::Elevated {
             return Err(DEVICE_AUTHORIZATION_REQUIRED.into());
         }
@@ -990,7 +1010,8 @@ impl MobileCompanionState {
                 .map(|request| request.request_id)
                 .zip(runtime.scope.clone());
             revoke_unattended_session();
-            let result = crate::remote_assistance_trust::revoke_elevated_peer();
+            let account_id = runtime.scope.as_ref().map(|scope| scope.account_id.as_str());
+            let result = crate::remote_assistance_trust::revoke_elevated_peer(account_id, device_id);
             if result.is_err() {
                 runtime.set_unattended(false);
             }
@@ -1026,7 +1047,7 @@ impl MobileCompanionState {
             return false;
         };
         let host = unattended_host();
-        let (mode, legacy_peer, _) = account_login_policy(
+        let (mode, legacy_peers, _) = account_login_policy(
             &scope.account_id,
             host,
             runtime.unattended_preference_explicitly_enabled,
@@ -1039,7 +1060,7 @@ impl MobileCompanionState {
         }
         let legacy_permitted = (mode == AccountLoginMode::Legacy
             && host == UnattendedHost::Standard)
-            || runtime.elevated_binding_matches(Some(binding), legacy_peer);
+            || runtime.elevated_binding_matches(Some(binding), &legacy_peers);
         mode.permits(&binding.login_grant, legacy_permitted)
     }
 
@@ -1309,14 +1330,45 @@ impl MobileCompanionState {
         }
         let scope = self.remote_assistance_scope().await?;
         let _gate = self.0.account.gate.lock().await;
+        let host_fingerprint = {
+            let runtime = self.0.account.remote.runtime.lock().await;
+            if runtime.scope.as_ref() != Some(&scope) || !runtime.is_visible() {
+                return Err(OFFLINE.into());
+            }
+            runtime
+                .directory
+                .as_ref()
+                .and_then(|directory| {
+                    directory
+                        .devices
+                        .iter()
+                        .find(|device| {
+                            device.device_id == host_device_id && device.kind == "desktop"
+                        })
+                        .map(|device| device.fingerprint.clone())
+                })
+        };
+        let login_grant = if let Some(host_fingerprint) = host_fingerprint {
+            let (epoch, _) = self.account_lifetime();
+            let (identity, _) = self.assistance_identity_ticket(app, &scope, epoch).await?;
+            app.state::<LolicodeAccountState>()
+                .authorize_remote_device_connection(
+                    &scope.account_id,
+                    host_device_id,
+                    &host_fingerprint,
+                    &identity.device_id,
+                    &identity.fingerprint,
+                )
+                .await?
+        } else {
+            None
+        };
+        let action = match login_grant {
+            Some(grant) => json!({ "hostDeviceId": host_device_id, "loginGrant": grant }),
+            None => json!({ "hostDeviceId": host_device_id }),
+        };
         let request = self
-            .post_assistance_request_action(
-                app,
-                REQUESTS,
-                json!({"hostDeviceId": host_device_id}),
-                Role::Viewer,
-                &scope,
-            )
+            .post_assistance_request_action(app, REQUESTS, action, Role::Viewer, &scope)
             .await?;
         if request.host.device_id != host_device_id || request.status != RequestStatus::Pending {
             return Err(INVALID.into());
@@ -1688,21 +1740,22 @@ fn unattended_available() -> bool {
     unattended_host() != UnattendedHost::Unsupported
 }
 
-fn read_elevated_binding() -> Option<ElevatedBinding> {
+fn read_elevated_bindings() -> Vec<ElevatedBinding> {
     #[cfg(windows)]
     {
-        let peer = crate::remote_assistance_trust::load_elevated_peer()
-            .ok()
-            .flatten()?;
-        Some(ElevatedBinding {
-            account_id: peer.account_id,
-            device_id: peer.device_id,
-            fingerprint: peer.fingerprint,
-            enabled: peer.enabled,
-        })
+        crate::remote_assistance_trust::load_elevated_peers()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|peer| ElevatedBinding {
+                account_id: peer.account_id,
+                device_id: peer.device_id,
+                fingerprint: peer.fingerprint,
+                enabled: peer.enabled,
+            })
+            .collect()
     }
     #[cfg(not(windows))]
-    None
+    Vec::new()
 }
 
 fn standard_account_login_path(account_id: &str) -> std::path::PathBuf {
@@ -1741,22 +1794,24 @@ fn account_login_policy(
     account_id: &str,
     host: UnattendedHost,
     unattended_preference_explicitly_enabled: bool,
-) -> (AccountLoginMode, Option<ElevatedBinding>, bool) {
+) -> (AccountLoginMode, Vec<ElevatedBinding>, bool) {
     let preference = account_login_preference(account_id, host);
     let configured = !matches!(preference, Ok(None));
-    let legacy_peer = if !configured && host == UnattendedHost::Elevated {
-        read_elevated_binding().filter(|binding| binding.account_id == account_id)
+    let legacy_peers = if !configured && host == UnattendedHost::Elevated {
+        read_elevated_bindings()
+            .into_iter()
+            .filter(|binding| binding.account_id == account_id)
+            .collect()
     } else {
-        None
+        Vec::new()
     };
     let mode = effective_account_login_mode(
         preference,
         host,
         remote_login_grant::issuer_available(),
-        unattended_preference_explicitly_enabled
-            && legacy_peer.as_ref().is_some_and(|peer| peer.enabled),
+        unattended_preference_explicitly_enabled && legacy_peers.iter().any(|peer| peer.enabled),
     );
-    (mode, legacy_peer, configured)
+    (mode, legacy_peers, configured)
 }
 
 fn effective_account_login_mode(
@@ -1799,7 +1854,7 @@ fn unattended_setting(runtime: &RemoteRuntime) -> RemoteAssistanceUnattendedSett
     let host = unattended_host();
     let account_login_available =
         host != UnattendedHost::Unsupported && remote_login_grant::issuer_available();
-    let (mode, legacy_peer, account_login_configured) = runtime
+    let (mode, legacy_peers, account_login_configured) = runtime
         .scope
         .as_ref()
         .map(|scope| {
@@ -1812,24 +1867,31 @@ fn unattended_setting(runtime: &RemoteRuntime) -> RemoteAssistanceUnattendedSett
         .unwrap_or_else(|| {
             (
                 effective_account_login_mode(Ok(None), host, account_login_available, false),
-                None,
+                Vec::new(),
                 false,
             )
         });
     let requires_device_authorization =
         host == UnattendedHost::Elevated && mode == AccountLoginMode::Legacy;
+    let authorized_device_ids: Vec<String> = if requires_device_authorization {
+        legacy_peers
+            .iter()
+            .map(|binding| binding.device_id.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
     RemoteAssistanceUnattendedSetting {
         enabled: read_unattended_preference(&get_device_config_dir().join(UNATTENDED_PREFERENCE))
             && (mode == AccountLoginMode::Legacy || mode.allows_account_login())
-            && legacy_peer.as_ref().is_none_or(|binding| binding.enabled),
+            && (legacy_peers.is_empty() || legacy_peers.iter().any(|binding| binding.enabled)),
         available: host != UnattendedHost::Unsupported,
         requires_device_authorization,
         account_login_enabled: mode.allows_account_login(),
         account_login_available,
         account_login_configured,
-        authorized_device_id: legacy_peer
-            .filter(|_| requires_device_authorization)
-            .map(|binding| binding.device_id),
+        authorized_device_id: authorized_device_ids.first().cloned(),
+        authorized_device_ids,
     }
 }
 
@@ -2595,8 +2657,19 @@ mod tests {
             .record_unattended_approval(&grant, &grant.request_id)
             .unwrap());
         assert!(runtime.allows_unattended(&grant.request_id));
-        assert!(runtime.elevated_binding_matches(Some(&grant.binding), Some(trusted.clone())));
-        assert!(!runtime.elevated_binding_matches(Some(&grant.binding), None));
+        let (other_viewer, _) = Identity::generate().unwrap();
+        let other_trusted = ElevatedBinding {
+            account_id: scope.account_id.clone(),
+            device_id: other_viewer.device_id,
+            fingerprint: other_viewer.fingerprint,
+            enabled: true,
+        };
+        assert!(runtime.elevated_binding_matches(
+            Some(&grant.binding),
+            &[other_trusted.clone(), trusted.clone()],
+        ));
+        assert!(!runtime.elevated_binding_matches(Some(&grant.binding), &[other_trusted]));
+        assert!(!runtime.elevated_binding_matches(Some(&grant.binding), &[]));
 
         for other in [
             ElevatedBinding {
@@ -2616,7 +2689,7 @@ mod tests {
                 ..trusted.clone()
             },
         ] {
-            assert!(!runtime.elevated_binding_matches(Some(&grant.binding), Some(other)));
+            assert!(!runtime.elevated_binding_matches(Some(&grant.binding), &[other]));
         }
         assert_eq!(
             runtime.revoke_unattended().unwrap().request_id,
@@ -2625,7 +2698,7 @@ mod tests {
         assert!(!runtime.check_unattended(&scope, generation));
         assert!(!runtime.allows_unattended(&grant.request_id));
         runtime.change_account(Some("77".into()), true);
-        assert!(!runtime.elevated_binding_matches(Some(&grant.binding), Some(trusted)));
+        assert!(!runtime.elevated_binding_matches(Some(&grant.binding), &[trusted]));
     }
 
     #[test]

@@ -1749,8 +1749,12 @@ export function AgentPage({
       const confirmed = overridesRef.current[id];
       const matchesConfirmed =
         !confirmed ||
-        next.session.updatedAt > confirmed.updatedAt ||
         (overrideFields.current[id] || []).every((field) => {
+          if (field === "title")
+            return (
+              next.session.updatedAt > confirmed.updatedAt ||
+              confirmed.title === next.session.title
+            );
           if (field === "model")
             return (
               confirmed.model?.providerId === next.session.model?.providerId &&
@@ -2153,16 +2157,14 @@ export function AgentPage({
     : "";
   useEffect(() => {
     if (!isActive || !usesNativeTranscript || !sessionId) return;
-    // Let the first history read finish before starting a second SDK process.
-    if (!nativeSession.ready && !nativeSession.error) return;
     if (
       snapshot?.session.id === sessionId &&
       snapshot.status !== "idle" &&
       snapshot.status !== "error"
     )
       return;
-    // Only initialize a private official SDK host. No Agent or model turn is
-    // created here; normal sending still owns admission and request identity.
+    // Ensure the shared persistent Harness daemon is warm without waiting for
+    // history reads. Sending still owns admission and request identity.
     void agentApi.prepareSession(sessionId).catch(() => {});
   }, [
     isActive,
@@ -2170,8 +2172,6 @@ export function AgentPage({
     sessionId,
     preparationKey,
     snapshot?.status,
-    nativeSession.ready,
-    nativeSession.error,
     desktopActivityRevision,
   ]);
   nativeSessionRef.current = nativeSession;
@@ -4345,9 +4345,26 @@ export function AgentPage({
     }
   };
   const refreshCatalog = async (propagateFailure = false) => {
-    if (mutation.current || working || sessionOps.operations.size) {
+    if (mutation.current || sessionOps.operations.size) {
       if (propagateFailure)
         throw new Error("请等待当前任务或操作结束后重新载入。");
+      return;
+    }
+    if (working) {
+      if (propagateFailure)
+        throw new Error("请等待当前任务或操作结束后重新载入。");
+      mutation.current = true;
+      setBusy("catalog");
+      setError(null);
+      try {
+        const next = await agentApi.getCatalog();
+        if (mounted.current) bindCatalog(next);
+      } catch (cause) {
+        if (mounted.current) setError(agentErrorMessage(cause));
+      } finally {
+        mutation.current = false;
+        if (mounted.current) setBusy(null);
+      }
       return;
     }
     if (!workspace && propagateFailure)
@@ -4396,7 +4413,6 @@ export function AgentPage({
     if (
       initializing ||
       !workspace ||
-      working ||
       sessionOps.operations.size > 0 ||
       busy ||
       catalogUpdate <= catalog.revision
@@ -4775,7 +4791,7 @@ export function AgentPage({
     baseSendDisabled ||
     (!readCurrentDraft(key).trim() && !hasComposerAttachments);
   const submittingHere = sendingHere || steeringHere || enqueuingHere;
-  const catalogRefreshDisabled = Boolean(busy) || working || sessionOps.operations.size > 0;
+  const catalogRefreshDisabled = Boolean(busy) || sessionOps.operations.size > 0;
   const waitLabel = stoppingHere
     ? "正在确认停止，草稿会保留"
     : snapshotLoading
@@ -6553,12 +6569,8 @@ export function AgentPage({
                         excludedSources={catalog.excludedSources}
                         notice={
                           catalogUpdate > catalog.revision
-                            ? working
-                              ? "渠道已更新，任务结束后将自动刷新模型目录。"
-                              : "渠道已更新，可刷新模型目录。"
-                            : working
-                              ? "任务结束后可刷新模型目录。"
-                              : undefined
+                            ? "渠道已更新，可刷新模型目录。"
+                            : undefined
                         }
                         unavailableLabel={
                           selectedSession?.model

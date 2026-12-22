@@ -112,6 +112,8 @@ export const remoteAssistanceEn = {
     loading: "Loading your LoliCode account…",
     signIn:
       "Sign in to the same LoliCode account on your devices to see them here.",
+    signInAgain:
+      "Sign out and back in to LoliCode on this computer to renew remote desktop authorization.",
     loadingDevices: "Loading your devices…",
     localDevice: "This computer · {{name}}",
     unavailable:
@@ -128,12 +130,12 @@ export const remoteAssistanceEn = {
     unattendedPrivileges:
       "Direct control is unavailable in this session. Open LoliCode with standard Windows privileges.",
     unattendedAuthorizedHelp:
-      "One authorized mobile device on this account can control this Windows desktop and exchange clipboard text and images, hear system audio and request file transfers. Ctrl+Shift+F11 ends the connection.",
+      "Authorize computers or mobile devices on this account below to control this Windows desktop and exchange clipboard text and images, hear system audio and request file transfers. Ctrl+Shift+F11 ends the connection.",
     unattendedAuthorizeFirst:
-      "Authorize an online mobile device below to receive direct connections.",
+      "Authorize an online device below to receive direct connections.",
     enableAccountLogin: "Set up direct control with account sign-in",
     accountLoginHelp:
-      "Phones and tablets signed into this LoliCode account can connect directly and exchange clipboard text and images, hear system audio and request file transfers. Press Ctrl+Shift+F11 to end a connection.",
+      "Computers, phones and tablets signed into this LoliCode account can connect directly and exchange clipboard text and images, hear system audio and request file transfers. Press Ctrl+Shift+F11 to end a connection.",
     accountLoginUnavailable:
       "This Windows session cannot verify device sign-in.",
     authorizeDevice: "Authorize this device",
@@ -326,6 +328,7 @@ export const remoteAssistanceZh: typeof remoteAssistanceEn = {
     manual: "邀请码",
     loading: "正在读取 LoliCode 账号…",
     signIn: "请从头像菜单登录 LoliCode，并在其他设备登录同一个账号。",
+    signInAgain: "请退出后重新登录 LoliCode，以更新本机的远程桌面授权。",
     loadingDevices: "正在读取账号设备…",
     localDevice: "本机 · {{name}}",
     unavailable: "账号远程协助暂不可用，请检查网络和服务配置。",
@@ -340,11 +343,11 @@ export const remoteAssistanceZh: typeof remoteAssistanceEn = {
     unattendedPrivileges:
       "当前不能接收同账号直控。请以普通 Windows 权限启动 LoliCode。",
     unattendedAuthorizedHelp:
-      "可以在本机授权一台同账号移动设备，让它直接控制当前 Windows 桌面并读写剪贴板文字和图片、收听系统声音及请求传输文件。按 Ctrl+Shift+F11 可结束远控。",
-    unattendedAuthorizeFirst: "请先在下方授权一台在线的移动设备。",
+      "可以在本机授权同账号的电脑或移动设备，让它直接控制当前 Windows 桌面并读写剪贴板文字和图片、收听系统声音及请求传输文件。按 Ctrl+Shift+F11 可结束远控。",
+    unattendedAuthorizeFirst: "请先在下方授权一台在线设备。",
     enableAccountLogin: "启用账号登录直控",
     accountLoginHelp:
-      "手机和平板登录同一个 LoliCode 账号后即可连接并读写剪贴板文字和图片、收听系统声音及请求传输文件。按 Ctrl+Shift+F11 可结束远控。",
+      "电脑、手机和平板登录同一个 LoliCode 账号后即可连接并读写剪贴板文字和图片、收听系统声音及请求传输文件。按 Ctrl+Shift+F11 可结束远控。",
     accountLoginUnavailable: "当前 Windows 会话无法验证设备登录授权。",
     authorizeDevice: "授权此设备",
     deviceAuthorized: "已授权直接控制",
@@ -526,6 +529,7 @@ export const remoteAssistanceZhTw: typeof remoteAssistanceEn = {
     manual: "邀請碼",
     loading: "正在讀取 LoliCode 帳號…",
     signIn: "請從頭像選單登入 LoliCode，並在其他裝置登入同一個帳號。",
+    signInAgain: "請登出後重新登入 LoliCode，以更新本機的遠端桌面授權。",
     loadingDevices: "正在讀取帳號裝置…",
     localDevice: "本機 · {{name}}",
     unavailable: "帳號遠端協助暫時無法使用，請檢查網路與服務設定。",
@@ -540,11 +544,11 @@ export const remoteAssistanceZhTw: typeof remoteAssistanceEn = {
     unattendedPrivileges:
       "目前無法接受同帳號直接控制。請以一般 Windows 權限啟動 LoliCode。",
     unattendedAuthorizedHelp:
-      "可以在這台電腦授權一台同帳號行動裝置，讓它直接控制目前的 Windows 桌面並讀寫剪貼簿文字和圖片、收聽系統聲音及要求傳輸檔案。按 Ctrl+Shift+F11 可結束遠端控制。",
-    unattendedAuthorizeFirst: "請先在下方授權一台已連線的行動裝置。",
+      "可以在這台電腦授權同帳號的電腦或行動裝置，讓它直接控制目前的 Windows 桌面並讀寫剪貼簿文字和圖片、收聽系統聲音及要求傳輸檔案。按 Ctrl+Shift+F11 可結束遠端控制。",
+    unattendedAuthorizeFirst: "請先在下方授權一台已連線的裝置。",
     enableAccountLogin: "啟用帳號登入直接控制",
     accountLoginHelp:
-      "手機和平板登入同一個 LoliCode 帳號後即可連線並讀寫剪貼簿文字和圖片、收聽系統聲音及要求傳輸檔案。按 Ctrl+Shift+F11 可結束遠端控制。",
+      "電腦、手機和平板登入同一個 LoliCode 帳號後即可連線並讀寫剪貼簿文字和圖片、收聽系統聲音及要求傳輸檔案。按 Ctrl+Shift+F11 可結束遠端控制。",
     accountLoginUnavailable: "目前的 Windows 工作階段無法驗證裝置登入授權。",
     authorizeDevice: "授權此裝置",
     deviceAuthorized: "已授權直接控制",
@@ -734,6 +738,8 @@ export const remoteAssistanceJa: typeof remoteAssistanceEn = {
     loading: "LoliCode アカウントを読み込み中…",
     signIn:
       "他のデバイスでも同じ LoliCode アカウントにサインインすると、ここに表示されます。",
+    signInAgain:
+      "リモートデスクトップの認証を更新するため、LoliCode から一度サインアウトして再度サインインしてください。",
     loadingDevices: "デバイスを読み込み中…",
     localDevice: "この PC · {{name}}",
     unavailable:
@@ -749,12 +755,12 @@ export const remoteAssistanceJa: typeof remoteAssistanceEn = {
     unattendedPrivileges:
       "このセッションでは直接操作を利用できません。標準の Windows 権限で LoliCode を起動してください。",
     unattendedAuthorizedHelp:
-      "同じアカウントで許可したモバイル端末 1 台から、Windows デスクトップの直接操作とクリップボードのテキストと画像の読み書き、システム音声の受信、ファイル転送のリクエストができます。Ctrl+Shift+F11 で接続を終了できます。",
+      "同じアカウントの PC やモバイル端末を許可すると、Windows デスクトップの直接操作とクリップボードのテキストと画像の読み書き、システム音声の受信、ファイル転送のリクエストができます。Ctrl+Shift+F11 で接続を終了できます。",
     unattendedAuthorizeFirst:
-      "下の一覧からオンラインのモバイル端末を許可してください。",
+      "下の一覧からオンラインの端末を許可してください。",
     enableAccountLogin: "アカウントへのログインで直接操作を有効にする",
     accountLoginHelp:
-      "同じ LoliCode アカウントにログインしたスマートフォンやタブレットから直接接続し、クリップボードのテキストと画像を読み書きし、システム音声を受信してファイル転送をリクエストできます。Ctrl+Shift+F11 で接続を終了できます。",
+      "同じ LoliCode アカウントにログインした PC、スマートフォン、タブレットから直接接続し、クリップボードのテキストと画像を読み書きし、システム音声を受信してファイル転送をリクエストできます。Ctrl+Shift+F11 で接続を終了できます。",
     accountLoginUnavailable:
       "この Windows セッションでは端末のログインを確認できません。",
     authorizeDevice: "この端末を許可",

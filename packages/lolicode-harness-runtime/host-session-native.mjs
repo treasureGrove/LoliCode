@@ -283,6 +283,47 @@ async function copyImageForValidation(source, target, bytes, signal) {
   await writeFile(target, contents.subarray(0, bytes), { flag: "wx", mode: 0o600, signal });
 }
 
+export async function readNativeImage(ctx, sessionId, request, project) {
+  const sequence = Number(request?.eventSeq);
+  if (!request || typeof request.eventSeq !== "string" || !/^(0|[1-9][0-9]{0,15})$/u.test(request.eventSeq) ||
+      !Number.isSafeInteger(sequence) || !Number.isSafeInteger(request.blockIndex) || request.blockIndex < 0 ||
+      !validId.test(sessionId ?? "") || typeof project !== "string" || !path.isAbsolute(project)) {
+    throw new Error(nativeImageUnavailable);
+  }
+  const host = ctx[Context.root];
+  const signal = AbortSignal.timeout(10_000);
+  const live = host.sessions?.get(sessionId);
+  let header;
+  let event;
+  if (live) {
+    header = live.header;
+    event = live.snapshotEvents().find((entry) => entry.seq === sequence);
+  } else {
+    await using journal = await host.sessionPersistence.open(sessionId, "read", { signal });
+    header = journal.header;
+    const result = await journal.read(sequence, 1, { signal });
+    event = result.events[0];
+  }
+  if (!header || header.id !== sessionId || header.origin === "subagent" || header.parentSession !== undefined ||
+      typeof header.cwd !== "string" || !path.isAbsolute(header.cwd) || !samePath(header.cwd, project)) {
+    throw new Error(nativeImageUnavailable);
+  }
+  const block = Array.isArray(event?.data?.content) ? event.data.content[request.blockIndex] : undefined;
+  if (event?.seq !== sequence || event.type !== "user/message" || event.data.role !== "user" || block?.type !== "image") {
+    throw new Error(nativeImageUnavailable);
+  }
+  const ref = block.attachment;
+  const digest = typeof ref?.attachmentId === "string" && /^sha256:([a-f0-9]{64})$/u.exec(ref.attachmentId)?.[1];
+  if (!digest || !["image/png", "image/jpeg", "image/webp"].includes(ref.mediaType) ||
+      !Number.isSafeInteger(ref.bytes) || ref.bytes <= 0 || ref.bytes > maximumImageBytes ||
+      ![ref.width, ref.height].every(side => Number.isSafeInteger(side) && side > 0 && side <= maximumImageDimension) ||
+      ref.width * ref.height > maximumImagePixels) {
+    throw new Error(nativeImageUnavailable);
+  }
+  const image = await host.attachments.readImage(ref, signal);
+  return { mediaType: image.ref.mediaType, data: Buffer.from(image.data).toString("base64") };
+}
+
 async function readColdNativeImage(sessions, sessionId, request, scratchHome, project) {
   const sequence = Number(request?.eventSeq);
   if (!request || Object.keys(request).length !== 2 ||

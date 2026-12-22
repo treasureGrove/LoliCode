@@ -186,6 +186,13 @@ impl HarnessMcp {
         Ok(true)
     }
 
+    pub(super) fn local_schemas(&self) -> (Vec<Value>, Vec<Value>) {
+        match &self.host {
+            ToolHost::Local(local) => (local.application_schemas.clone(), local.mcp_schemas.clone()),
+            ToolHost::Remote(_) => (Vec::new(), Vec::new()),
+        }
+    }
+
     pub(super) async fn inspect(&self, request: &Value) -> Result<McpCall, String> {
         let tool = request["toolName"].as_str().ok_or("工具名称无效")?;
         let arguments = request["arguments"].as_object().ok_or("工具参数无效")?;

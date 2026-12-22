@@ -132,3 +132,80 @@ async fn active_runtime_keeps_gateway_after_one_hour_and_drop_revokes_its_token(
     assert_eq!(revoked.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(requests.lock().unwrap().len(), 2);
 }
+
+#[tokio::test]
+async fn gateway_hub_routes_models_dynamically_and_forwards_session_header() {
+    let requests: Requests = Arc::new(Mutex::new(Vec::new()));
+    let upstream_listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+        .await
+        .unwrap();
+    let upstream_url = reqwest::Url::parse(&format!(
+        "http://{}/chat/completions",
+        upstream_listener.local_addr().unwrap()
+    ))
+    .unwrap();
+    let upstream_router = Router::new()
+        .route("/chat/completions", post(upstream))
+        .with_state(requests.clone());
+    let _upstream = ServerTask(tokio::spawn(async move {
+        axum::serve(upstream_listener, upstream_router)
+            .await
+            .unwrap();
+    }));
+
+    let hub = HarnessGatewayHub::start().await.unwrap();
+    hub.insert_test_route("prov/alpha", "route-alpha", upstream_url.clone(), "bearer-alpha");
+    hub.insert_test_route("prov/beta", "route-beta", upstream_url.clone(), "bearer-beta");
+
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let endpoint = format!("{}/chat/completions", hub.base_url);
+
+    let r1 = client
+        .post(&endpoint)
+        .bearer_auth(&hub.token)
+        .header("x-lolicode-session-id", "lc:sess-one")
+        .json(&json!({"model": "prov/alpha", "stream": true, "messages": []}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r1.status(), StatusCode::OK);
+    assert_eq!(r1.text().await.unwrap(), STREAM);
+
+    let r2 = client
+        .post(&endpoint)
+        .bearer_auth(&hub.token)
+        .header("x-lolicode-session-id", "lc:sess-two")
+        .json(&json!({"model": "prov/beta", "stream": true, "messages": []}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r2.status(), StatusCode::OK);
+    assert_eq!(r2.text().await.unwrap(), STREAM);
+
+    let bad_auth = client
+        .post(&endpoint)
+        .bearer_auth("wrong")
+        .json(&json!({"model": "prov/alpha"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_auth.status(), StatusCode::UNAUTHORIZED);
+
+    let unknown_model = client
+        .post(&endpoint)
+        .bearer_auth(&hub.token)
+        .json(&json!({"model": "prov/missing"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unknown_model.status(), StatusCode::BAD_REQUEST);
+
+    let recorded = requests.lock().unwrap();
+    assert_eq!(recorded.len(), 2);
+    assert_eq!(recorded[0].1["model"], "route-alpha");
+    assert_eq!(recorded[0].0[header::AUTHORIZATION], "Bearer bearer-alpha");
+    assert_eq!(recorded[0].0["x-lolicode-session-id"], "lc:sess-one");
+    assert_eq!(recorded[1].1["model"], "route-beta");
+    assert_eq!(recorded[1].0[header::AUTHORIZATION], "Bearer bearer-beta");
+    assert_eq!(recorded[1].0["x-lolicode-session-id"], "lc:sess-two");
+}

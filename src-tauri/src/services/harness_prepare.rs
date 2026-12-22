@@ -15,7 +15,7 @@ use std::{
     sync::Arc,
 };
 use tauri::{AppHandle, Manager};
-use tokio::sync::{watch, Semaphore, SemaphorePermit};
+use tokio::sync::{oneshot, watch, Semaphore, SemaphorePermit};
 
 const MAX_PREPARING: usize = 2;
 static PREPARATION_SLOTS: Semaphore = Semaphore::const_new(MAX_PREPARING);
@@ -25,14 +25,15 @@ pub(super) struct Preparation {
     token: Arc<()>,
     cancel: watch::Sender<bool>,
     done: watch::Receiver<Option<Result<(), String>>>,
+    handoff: Arc<std::sync::Mutex<Option<oneshot::Sender<warm::WarmRuntime>>>>,
 }
 
 impl Preparation {
-    fn cancel(&self) {
+    pub(super) fn cancel(&self) {
         self.cancel.send_replace(true);
     }
 
-    async fn wait(&self) -> Result<(), String> {
+    pub(super) async fn wait(&self) -> Result<(), String> {
         let mut done = self.done.clone();
         loop {
             if let Some(result) = done.borrow_and_update().clone() {
@@ -43,6 +44,30 @@ impl Preparation {
                 .map_err(|_| "Harness 会话准备未完成".to_owned())?;
         }
     }
+
+    fn take_handoff(&self) -> Option<oneshot::Sender<warm::WarmRuntime>> {
+        self.handoff.lock().unwrap().take()
+    }
+}
+
+/// Transfer an in-flight background boot to an admitted turn without blocking
+/// the admission lock. Removing it from `preparing` keeps later preparations
+/// from cancelling it; cancellation of the turn cancels `Preparation`.
+pub(super) fn claim_preparation(
+    state: &mut super::DesktopState,
+    id: &str,
+) -> Option<(Preparation, oneshot::Receiver<warm::WarmRuntime>)> {
+    let active = state
+        .preparing
+        .get(id)
+        .is_some_and(|prep| !*prep.cancel.borrow());
+    if !active {
+        return None;
+    }
+    let prep = state.preparing.remove(id)?;
+    let (tx, rx) = oneshot::channel();
+    *prep.handoff.lock().unwrap() = Some(tx);
+    Some((prep, rx))
 }
 
 pub(super) fn boot_fingerprint(
@@ -92,6 +117,7 @@ pub(super) async fn prepare(
         token: Arc::new(()),
         cancel,
         done,
+        handoff: Arc::new(std::sync::Mutex::new(None)),
     };
     let previous = {
         let mut state = desktop.0.lock().await;
@@ -211,18 +237,30 @@ pub(super) async fn prepare(
             log::info!(target: "lolicode::harness_prepare", "background_stage=dependencies_ready elapsed_ms={}", started.elapsed().as_millis());
             let (retired, discard) = {
                 let mut state = desktop.0.lock().await;
-                let current = state
-                    .preparing
-                    .get(&id)
-                    .is_some_and(|current| Arc::ptr_eq(&current.token, &preparation.token));
-                if !*cancelled.borrow()
-                    && !state.closing
-                    && current
-                    && !state.flights.contains_key(&id)
-                {
-                    (state.warm.insert(id.clone(), runtime), None)
+                let handoff = preparation.take_handoff();
+                if let Some(tx) = handoff {
+                    if !*cancelled.borrow() && !state.closing {
+                        match tx.send(runtime) {
+                            Ok(()) => (Vec::new(), None),
+                            Err(runtime) => (Vec::new(), Some(runtime)),
+                        }
+                    } else {
+                        (Vec::new(), Some(runtime))
+                    }
                 } else {
-                    (Vec::new(), Some(runtime))
+                    let current = state
+                        .preparing
+                        .get(&id)
+                        .is_some_and(|current| Arc::ptr_eq(&current.token, &preparation.token));
+                    if !*cancelled.borrow()
+                        && !state.closing
+                        && current
+                        && !state.flights.contains_key(&id)
+                    {
+                        (state.warm.insert(id.clone(), runtime), None)
+                    } else {
+                        (Vec::new(), Some(runtime))
+                    }
                 }
             };
             let mut retirement_failure = None;
@@ -397,6 +435,7 @@ mod tests {
             token: Arc::new(()),
             cancel,
             done,
+            handoff: Arc::new(std::sync::Mutex::new(None)),
         };
         preparation.cancel();
         let waiting = tokio::spawn(async move { preparation.wait().await });
@@ -406,6 +445,40 @@ mod tests {
         assert!(
             matches!(waiting.await.unwrap(), Err(error) if error == "SDK shutdown unconfirmed")
         );
+    }
+
+    #[test]
+    fn claim_preparation_detaches_active_entry_and_installs_handoff_channel() {
+        let (cancel, _) = watch::channel(false);
+        let (_, done) = watch::channel(None);
+        let prep = Preparation {
+            token: Arc::new(()),
+            cancel,
+            done,
+            handoff: Arc::new(std::sync::Mutex::new(None)),
+        };
+        let mut state = super::super::DesktopState::default();
+        state.preparing.insert("s1".into(), prep.clone());
+        let (claimed, _rx) = claim_preparation(&mut state, "s1").expect("should claim active prep");
+        assert!(state.preparing.is_empty());
+        assert!(claimed.take_handoff().is_some());
+        assert!(claim_preparation(&mut state, "s1").is_none());
+    }
+
+    #[test]
+    fn claim_preparation_skips_cancelled_entry() {
+        let (cancel, _) = watch::channel(true);
+        let (_, done) = watch::channel(None);
+        let prep = Preparation {
+            token: Arc::new(()),
+            cancel,
+            done,
+            handoff: Arc::new(std::sync::Mutex::new(None)),
+        };
+        let mut state = super::super::DesktopState::default();
+        state.preparing.insert("s1".into(), prep);
+        assert!(claim_preparation(&mut state, "s1").is_none());
+        assert!(state.preparing.contains_key("s1"));
     }
 
     #[test]

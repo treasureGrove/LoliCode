@@ -36,6 +36,7 @@ const STORE: &str = r"SOFTWARE\LoliCodeRemoteDesktopTrust";
 const ADMIN_ONLY: &str = "O:BAG:BAD:P(A;;KA;;;SY)(A;;KA;;;BA)";
 const INVALID: &str = "remoteAssistanceElevatedAuthorizationUnavailable";
 const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
+pub(crate) const MAX_ELEVATED_PEERS: usize = 8;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -271,22 +272,38 @@ fn create_key() -> Result<RegKey, String> {
     Ok(key)
 }
 
-pub(crate) fn load_elevated_peer() -> Result<Option<ElevatedPeer>, String> {
-    let name = value_name()?;
-    let Some(key) = open_key(KEY_READ)? else {
-        return Ok(None);
-    };
-    let record: String = match key.get_value(name) {
-        Ok(record) => record,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(INVALID.into()),
-    };
+fn parse_elevated_peers(record: &str) -> Result<Vec<ElevatedPeer>, String> {
     if record.len() > 4096 {
         return Err(INVALID.into());
     }
-    serde_json::from_str(&record)
-        .map(Some)
-        .map_err(|_| INVALID.into())
+    let peers = if let Ok(list) = serde_json::from_str::<Vec<ElevatedPeer>>(record) {
+        list
+    } else {
+        vec![serde_json::from_str::<ElevatedPeer>(record).map_err(|_| INVALID)?]
+    };
+    if peers.len() > MAX_ELEVATED_PEERS {
+        return Err(INVALID.into());
+    }
+    let mut seen = std::collections::HashSet::with_capacity(peers.len());
+    for peer in &peers {
+        if !seen.insert((&peer.account_id, &peer.device_id)) {
+            return Err(INVALID.into());
+        }
+    }
+    Ok(peers)
+}
+
+pub(crate) fn load_elevated_peers() -> Result<Vec<ElevatedPeer>, String> {
+    let name = value_name()?;
+    let Some(key) = open_key(KEY_READ)? else {
+        return Ok(Vec::new());
+    };
+    let record: String = match key.get_value(name) {
+        Ok(record) => record,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err(INVALID.into()),
+    };
+    parse_elevated_peers(&record)
 }
 
 pub(crate) fn load_account_login(account_id: &str) -> Result<Option<bool>, String> {
@@ -311,8 +328,17 @@ pub(crate) fn save_account_login(account_id: &str, enabled: bool) -> Result<(), 
 
 pub(crate) fn save_elevated_peer(peer: &ElevatedPeer) -> Result<(), String> {
     let name = value_name()?;
-    let value = serde_json::to_string(peer).map_err(|_| INVALID)?;
-    if value.len() > 4096 || load_elevated_peer()?.is_some() {
+    let mut peers = load_elevated_peers()?;
+    if peers.len() >= MAX_ELEVATED_PEERS
+        || peers
+            .iter()
+            .any(|existing| existing.account_id == peer.account_id && existing.device_id == peer.device_id)
+    {
+        return Err(INVALID.into());
+    }
+    peers.push(peer.clone());
+    let value = serde_json::to_string(&peers).map_err(|_| INVALID)?;
+    if value.len() > 4096 {
         return Err(INVALID.into());
     }
     create_key()?
@@ -321,29 +347,105 @@ pub(crate) fn save_elevated_peer(peer: &ElevatedPeer) -> Result<(), String> {
 }
 
 pub(crate) fn set_elevated_peer_enabled(account_id: &str, enabled: bool) -> Result<(), String> {
-    let Some(mut peer) = load_elevated_peer()? else {
-        return Ok(());
-    };
-    if peer.account_id != account_id || peer.enabled == enabled {
+    let mut peers = load_elevated_peers()?;
+    let mut changed = false;
+    for peer in &mut peers {
+        if peer.account_id == account_id && peer.enabled != enabled {
+            peer.enabled = enabled;
+            changed = true;
+        }
+    }
+    if !changed {
         return Ok(());
     }
-    peer.enabled = enabled;
     let Some(key) = open_key(KEY_READ | KEY_WRITE)? else {
         return Err(INVALID.into());
     };
-    let value = serde_json::to_string(&peer).map_err(|_| INVALID)?;
+    let value = serde_json::to_string(&peers).map_err(|_| INVALID)?;
+    if value.len() > 4096 {
+        return Err(INVALID.into());
+    }
     key.set_value(value_name()?, &value)
         .map_err(|_| INVALID.into())
 }
 
-pub(crate) fn revoke_elevated_peer() -> Result<(), String> {
+pub(crate) fn revoke_elevated_peer(
+    account_id: Option<&str>,
+    device_id: Option<&str>,
+) -> Result<(), String> {
     let name = value_name()?;
+    let Some(target_id) = device_id else {
+        let Some(key) = open_key(KEY_READ | KEY_WRITE)? else {
+            return Ok(());
+        };
+        return match key.delete_value(name) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(INVALID.into()),
+        };
+    };
+    let mut peers = load_elevated_peers()?;
+    let before = peers.len();
+    peers.retain(|peer| {
+        !(peer.device_id == target_id && account_id.is_none_or(|id| peer.account_id == id))
+    });
+    if peers.len() == before {
+        return Ok(());
+    }
     let Some(key) = open_key(KEY_READ | KEY_WRITE)? else {
         return Ok(());
     };
-    match key.delete_value(name) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(_) => Err(INVALID.into()),
+    if peers.is_empty() {
+        return match key.delete_value(name) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(INVALID.into()),
+        };
+    }
+    let value = serde_json::to_string(&peers).map_err(|_| INVALID)?;
+    if value.len() > 4096 {
+        return Err(INVALID.into());
+    }
+    key.set_value(name, &value)
+        .map_err(|_| INVALID.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn peer(account_id: &str, device_id: &str) -> ElevatedPeer {
+        ElevatedPeer {
+            account_id: account_id.into(),
+            device_id: device_id.into(),
+            fingerprint: "a".repeat(64),
+            enabled: true,
+        }
+    }
+
+    #[test]
+    fn parse_elevated_peers_supports_legacy_single_object_and_multi_peer_arrays() {
+        let single = peer("42", "11111111-1111-4111-8111-111111111111");
+        let single_json = serde_json::to_string(&single).unwrap();
+        assert_eq!(parse_elevated_peers(&single_json).unwrap(), vec![single.clone()]);
+
+        let second = peer("42", "22222222-2222-4222-8222-222222222222");
+        let array_json = serde_json::to_string(&vec![single.clone(), second.clone()]).unwrap();
+        assert_eq!(parse_elevated_peers(&array_json).unwrap(), vec![single, second]);
+    }
+
+    #[test]
+    fn parse_elevated_peers_rejects_duplicates_and_overflow() {
+        let dup = peer("42", "11111111-1111-4111-8111-111111111111");
+        let dup_json = serde_json::to_string(&vec![dup.clone(), dup]).unwrap();
+        assert!(parse_elevated_peers(&dup_json).is_err());
+
+        let too_many: Vec<ElevatedPeer> = (0..=MAX_ELEVATED_PEERS)
+            .map(|i| peer("42", &format!("{i:08x}-1111-4111-8111-111111111111")))
+            .collect();
+        let overflow_json = serde_json::to_string(&too_many).unwrap();
+        assert!(parse_elevated_peers(&overflow_json).is_err());
+
+        assert!(parse_elevated_peers(&"x".repeat(4097)).is_err());
     }
 }

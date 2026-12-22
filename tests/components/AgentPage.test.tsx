@@ -648,7 +648,8 @@ describe("AgentPage", () => {
       });
       if (order === "before")
         await act(async () => finishControls(structuredClone(snapshot)));
-      expect(agentApi.prepareSession).not.toHaveBeenCalled();
+      // Persistent daemon mode pre-warms immediately without blocking on history reads.
+      expect(agentApi.prepareSession).toHaveBeenCalledWith(current.id);
       await act(async () => finishHistory(history));
       expect(screen.getByText("先显示本地历史")).toBeVisible();
       expect(document.querySelector("[data-conversation-loading]")).toBeNull();
@@ -5437,29 +5438,74 @@ describe("AgentPage", () => {
     expect(agentApi.updateSession).not.toHaveBeenCalled();
   });
 
-  it("keeps a busy catalog lease then applies channel updates when the task really settles", async () => {
+  it("refreshes the model catalog via getCatalog while running without rebinding the project", async () => {
     snapshot.status = "running";
-    vi.mocked(agentApi.openProject).mockResolvedValue({
-      workspace: { path: project, name: "project" },
-      catalog: { ...catalog, revision: 4 },
-      sessions: [session],
-    });
     render(<AgentPage />);
     await flush();
+    vi.mocked(agentApi.getCatalog).mockResolvedValue({
+      ...catalog,
+      revision: 4,
+    });
+    const initialCatalogCalls = vi.mocked(agentApi.getCatalog).mock.calls.length;
     await act(async () =>
       emitTauriEvent("channel-center-updated", { revision: 4 }),
     );
     await tick(1000);
     expect(agentApi.openProject).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "模型" }));
-    expect(
-      screen.getByText(/渠道已更新，任务结束后将自动刷新/),
-    ).toBeInTheDocument();
+    expect(agentApi.interruptSession).not.toHaveBeenCalled();
+    expect(agentApi.getCatalog).toHaveBeenCalledTimes(initialCatalogCalls + 1);
     snapshot.status = "idle";
     await tick(1000);
-    await tick(1);
-    expect(agentApi.openProject).toHaveBeenCalledTimes(1);
+    expect(agentApi.openProject).not.toHaveBeenCalled();
     expect(agentApi.interruptSession).not.toHaveBeenCalled();
+  });
+
+  it("allows switching model while a session is running and preserves the override against stale snapshots", async () => {
+    snapshot.status = "running";
+    const switched = {
+      ...session,
+      model: { providerId: "lolicode", modelId: "channel-two/model-b" },
+      updatedAt: 10,
+    };
+    vi.mocked(agentApi.updateSession).mockResolvedValueOnce(switched);
+    render(<AgentPage />);
+    await flush();
+
+    const trigger = screen.getByRole("button", { name: "模型" });
+    expect(trigger).toBeEnabled();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Copilot 模型" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copilot · Model B" }));
+    await flush();
+
+    expect(agentApi.updateSession).toHaveBeenCalledWith(session.id, {
+      modelId: "lolicode/channel-two/model-b",
+    });
+    expect(screen.getByRole("button", { name: "模型" })).toHaveAttribute(
+      "title",
+      "Copilot · Model B",
+    );
+
+    // Simulate a racing snapshot whose updatedAt was bumped by flight activity
+    // but whose model is still the old one.
+    snapshot = {
+      ...snapshot,
+      session: {
+        ...session,
+        updatedAt: 999,
+      },
+    };
+    await act(async () => {
+      emitTauriEvent("agent-session-update", {
+        type: "changed",
+        sessionId: session.id,
+      });
+    });
+    await tick(100);
+    expect(screen.getByRole("button", { name: "模型" })).toHaveAttribute(
+      "title",
+      "Copilot · Model B",
+    );
   });
 
   it("does not turn a failed Stop and an old idle snapshot into proof an uncertain input was cancelled", async () => {
@@ -6245,7 +6291,7 @@ describe("AgentPage", () => {
     await flush();
     expect(agentApi.openProject).toHaveBeenCalledWith(otherPath);
     expect(screen.getByLabelText("发送给 Agent 的消息")).toHaveValue("");
-    expect(modelRefreshButton()).toBeDisabled();
+    expect(modelRefreshButton()).toBeEnabled();
     await tick(1500);
     expect(agentApi.getSession).toHaveBeenCalledWith(session.id);
     expect(agentApi.interruptSession).not.toHaveBeenCalled();
@@ -6846,7 +6892,7 @@ describe("AgentPage", () => {
     );
   });
 
-  it("does not refresh or replace the bound catalog while any known project session is running", async () => {
+  it("refreshes the model list via getCatalog while another project session is running without calling openProject", async () => {
     const second = { ...session, id: "s2", title: "历史会话" };
     snapshot.status = "running";
     vi.mocked(agentApi.listSessions).mockResolvedValue([session, second]);
@@ -6859,12 +6905,13 @@ describe("AgentPage", () => {
     await flush();
     fireEvent.click(screen.getByRole("button", { name: /^历史会话/ }));
     await flush();
+    const initialCatalogCalls = vi.mocked(agentApi.getCatalog).mock.calls.length;
     const refresh = modelRefreshButton();
-    expect(refresh).toBeDisabled();
-    expect(screen.getByText("任务结束后可刷新模型目录。")).toBeInTheDocument();
+    expect(refresh).toBeEnabled();
     fireEvent.click(refresh);
+    await flush();
     expect(agentApi.openProject).not.toHaveBeenCalled();
-    expect(agentApi.getCatalog).toHaveBeenCalledTimes(1);
+    expect(agentApi.getCatalog).toHaveBeenCalledTimes(initialCatalogCalls + 1);
   });
 
   it("keeps the old catalog and draft when the authoritative project refresh fails", async () => {
@@ -7796,7 +7843,7 @@ describe("AgentPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /^完成的会话/ }));
     await flush();
     await expectFolderEnabled();
-    expect(modelRefreshButton()).toBeDisabled();
+    expect(modelRefreshButton()).toBeEnabled();
     snapshot.status = "idle";
     await tick(1500);
     await expectFolderEnabled();
