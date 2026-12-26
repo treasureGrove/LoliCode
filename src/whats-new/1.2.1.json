@@ -3,30 +3,30 @@
   "items": [
     {
       "type": "improve",
-      "zh": "升级为常驻单进程 DeepSeek Harness 守护引擎与动态路由网关，大幅缩短响应等待，支持运行中切换模型与进程内历史读取。",
-      "zh-TW": "升級為常駐單進程 DeepSeek Harness 守護引擎與動態路由閘道，大幅縮短回應等待，支援執行中切換模型與進程內歷史讀取。",
-      "en": "Add a persistent single-process DeepSeek Harness daemon and dynamic gateway for lower response latency, mid-run model switching, and in-daemon history reads.",
-      "ja": "常駐単一プロセスの DeepSeek Harness デーモンと動的ゲートウェイを導入し、応答遅延の短縮、実行中のモデル切替、プロセス内履歴読込に対応。"
+      "zh": "常驻会话引擎缩短等待时间，支持运行中切换模型和读取历史。",
+      "zh-TW": "常駐工作階段引擎縮短等待時間，支援執行中切換模型和讀取歷史。",
+      "en": "A persistent agent speeds up responses and supports mid-run model switching and history.",
+      "ja": "常駐エンジンで応答を高速化し、実行中のモデル切替と履歴読込に対応。"
     },
     {
       "type": "fix",
       "zh": "修复旧会话迁移与冷读回退路径，确保历史会话可正常读取完整原生记录。",
       "zh-TW": "修復舊會話遷移與冷讀回退路徑，確保歷史會話可正常讀取完整原生紀錄。",
-      "en": "Fix legacy session migration and cold-read fallback so historical transcripts load complete native logs.",
-      "ja": "旧セッション移行とコールドリードのフォールバック経路を修正し、履歴の完全なネイティブ記録を正常に読み込めるように改善。"
+      "en": "Restore full session history when migrating or reopening older sessions.",
+      "ja": "旧セッション移行時の履歴読込を修正しました。"
     },
     {
       "type": "fix",
       "zh": "修复远程桌面双 PC 互连问题，优化宿主机就绪检测、设备列表与信令连接稳定性。",
       "zh-TW": "修復遠端桌面雙 PC 互連問題，優化宿主機就緒檢測、裝置列表與信令連線穩定性。",
-      "en": "Fix PC-to-PC remote desktop connectivity across host readiness checks, peer listing, and dual-PC signaling/ICE handling.",
-      "ja": "リモートデスクトップの PC 間接続を修正し、ホスト準備確認・端末一覧・シグナリング接続の安定性を改善。"
+      "en": "Fix remote desktop connectivity between PCs, host detection and signaling.",
+      "ja": "PC 間のリモートデスクトップ接続とホスト検出を修正しました。"
     },
     {
       "type": "fix",
       "zh": "修复明暗主题及侧边栏的文本选中高亮色，避免与输入框底色撞色。",
       "zh-TW": "修復明暗主題與側邊欄的文字選取高亮色，避免與輸入框底色撞色。",
-      "en": "Fix text selection highlight contrast across light/dark themes and the sidebar so selected text stands out clearly from input fields.",
+      "en": "Improve text selection contrast in both themes and the sidebar.",
       "ja": "ライト／ダークテーマおよびサイドバーのテキスト選択色を修正し、入力欄との視認性を改善。"
     }
   ]

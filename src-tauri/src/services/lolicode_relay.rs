@@ -578,6 +578,26 @@ mod tests {
     }
 
     #[test]
+    fn relay_preserves_declared_image_and_tool_capabilities() {
+        let models = relay_models(&json!({"models":[
+            {"id":"gpt-6-luna-fast","inputModalities":["text","image"],"supportsTools":true},
+            {"id":"gpt-6.3-astra-personal","inputModalities":["text","image"]},
+            {"id":"legacy"},
+            {"id":"plain","supportsTools":false,"inputModalities":["text"]}
+        ]}))
+        .unwrap();
+        for model in &models[..2] {
+            assert_eq!(
+                model.input_modalities,
+                Some(vec!["text".into(), "image".into()])
+            );
+            assert_eq!(model.supports_tools, Some(true));
+        }
+        assert_eq!(models[2].input_modalities, Some(vec!["text".into()]));
+        assert_eq!(models[3].supports_tools, Some(false));
+    }
+
+    #[test]
     fn relay_discovery_keeps_model_context_and_transport_limits_independent() {
         let value = json!({"limits":{"maxRequestBytes":131072},"models":[
             {"id":"large","contextLimit":1000000,"contextLimits":[128000,1000000]},
@@ -802,8 +822,17 @@ fn relay_models(value: &Value) -> Result<Vec<channel_center::ChannelModel>, Stri
                     .min(request_limit),
             );
             model.output_limit = model.output_limit.or(Some(4096));
-            model.supports_tools = Some(true);
-            model.input_modalities = Some(vec!["text".into()]);
+            model.supports_tools.get_or_insert(true);
+            let image = model
+                .input_modalities
+                .as_deref()
+                .and_then(crate::model_capabilities::image_support_from_modalities)
+                .unwrap_or(false);
+            model.input_modalities = Some(if image {
+                vec!["text".into(), "image".into()]
+            } else {
+                vec!["text".into()]
+            });
             model.protocol = Some("openai_chat".into());
             Ok(model)
         })
